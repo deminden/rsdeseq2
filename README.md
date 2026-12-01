@@ -162,7 +162,7 @@ absolute differences across the eleven contrasts.
 
 | Log2 fold change | Standard error | p-value | Adjusted p-value |
 | ---: | ---: | ---: | ---: |
-| `8.45e-5` | `6.18e-5` | `7.25e-5` | `4.15e-4` |
+| `4.97e-6` | `2.83e-5` | `2.16e-5` | `4.15e-4` |
 
 [Per-contrast precision measurements](docs/data/precision_1.54.0_compatible.tsv)
 

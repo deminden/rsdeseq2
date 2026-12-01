@@ -113,6 +113,7 @@ pub(super) fn armijo_search(
         }
         if accepted || recovered.is_some() {
             iter_accept += 1;
+            let previous_log_alpha = log_alpha;
             log_alpha = proposed_log_alpha;
             last_change = match recovered {
                 Some((_, gain)) => gain,
@@ -122,11 +123,18 @@ pub(super) fn armijo_search(
             lp = lp_new;
             // A positive gain this close to the cutoff cannot reliably
             // resolve convergence from the two rounded posterior values.
+            let cutoff_band = 2.0 * roundoff;
             let unresolved_cutoff = recheck_map_gain
                 && recovered.is_none()
                 && last_change > 0.0
-                && options.disp_tol - last_change <= 2.0 * roundoff;
-            if last_change < options.disp_tol && !unresolved_cutoff {
+                && options.disp_tol - last_change <= cutoff_band;
+            let confirmed_small_gain = unresolved_cutoff
+                && last_change >= options.disp_tol
+                && last_change - options.disp_tol <= cutoff_band
+                && (log_alpha - previous_log_alpha).abs() <= 0.001
+                && integrated_dispersion_gain(objective, previous_log_alpha, log_alpha)
+                    .is_some_and(|gain| 0.0 <= gain && gain < options.disp_tol - cutoff_band);
+            if (last_change < options.disp_tol && !unresolved_cutoff) || confirmed_small_gain {
                 break;
             }
             if log_alpha < min_log_alpha {

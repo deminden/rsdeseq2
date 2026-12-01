@@ -207,7 +207,6 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
     let mut mean_options = irls_options;
     mean_options.min_mu = options.min_mu;
-    mean_options.r_optim_compat = false;
 
     for _ in 0..options.niter {
         let fit_genes = fitidx

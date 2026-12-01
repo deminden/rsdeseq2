@@ -21,17 +21,18 @@ adjusted p-value cutoffs of 0.05 and 0.1.
 
 | Output | 0.7.0 maximum absolute error | Current maximum absolute error |
 | --- | ---: | ---: |
-| Gene-wise dispersion | 2.96e-4 | 2.13e-4 |
-| Final dispersion | 2.96e-4 | 3.17e-4 |
-| Log2 fold change | 1.74e-3 | 8.45e-5 |
-| Standard error | 2.83e-5 | 6.18e-5 |
-| Wald statistic | 1.25e-3 | 1.95e-4 |
-| p-value | 5.28e-4 | 7.25e-5 |
-| Adjusted p-value | 6.48e-4 | 4.15e-4 |
+| Gene-wise dispersion | 2.96029e-4 | 6.38670e-6 |
+| MAP dispersion | 4.20379e-4 | 1.19310e-4 |
+| Final dispersion | 2.96029e-4 | 1.19310e-4 |
+| Log2 fold change | 1.73601e-3 | 4.96744e-6 |
+| Standard error | 2.834141476e-5 | 2.834141929e-5 |
+| Wald statistic | 1.24628e-3 | 1.95151e-4 |
+| p-value | 5.27747e-4 | 2.15981e-5 |
+| Adjusted p-value | 6.48398e-4 | 4.14658e-4 |
 
-The largest final-dispersion and standard-error gaps still exceed
-the matched 0.7.0 baseline. Those fields remain part of the 0.8.0
-release gate.
+The maximum standard-error gap exceeds the matched 0.7.0 baseline by
+`4.53e-12`. The strict maximum-error release gate therefore remains open
+for this field.
 
 The fixed-dispersion Wald check passes on the compact 512-gene panel
 and on all 56,200 genes in the frozen blocked contrast. Its largest
@@ -73,6 +74,11 @@ A separate one-gene trial used direct subtraction of the full
 objective in the finite-difference stencil. It reduced the discrepancy
 with the fixture's rounded factors and increased it with the
 full-precision factors. The production stencil remains in place.
+Using a dedicated binary exponential inside the centered gradient
+reduced the one-row error on DESeq2's full-precision offsets from
+`3.79e-6` to `3.24e-6`. On the offsets calculated by Rust for the full
+cohort, the error stayed at `2.79e-6`. This trial failed the precision
+screen for the full fit.
 [DESeq2 replay script](../../scripts/provenance/probe_fixed_wald_fallback.R)
 
 ## Cook's distance after fallback
@@ -124,6 +130,37 @@ The shorter-step ablation reduced the overall maximum final-dispersion
 error to 3.148 × 10⁻⁴, which remains above the 0.7.0 baseline.
 [Per-contrast ablations](../data/precision_1.54.0_armijo_ablation.tsv)
 · [Changed genes](../data/precision_1.54.0_armijo_genes.tsv)
+
+## Preliminary means and MAP stopping
+
+The preliminary negative-binomial mean fit now honors the same bounded
+optimizer option as the final fit. In `blocked_random_rep02`, the
+preliminary means for `ENSG00000217228.1` produced a MAP dispersion about
+`4.68e-4` from DESeq2 with the forced analytic callbacks. Using the default
+finite-difference callbacks reduced that gap to about `1.85e-8`. The
+dispersion outlier rule selected the gene-wise bound of `61` in both fits.
+[Fallback specification](../provenance/specs/glm_fallback_start.md#preliminary-means)
+
+For `unblocked_random_rep02` and `ENSG00000167580.7`, the Compatible fit
+reproduced DESeq2's ten-trial result with DESeq2's stage inputs. Using the
+Rust trend and prior moved the apparent gain across the `1e-6` stopping
+cutoff and yielded a twelve-trial result. The guarded integrated-score
+check recovers the ten-trial result, within `1.01e-11` in final dispersion.
+When the integrated gain itself remains within the roundoff band, the
+search continues. [MAP stopping specification](../provenance/specs/compatible_map_roundoff.md)
+
+Three alternating pairs per contrast on an M5 Mac gave 43.55 s before
+and 41.95 s after with one worker, and 19.78 s before and 18.50 s after
+with four. Peak RSS was 257.70 and 259.47 MiB with one worker and 259.72
+and 259.66 MiB with four. The comparisons use the same eleven contrasts
+and both retain zero adjusted-p-value threshold crossings against DESeq2.
+The two numerical changes updated 786 of the 8,032 Compatible golden
+hashes. The 458 Converged hashes match the previous manifest. Both panels
+matched on native Arm macOS and x86-64 macOS under Rosetta at one and
+four workers.
+[Per-contrast changes](../data/precision_1.54.0_dispersion_roundoff.tsv)
+· [Iteration changes by gene](../data/precision_1.54.0_dispersion_roundoff_routes.tsv)
+· [Paired timings](../data/precision_1.54.0_dispersion_roundoff_timings.tsv)
 
 ## Three-way panel
 

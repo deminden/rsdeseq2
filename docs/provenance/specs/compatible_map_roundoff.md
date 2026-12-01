@@ -8,7 +8,8 @@ normal stopping comparison is used away from a band of twice this
 resolution.
 
 For a Portable MAP step accepted using the rounded objective, inspect
-an apparent gain just above the cutoff if it is inside that band. Reuse
+an apparent gain just above the cutoff if it is inside that band and the
+step has width at most 0.001 in log dispersion. Reuse
 the two-point Gauss–Legendre estimate that already checks short Armijo
 proposals. Accept convergence if the integrated gain is below the cutoff
 by more than twice the objective resolution. Preserve the current
