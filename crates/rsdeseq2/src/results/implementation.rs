@@ -18,25 +18,13 @@ pub use row_builders::*;
 mod beta_prior_core;
 pub use beta_prior_core::*;
 
-// One-factor expanded beta-prior result workflows.
-#[path = "implementation/beta_prior_factor.rs"]
-mod beta_prior_factor;
-pub use beta_prior_factor::*;
-
-// Additive expanded beta-prior result workflows.
-#[path = "implementation/beta_prior_additive.rs"]
-mod beta_prior_additive;
-pub use beta_prior_additive::*;
-
-// Formula parsing adapters and shared beta-prior execution policies.
-#[path = "implementation/beta_prior_formula/mod.rs"]
-mod beta_prior_formula;
-pub use beta_prior_formula::*;
-
 // Cook's replacement merge helpers for beta-prior result workflows.
 #[path = "implementation/cooks_replacement.rs"]
 mod cooks_replacement;
 use cooks_replacement::*;
+pub(crate) use cooks_replacement::{
+    formula_normalization_factor_offsets, formula_size_factor_offsets,
+};
 
 // Cook filtering and explicit adjustment updates.
 #[path = "implementation/wald_lrt.rs"]

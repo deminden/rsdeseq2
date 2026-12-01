@@ -60,30 +60,6 @@ pub(super) fn cli_lrt_replacement_output(output: CooksReplacementLrtOutput) -> C
     }
 }
 
-pub(super) fn cli_expanded_beta_prior_output(
-    output: ExpandedBetaPriorWaldResults,
-) -> CliAnalysisOutput {
-    CliAnalysisOutput {
-        results: output.results,
-        fit: None,
-        refit: None,
-        cooks: None,
-        refit_plan: None,
-    }
-}
-
-pub(super) fn cli_expanded_beta_prior_replacement_output(
-    output: ExpandedBetaPriorWaldReplacementResults,
-) -> CliAnalysisOutput {
-    CliAnalysisOutput {
-        results: output.results,
-        fit: None,
-        refit: None,
-        cooks: Some(output.cooks.cooks),
-        refit_plan: Some(output.refit_plan),
-    }
-}
-
 pub(super) fn run_cli_model(
     builder: &DeseqBuilder,
     counts: &crate::matrix::CountMatrix,
@@ -271,13 +247,12 @@ pub(super) fn cli_supplied_beta_prior(
     design: ExpandedModelBetaPriorDesignInput<'_>,
     files: PriorFiles,
     normalization: NormalizationArgs,
-    target: ResultTargetArgs,
-    contrast: ContrastArgs,
+    (target, contrast): (ResultTargetArgs, ContrastArgs),
     cutoff: Option<f64>,
+    mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
-    use crate::glm::GlmInput;
+    use crate::core::{ExpandedDesign, SuppliedBetaPrior};
     use crate::normalization::Offsets;
-    use crate::results::{ExpandedBetaPriorInput, WaldTarget};
 
     let NormalizationArgs {
         normalization_factors,
@@ -305,12 +280,12 @@ pub(super) fn cli_supplied_beta_prior(
     let standard = design.standard_design;
     let contrast = cli_beta_prior_numeric_contrast(standard, numeric_contrast, contrast)?;
     let target = match (coefficient, coefficient_name, contrast.as_deref()) {
-        (Some(index), None, None) => WaldTarget::Coefficient(index),
+        (Some(index), None, None) => ResultColumn::Coefficient(index),
         (None, Some(name), None) => {
-            WaldTarget::Coefficient(resolve_coefficient_index(standard, &name)?)
+            ResultColumn::Coefficient(resolve_coefficient_index(standard, &name)?)
         }
-        (None, None, None) => WaldTarget::Coefficient(default_cli_coefficient(standard)?),
-        (None, None, Some(values)) => WaldTarget::Contrast(values),
+        (None, None, None) => ResultColumn::Coefficient(default_cli_coefficient(standard)?),
+        (None, None, Some(values)) => ResultColumn::Numeric(values),
         _ => return Err(invariant("checked above")),
     };
 
@@ -333,25 +308,38 @@ pub(super) fn cli_supplied_beta_prior(
         };
         Offsets::PerSample(&samples)
     };
-    let input = ExpandedBetaPriorInput {
-        glm: GlmInput {
-            counts,
+    let options = BetaPriorRefitOptions::default();
+    let mut analysis = Analysis::expanded_beta_prior(
+        counts,
+        ExpandedDesign::Matrices(design),
+        SuppliedBetaPrior {
             offsets,
-            dispersions: &dispersions,
             weights: weights.as_ref(),
+            dispersions: &dispersions,
+            base_mean: &base_mean,
+            dispersion_trend: &disp_fit,
+            options: &options,
         },
-        design,
-        base_mean: &base_mean,
-        disp_fit: &disp_fit,
-        gene_names: counts.gene_names(),
-        options: BetaPriorRefitOptions::default(),
-    };
-    if let Some(cutoff) = cutoff {
-        let fit = input.fit_with_replacement(target, &CooksReplacementOptions::new(cutoff))?;
-        Ok(cli_expanded_beta_prior_replacement_output(fit))
-    } else {
-        Ok(cli_expanded_beta_prior_output(input.fit(target)?))
+    )
+    .result(target)
+    .precision(mode.precision.into())
+    .log_probabilities(mode.log_probabilities);
+    let replacement = cutoff.map(CooksReplacementOptions::new);
+    if let Some(options) = &replacement {
+        analysis = analysis.cooks_replacement(options);
     }
+    let RunOutput::BetaPrior(output) = DeseqBuilder::new().run(&analysis)? else {
+        return Err(invariant(
+            "supplied beta-prior Wald CLI run should return beta-prior results",
+        ));
+    };
+    Ok(CliAnalysisOutput {
+        results: output.results,
+        fit: None,
+        refit: None,
+        cooks: output.fit.cooks,
+        refit_plan: output.refit_plan,
+    })
 }
 
 pub(super) fn cli_beta_prior_factor_design(

@@ -43,26 +43,8 @@ mod tables;
 #[path = "results/expanded_results.rs"]
 mod expanded_results;
 
-#[path = "results/replacement.rs"]
-mod replacement;
-
-#[path = "results/factor_models.rs"]
-mod factor_models;
-
-#[path = "results/additive_models.rs"]
-mod additive_models;
-
-#[path = "results/interactions.rs"]
-mod interactions;
-
-#[path = "results/formula_models.rs"]
-mod formula_models;
-
-#[path = "results/weighted_formulas.rs"]
-mod weighted_formulas;
-
-#[path = "results/model_frame.rs"]
-mod model_frame;
+#[path = "results/supplied_prior.rs"]
+mod supplied_prior;
 
 #[path = "results/lrt.rs"]
 mod lrt;

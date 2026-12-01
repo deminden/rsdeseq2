@@ -109,10 +109,14 @@ impl DeseqBuilder {
                 builder.run_validated(analysis)
             }?;
             if analysis.log_probabilities {
-                super::log_probabilities::add_log_probabilities(
-                    &mut output,
-                    &self.wald_test_options,
-                )?;
+                let default_wald;
+                let options = if analysis.supplied_beta_prior.is_some() {
+                    default_wald = crate::glm::WaldTestOptions::default();
+                    &default_wald
+                } else {
+                    &self.wald_test_options
+                };
+                super::log_probabilities::add_log_probabilities(&mut output, options)?;
             }
             Ok(output)
         })
@@ -121,6 +125,13 @@ impl DeseqBuilder {
     fn run_validated(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
         let counts = analysis.counts;
         match analysis.design {
+            DesignInput::Expanded(design) => self.run_supplied_prior(
+                analysis,
+                design,
+                analysis.supplied_beta_prior.ok_or_else(|| {
+                    unsupported("an expanded design requires supplied beta-prior data")
+                })?,
+            ),
             DesignInput::None => self
                 .normalize_for_fit(counts, None)
                 .map(|stage| RunOutput::Fit(stage.fit)),
@@ -307,7 +318,7 @@ impl DeseqBuilder {
         }
     }
 
-    fn resolve_column<'a>(
+    pub(super) fn resolve_column<'a>(
         &'a self,
         request: ResultColumn<'a>,
         design: &DesignMatrix,
@@ -424,20 +435,33 @@ fn validate_analysis(analysis: &Analysis<'_>) -> Result<(), DeseqError> {
             });
         }
     }
+    let expanded = matches!(analysis.design, DesignInput::Expanded(_));
+    if expanded && !analysis.beta_prior {
+        return Err(unsupported("an expanded design requires the beta prior"));
+    }
     if analysis.beta_prior {
-        if !matches!(analysis.design, DesignInput::Formula(_)) {
+        if !expanded && !matches!(analysis.design, DesignInput::Formula(_)) {
             return Err(invalid_run(RunConflict::BetaPriorNeedsFormula));
         }
         if !matches!(analysis.test, TestRequest::Wald) {
             return Err(invalid_run(RunConflict::BetaPriorNeedsWald));
         }
-        if !matches!(analysis.dispersion, DispersionRequest::Estimate) {
+        if expanded {
+            if analysis.supplied_beta_prior.is_none() {
+                return Err(unsupported(
+                    "an expanded design requires supplied beta-prior data",
+                ));
+            }
+            if !matches!(analysis.dispersion, DispersionRequest::Fixed(_)) {
+                return Err(unsupported("an expanded design requires fixed dispersions"));
+            }
+        } else if !matches!(analysis.dispersion, DispersionRequest::Estimate) {
             return Err(invalid_run(RunConflict::BetaPriorNeedsEstimatedDispersion));
         }
         if early {
             return Err(invalid_run(RunConflict::BetaPriorEarlyStop));
         }
-        if !matches!(analysis.replacement, Replacement::Off) {
+        if !expanded && !matches!(analysis.replacement, Replacement::Off) {
             return Err(unsupported("Cook's replacement with the beta prior"));
         }
     }

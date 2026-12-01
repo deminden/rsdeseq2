@@ -2,6 +2,14 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- Use `Analysis::expanded_beta_prior` with `ExpandedDesign`, `SuppliedBetaPrior`
+  and `ResultColumn` for the supplied-dispersion expanded Wald fit. This
+  replaces the 40 `fit_expanded_*_wald_*_results*` functions. Size factors
+  and normalization matrices use the same `Offsets` input. The supplied
+  beta-prior CLI options now accept `--precision` and `--log-probabilities`.
+
 ## 0.7.0
 
 Licensing: 0.6.2 declared MIT while some code still traced to BSD (OpenBLAS

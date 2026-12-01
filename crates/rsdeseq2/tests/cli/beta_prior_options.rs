@@ -91,46 +91,43 @@ impl PriorFixture {
             coefficient_groups: &self.groups,
         };
         let dispersions = [0.08, 0.12, 0.05, 0.2];
-        let weights = weighted.then_some(&self.weights);
-        if normalized {
-            let input = ExpandedBetaPriorWaldNormalizedResultsInput {
-                counts: &self.counts,
-                design,
-                normalization_factors: &self.factors,
-                weights,
-                dispersions: &dispersions,
-                base_mean: &case.base_mean,
-                disp_fit: &dispersions,
-                gene_names: self.counts.gene_names(),
-                options: BetaPriorRefitOptions::default(),
-            };
-            match &case.selection {
-                Selection::Coefficient(index) => fit_expanded_beta_prior_wald_results_with_normalization_factors_and_weights(input, *index),
-                Selection::Contrast(values) => fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_and_weights(input, values),
-            }.unwrap().results
+        let offsets = if normalized {
+            Offsets::PerCell(&self.factors)
         } else {
-            let input = ExpandedBetaPriorWaldResultsInput {
-                counts: &self.counts,
-                design,
-                size_factors: &self.size_factors,
-                weights,
-                dispersions: &dispersions,
-                base_mean: &case.base_mean,
-                disp_fit: &dispersions,
-                gene_names: self.counts.gene_names(),
-                options: BetaPriorRefitOptions::default(),
-            };
-            match &case.selection {
-                Selection::Coefficient(index) => {
-                    fit_expanded_beta_prior_wald_results(input, *index)
-                }
-                Selection::Contrast(values) => {
-                    fit_expanded_beta_prior_wald_contrast_results(input, values)
-                }
-            }
-            .unwrap()
-            .results
+            Offsets::PerSample(&self.size_factors)
+        };
+        let mut input = GlmInput::new(&self.counts, offsets, &dispersions);
+        if weighted {
+            input = input.weights(&self.weights);
         }
+        let fit = fit_expanded_glms_with_estimated_beta_prior(
+            input,
+            design,
+            &case.base_mean,
+            &dispersions,
+            BetaPriorRefitOptions::default(),
+        )
+        .unwrap();
+        let names = self.counts.gene_names();
+        match &case.selection {
+            Selection::Coefficient(index) => build_wald_results_from_expanded_beta_prior_fit(
+                &case.base_mean,
+                &fit,
+                *index,
+                names,
+                Some(&dispersions),
+            ),
+            Selection::Contrast(values) => {
+                build_wald_contrast_results_from_expanded_beta_prior_fit(
+                    &case.base_mean,
+                    &fit,
+                    values,
+                    names,
+                    Some(&dispersions),
+                )
+            }
+        }
+        .unwrap()
     }
 }
 

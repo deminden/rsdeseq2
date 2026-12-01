@@ -195,46 +195,55 @@ impl CooksReplacementTestOutput {
     /// established zero base metadata without fabricating a replacement fit.
     /// Existing separated original/refit APIs remain available before consuming.
     pub fn into_merged_fit(self) -> Result<(DeseqFit, DeseqResults, CooksRefitPlan), DeseqError> {
-        let (mut fit, refit, plan, results) = match self {
+        let (fit, refit, plan, results) = match self {
             Self::Wald(o) => (o.original_fit, o.refit_fit, o.refit_plan, o.results),
             Self::Lrt(o) => (o.original_fit, o.refit_fit, o.refit_plan, o.results),
         };
-        // Original refitWithoutOutliers recomputes base metadata for every row
-        // after actual replacement, resetting earlier weight-failure skip flags
-        // to raw count zeros. Selected refit rows may acquire skip flags again.
-        if plan.has_replaceable_samples() && plan.n_refit > 0 {
-            if plan.replaced_all_zero.len() != fit.all_zero.len() {
-                return Err(invalid_options(
-                    "replacement all-zero dimensions do not match",
-                ));
-            }
-            fit.all_zero.copy_from_slice(&plan.replaced_all_zero);
-        }
-        if let Some(refit) = &refit {
-            if fit.design != refit.design || fit.reduced_design != refit.reduced_design {
-                return Err(invalid_options("replacement refit designs do not match"));
-            }
-            merge_refit_fit_rows(&mut fit, refit, &plan.refit_rows)?;
-        } else if plan.has_replaceable_samples() && !plan.refit_rows.is_empty() {
-            return Err(missing_prerequisite(
-                ErrorKind::Options,
-                "replacement",
-                "a refitted model",
-            ));
-        }
-        let rows = fit
-            .base_mean
-            .len()
-            .min(fit.base_var.len())
-            .min(fit.all_zero.len());
-        if let Some(&row) = plan.new_all_zero_rows.iter().find(|&&row| row >= rows) {
-            return Err(DeseqError::ReplacementRowOutOfBounds { row, rows });
-        }
-        for &i in &plan.new_all_zero_rows {
-            fit.base_mean[i] = 0.0;
-            fit.base_var[i] = 0.0;
-            fit.all_zero[i] = true;
-        }
+        let fit = merge_replacement_fit(fit, refit.as_ref(), &plan)?;
         Ok((fit, results, plan))
     }
+}
+
+pub(super) fn merge_replacement_fit(
+    mut fit: DeseqFit,
+    refit: Option<&DeseqFit>,
+    plan: &CooksRefitPlan,
+) -> Result<DeseqFit, DeseqError> {
+    // Original refitWithoutOutliers recomputes base metadata for every row
+    // after actual replacement, resetting earlier weight-failure skip flags
+    // to raw count zeros. Selected refit rows may acquire skip flags again.
+    if plan.has_replaceable_samples() && plan.n_refit > 0 {
+        if plan.replaced_all_zero.len() != fit.all_zero.len() {
+            return Err(invalid_options(
+                "replacement all-zero dimensions do not match",
+            ));
+        }
+        fit.all_zero.copy_from_slice(&plan.replaced_all_zero);
+    }
+    if let Some(refit) = refit {
+        if fit.design != refit.design || fit.reduced_design != refit.reduced_design {
+            return Err(invalid_options("replacement refit designs do not match"));
+        }
+        merge_refit_fit_rows(&mut fit, refit, &plan.refit_rows)?;
+    } else if plan.has_replaceable_samples() && !plan.refit_rows.is_empty() {
+        return Err(missing_prerequisite(
+            ErrorKind::Options,
+            "replacement",
+            "a refitted model",
+        ));
+    }
+    let rows = fit
+        .base_mean
+        .len()
+        .min(fit.base_var.len())
+        .min(fit.all_zero.len());
+    if let Some(&row) = plan.new_all_zero_rows.iter().find(|&&row| row >= rows) {
+        return Err(DeseqError::ReplacementRowOutOfBounds { row, rows });
+    }
+    for &i in &plan.new_all_zero_rows {
+        fit.base_mean[i] = 0.0;
+        fit.base_var[i] = 0.0;
+        fit.all_zero[i] = true;
+    }
+    Ok(fit)
 }

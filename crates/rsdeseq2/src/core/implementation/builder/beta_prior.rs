@@ -361,6 +361,8 @@ impl DeseqBuilder {
             beta_prior_variance: prior,
             expanded_fit,
             expanded_contrast: contrast,
+            refit_plan: None,
+            refit_fit: None,
         })
     }
 }

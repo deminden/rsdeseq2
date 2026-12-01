@@ -105,88 +105,6 @@ pub fn build_wald_contrast_results_from_expanded_beta_prior_fit(
     )
 }
 
-/// Fit an expanded beta-prior model and assemble Wald rows for one coefficient.
-///
-/// This is a primitive all-Rust companion for callers that already provide the
-/// expanded design, standard design, and coefficient groups.
-pub fn fit_expanded_beta_prior_wald_results(
-    input: ExpandedBetaPriorWaldResultsInput<'_>,
-    coefficient: usize,
-) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input).fit(WaldTarget::Coefficient(coefficient))
-}
-
-/// Fit an expanded beta-prior model and assemble Wald rows for a numeric contrast.
-///
-/// The contrast is on the collapsed standard-design coefficient scale.
-pub fn fit_expanded_beta_prior_wald_contrast_results(
-    input: ExpandedBetaPriorWaldResultsInput<'_>,
-    contrast: &[f64],
-) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input).fit(WaldTarget::Contrast(contrast))
-}
-
-/// Fit an expanded beta-prior Wald coefficient workflow with Cook's replacement refit.
-///
-/// Cook's distances are calculated from the collapsed prior fit on the reported
-/// standard-design result. Replacement counts are then refit through the same
-/// expanded beta-prior workflow with the original size factors and supplied
-/// dispersions.
-pub fn fit_expanded_beta_prior_wald_results_with_cooks_replacement(
-    input: ExpandedBetaPriorWaldResultsInput<'_>,
-    coefficient: usize,
-    replacement_options: &CooksReplacementOptions,
-) -> Result<ExpandedBetaPriorWaldReplacementResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input)
-        .fit_with_replacement(WaldTarget::Coefficient(coefficient), replacement_options)
-}
-
-/// Fit an expanded beta-prior Wald contrast workflow with Cook's replacement refit.
-pub fn fit_expanded_beta_prior_wald_contrast_results_with_cooks_replacement(
-    input: ExpandedBetaPriorWaldResultsInput<'_>,
-    contrast: &[f64],
-    replacement_options: &CooksReplacementOptions,
-) -> Result<ExpandedBetaPriorWaldReplacementResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input)
-        .fit_with_replacement(WaldTarget::Contrast(contrast), replacement_options)
-}
-
-/// Fit an expanded beta-prior model with normalization factors and assemble Wald rows.
-pub fn fit_expanded_beta_prior_wald_results_with_normalization_factors_and_weights(
-    input: ExpandedBetaPriorWaldNormalizedResultsInput<'_>,
-    coefficient: usize,
-) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input).fit(WaldTarget::Coefficient(coefficient))
-}
-
-/// Fit an expanded beta-prior model with normalization factors and assemble contrast rows.
-pub fn fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_and_weights(
-    input: ExpandedBetaPriorWaldNormalizedResultsInput<'_>,
-    contrast: &[f64],
-) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input).fit(WaldTarget::Contrast(contrast))
-}
-
-/// Fit a normalization-factor expanded beta-prior Wald coefficient workflow with Cook's replacement refit.
-pub fn fit_expanded_beta_prior_wald_results_with_normalization_factors_and_weights_and_cooks_replacement(
-    input: ExpandedBetaPriorWaldNormalizedResultsInput<'_>,
-    coefficient: usize,
-    replacement_options: &CooksReplacementOptions,
-) -> Result<ExpandedBetaPriorWaldReplacementResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input)
-        .fit_with_replacement(WaldTarget::Coefficient(coefficient), replacement_options)
-}
-
-/// Fit a normalization-factor expanded beta-prior Wald contrast workflow with Cook's replacement refit.
-pub fn fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_and_weights_and_cooks_replacement(
-    input: ExpandedBetaPriorWaldNormalizedResultsInput<'_>,
-    contrast: &[f64],
-    replacement_options: &CooksReplacementOptions,
-) -> Result<ExpandedBetaPriorWaldReplacementResults, DeseqError> {
-    ExpandedBetaPriorInput::from(input)
-        .fit_with_replacement(WaldTarget::Contrast(contrast), replacement_options)
-}
-
 #[derive(Clone, Copy)]
 pub(crate) enum WaldTarget<'a> {
     Coefficient(usize),
@@ -203,47 +121,21 @@ pub(crate) struct ExpandedBetaPriorInput<'a> {
     pub(crate) options: BetaPriorRefitOptions,
 }
 
-impl<'a> From<ExpandedBetaPriorWaldResultsInput<'a>> for ExpandedBetaPriorInput<'a> {
-    fn from(input: ExpandedBetaPriorWaldResultsInput<'a>) -> Self {
-        Self {
-            glm: GlmInput {
-                counts: input.counts,
-                offsets: Offsets::PerSample(input.size_factors),
-                dispersions: input.dispersions,
-                weights: input.weights,
-            },
-            design: input.design,
-            base_mean: input.base_mean,
-            disp_fit: input.disp_fit,
-            gene_names: input.gene_names,
-            options: input.options,
-        }
-    }
+pub(crate) struct PriorWaldFit {
+    pub(crate) fit: ExpandedModelBetaPriorGlmFit,
+    pub(crate) results: DeseqResults,
 }
 
-impl<'a> From<ExpandedBetaPriorWaldNormalizedResultsInput<'a>> for ExpandedBetaPriorInput<'a> {
-    fn from(input: ExpandedBetaPriorWaldNormalizedResultsInput<'a>) -> Self {
-        Self {
-            glm: GlmInput {
-                counts: input.counts,
-                offsets: Offsets::PerCell(input.normalization_factors),
-                dispersions: input.dispersions,
-                weights: input.weights,
-            },
-            design: input.design,
-            base_mean: input.base_mean,
-            disp_fit: input.disp_fit,
-            gene_names: input.gene_names,
-            options: input.options,
-        }
-    }
+pub(crate) struct PriorReplacement {
+    pub(crate) original: PriorWaldFit,
+    pub(crate) cooks: CooksOutput,
+    pub(crate) refit_plan: CooksRefitPlan,
+    pub(crate) refit: Option<PriorWaldFit>,
+    pub(crate) results: DeseqResults,
 }
 
 impl ExpandedBetaPriorInput<'_> {
-    pub(crate) fn fit(
-        self,
-        target: WaldTarget<'_>,
-    ) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
+    pub(crate) fn fit(self, target: WaldTarget<'_>) -> Result<PriorWaldFit, DeseqError> {
         let fit = fit_expanded_glms_with_estimated_beta_prior(
             self.glm,
             self.design,
@@ -272,14 +164,14 @@ impl ExpandedBetaPriorInput<'_> {
                 )
             }
         }?;
-        Ok(ExpandedBetaPriorWaldResults { fit, results })
+        Ok(PriorWaldFit { fit, results })
     }
 
     pub(crate) fn fit_with_replacement(
         self,
         target: WaldTarget<'_>,
         replacement_options: &CooksReplacementOptions,
-    ) -> Result<ExpandedBetaPriorWaldReplacementResults, DeseqError> {
+    ) -> Result<PriorReplacement, DeseqError> {
         let mut original = self.clone().fit(target)?;
         let counts = self.glm.counts;
         let normalized =
@@ -326,7 +218,7 @@ impl ExpandedBetaPriorInput<'_> {
         )?;
         apply_cooks_cutoff(&mut results, Some(replacement_options.cooks_cutoff))?;
 
-        Ok(ExpandedBetaPriorWaldReplacementResults {
+        Ok(PriorReplacement {
             original,
             cooks,
             refit_plan,

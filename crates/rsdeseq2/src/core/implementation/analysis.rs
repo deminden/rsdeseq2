@@ -6,10 +6,15 @@
 //! count, size-factor, IRLS and filtering settings stay on the builder.
 
 use crate::contrasts::{ContrastSpec, FactorLevelContrast, ResultsContrast};
-use crate::cooks::CooksReplacementOptions;
-use crate::design::{DesignMatrix, FormulaModelFrame};
+use crate::cooks::{CooksRefitPlan, CooksReplacementOptions};
+use crate::design::{
+    DesignMatrix, ExpandedFactorInteractionSpec, ExpandedFactorNumericInteractionSpec,
+    ExpandedFactorSpec, ExpandedNumericInteractionSpec, ExpandedNumericSpec, FormulaModelFrame,
+};
 use crate::errors::DeseqError;
-use crate::glm::NbinomGlmFit;
+use crate::glm::{BetaPriorRefitOptions, ExpandedModelBetaPriorDesignInput, NbinomGlmFit};
+use crate::matrix::RowMajorMatrix;
+use crate::normalization::Offsets;
 use crate::options::{FitType, Precision};
 use crate::results::DeseqResults;
 
@@ -24,8 +29,76 @@ pub enum DesignInput<'a> {
     /// A formula evaluated against the builder's stored model frame
     /// ([`DeseqBuilder::model_frame`](super::DeseqBuilder::model_frame)).
     Formula(&'a str),
+    /// An expanded design for supplied beta-prior data.
+    Expanded(ExpandedDesign<'a>),
     /// No design. Valid only with [`Stage::SizeFactors`].
     None,
+}
+
+/// How to obtain the expanded and reported designs for a supplied beta-prior fit.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub enum ExpandedDesign<'a> {
+    /// An explicit pair of matrices and their coefficient groups.
+    Matrices(ExpandedModelBetaPriorDesignInput<'a>),
+    /// A single factor in count-column order.
+    Factor {
+        /// Factor name.
+        name: &'a str,
+        /// Level of each sample.
+        sample_levels: &'a [String],
+        /// Reference level of the reported design.
+        reference: &'a str,
+    },
+    /// Additive terms with optional pairwise interactions.
+    Additive {
+        /// Categorical predictors.
+        factors: &'a [ExpandedFactorSpec<'a>],
+        /// Numeric predictors.
+        numeric: &'a [ExpandedNumericSpec<'a>],
+        /// Factor-by-factor terms.
+        factor_interactions: &'a [ExpandedFactorInteractionSpec<'a>],
+        /// Factor-by-numeric terms.
+        factor_numeric_interactions: &'a [ExpandedFactorNumericInteractionSpec<'a>],
+        /// Numeric-by-numeric terms.
+        numeric_interactions: &'a [ExpandedNumericInteractionSpec<'a>],
+    },
+    /// A formula with primitive predictor data.
+    Formula {
+        /// Formula describing the design and any offsets.
+        formula: &'a str,
+        /// Categorical predictors referenced by the formula.
+        factors: &'a [ExpandedFactorSpec<'a>],
+        /// Numeric predictors referenced by the formula.
+        numeric: &'a [ExpandedNumericSpec<'a>],
+    },
+    /// A formula and typed model frame.
+    ModelFrame {
+        /// Formula describing the design and any offsets.
+        formula: &'a str,
+        /// Model frame in count-column order.
+        frame: &'a FormulaModelFrame,
+    },
+}
+
+/// Inputs to the expanded beta-prior fit with fixed dispersions.
+///
+/// Pass these to [`Analysis::expanded_beta_prior`] and select the test
+/// coefficient or contrast on the standard design.
+#[derive(Clone, Copy, Debug)]
+pub struct SuppliedBetaPrior<'a> {
+    /// Per-sample size factors or per-cell normalization factors.
+    pub offsets: Offsets<'a>,
+    /// Optional observation weights.
+    pub weights: Option<&'a RowMajorMatrix<f64>>,
+    /// Fixed dispersion per gene.
+    pub dispersions: &'a [f64],
+    /// Base mean per gene.
+    pub base_mean: &'a [f64],
+    /// Trend fitted dispersion per gene, used to estimate prior variances.
+    pub dispersion_trend: &'a [f64],
+    /// Controls for the GLM and the prior variance estimate.
+    pub options: &'a BetaPriorRefitOptions,
 }
 
 /// Which test to run.
@@ -161,6 +234,7 @@ pub struct Analysis<'a> {
     /// fold changes. Needs a formula design without interactions, the Wald
     /// test and estimated dispersions.
     pub beta_prior: bool,
+    pub(crate) supplied_beta_prior: Option<SuppliedBetaPrior<'a>>,
 }
 
 impl<'a> Analysis<'a> {
@@ -172,6 +246,19 @@ impl<'a> Analysis<'a> {
     /// A default analysis of `counts` against a formula and the builder's model frame.
     pub fn formula(counts: &'a CountMatrix, formula: &'a str) -> Self {
         Self::with_design(counts, DesignInput::Formula(formula))
+    }
+
+    /// Fit an expanded beta-prior model with caller-supplied dispersions.
+    pub fn expanded_beta_prior(
+        counts: &'a CountMatrix,
+        design: ExpandedDesign<'a>,
+        input: SuppliedBetaPrior<'a>,
+    ) -> Self {
+        let mut analysis = Self::with_design(counts, DesignInput::Expanded(design))
+            .beta_prior(true)
+            .fixed_dispersion(input.dispersions);
+        analysis.supplied_beta_prior = Some(input);
+        analysis
     }
 
     /// A size-factor-only analysis without a design.
@@ -193,6 +280,7 @@ impl<'a> Analysis<'a> {
             stop_after: Stage::Results,
             fit_type: None,
             beta_prior: false,
+            supplied_beta_prior: None,
         }
     }
 
@@ -306,8 +394,9 @@ pub enum RunOutput {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct BetaPriorRunOutput {
-    /// Fit state. Its GLM fields hold the MLE fit on the standard design,
-    /// which DESeq2 uses for Cook's distances and the prior variances.
+    /// Fit state. With estimated dispersions the GLM fields hold the standard
+    /// MLE used by DESeq2 for Cook's distances. With supplied dispersions
+    /// they hold the MAP fit collapsed onto the reported design.
     pub fit: DeseqFit,
     /// Result rows from the expanded-model MAP fit.
     pub results: DeseqResults,
@@ -320,6 +409,10 @@ pub struct BetaPriorRunOutput {
     pub expanded_fit: NbinomGlmFit,
     /// The reported contrast over the expanded columns.
     pub expanded_contrast: Vec<f64>,
+    /// Cook's replacement plan, when replacement was requested.
+    pub refit_plan: Option<CooksRefitPlan>,
+    /// Refit of replaced counts on the reported design, when needed.
+    pub refit_fit: Option<Box<DeseqFit>>,
 }
 
 impl RunOutput {
@@ -355,7 +448,18 @@ impl RunOutput {
                 let (fit, results, _plan) = output.into_merged_fit()?;
                 Ok((fit, Some(results)))
             }
-            Self::BetaPrior(output) => Ok((output.fit, Some(output.results))),
+            Self::BetaPrior(output) => {
+                let fit = if let Some(plan) = &output.refit_plan {
+                    crate::core::replacement_fit::merge_replacement_fit(
+                        output.fit,
+                        output.refit_fit.as_deref(),
+                        plan,
+                    )?
+                } else {
+                    output.fit
+                };
+                Ok((fit, Some(output.results)))
+            }
         }
     }
 }

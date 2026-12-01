@@ -37,20 +37,14 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         design.n_coefficients(),
     )?;
     let analysis = if let Some(normalization) = prior_normalization {
-        if mode.precision != PrecisionArg::Compatible || mode.log_probabilities {
-            return Err(DeseqError::UnsupportedFeature {
-                feature: "precision and log probabilities for supplied beta-prior CLI inputs"
-                    .into(),
-            });
-        }
         run_supplied_beta_prior(
             &counts,
             &design,
             beta_prior,
             normalization,
-            target,
-            contrast,
+            (target, contrast),
             cutoff,
+            mode,
         )?
     } else {
         run_cli_model(
@@ -71,9 +65,9 @@ fn run_supplied_beta_prior(
     design: &crate::design::DesignMatrix,
     beta_prior: BetaPriorArgs,
     normalization: NormalizationArgs,
-    target: ResultTargetArgs,
-    contrast: ContrastArgs,
+    (target, contrast): (ResultTargetArgs, ContrastArgs),
     cutoff: Option<f64>,
+    mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let beta_prior_inputs = beta_prior.supplied_count();
     let BetaPriorArgs {
@@ -235,8 +229,8 @@ fn run_supplied_beta_prior(
             trend: required(beta_prior_disp_fit, "--beta-prior-disp-fit")?,
         },
         normalization,
-        target,
-        contrast,
+        (target, contrast),
         cutoff,
+        mode,
     )
 }

@@ -5,3 +5,4 @@ mod log_probabilities;
 mod model;
 mod replacement;
 mod run;
+mod supplied_prior;

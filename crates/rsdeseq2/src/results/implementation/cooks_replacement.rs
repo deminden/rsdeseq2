@@ -4,7 +4,7 @@ use crate::errors::{
 };
 use crate::matrix::try_alloc_matrix;
 use crate::numeric::math::ProfileMath;
-pub(super) fn formula_size_factor_offsets(
+pub(crate) fn formula_size_factor_offsets(
     size_factors: &[f64],
     offsets: &[f64],
     n_samples: usize,
@@ -39,7 +39,7 @@ pub(super) fn formula_size_factor_offsets(
     Ok(Some(factors))
 }
 
-pub(super) fn formula_normalization_factor_offsets(
+pub(crate) fn formula_normalization_factor_offsets(
     counts: &CountMatrix,
     normalization_factors: &RowMajorMatrix<f64>,
     offsets: &[f64],

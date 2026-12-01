@@ -42,10 +42,7 @@ pub(super) use crate::normalization::{
     estimate_size_factors_with_options, normalized_counts, normalized_counts_with_factors,
 };
 pub(super) use crate::options::{CooksCutoff, FitType, Precision, SizeFactorMethod};
-pub(super) use crate::results::{
-    DeseqResults, ExpandedBetaPriorWaldReplacementResults, ExpandedBetaPriorWaldResults,
-    resolve_cooks_cutoff,
-};
+pub(super) use crate::results::{DeseqResults, resolve_cooks_cutoff};
 
 /// Command-line arguments for the `rsdeseq2` analysis CLI.
 #[derive(Debug, Parser)]
