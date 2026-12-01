@@ -69,6 +69,10 @@ Compatible objective increased the worst gap to
 agreement with the estimating equations while increasing the gap to the
 full-cohort DESeq2 result. The investigation left the production fit as it
 was.
+A separate one-gene trial used direct subtraction of the full
+objective in the finite-difference stencil. It reduced the discrepancy
+with the fixture's rounded factors and increased it with the
+full-precision factors. The production stencil remains in place.
 [DESeq2 replay script](../../scripts/provenance/probe_fixed_wald_fallback.R)
 
 ## Cook's distance after fallback
