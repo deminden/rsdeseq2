@@ -183,8 +183,8 @@ pub(super) fn fit_location(
         )?;
         if !f.converged {
             if options.fit_options.optimizer.is_sqp() {
-                // Original mixsqp warns before ashr adds its own failure warning.
-                // Preserve the source's default strwrap layout without R execution.
+                // The reference probes record the wrapped mixsqp warning
+                // before the ashr failure warning.
                 warnings.push(concat!(
                     "Failed to converge within iterations limit. If \"maxiter.sqp\" is small,\n",
                     "consider increasing it. Otherwise, convergence failure is typically a\n",
