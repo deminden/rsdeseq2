@@ -26,6 +26,7 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
     min_replicates_for_replace: usize,
     cooks_replacement_cutoff: f64,
     threads: usize,
+    converged_precision: u8,
     result_output: *mut f64,
     beta_output: *mut f64,
     beta_se_output: *mut f64,
@@ -79,6 +80,11 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
             1 => TestType::Lrt,
             _ => return Err("test must be Wald or LRT".into()),
         };
+        let precision = match converged_precision {
+            0 => rsdeseq2::Precision::Compatible,
+            1 => rsdeseq2::Precision::Converged,
+            _ => return Err("invalid precision selector".into()),
+        };
         let mut builder = DeseqBuilder::new()
             .automatic_dispersion_means()
             .fit_type(selected_fit_type)
@@ -119,7 +125,7 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
             reduced_design = Some(reduced);
         }
         // DESeq() defaults: automatic dispersion means, the last coefficient.
-        let mut request = Analysis::new(&counts, &design);
+        let mut request = Analysis::new(&counts, &design).precision(precision);
         if let Some(reduced) = &reduced_design {
             request = request.lrt(reduced);
         }

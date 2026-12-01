@@ -121,6 +121,13 @@ jobs:
         env:
           RSDESEQ2_R_SOURCE: ${{ steps.r-source.outputs.archive }}
         run: R CMD check --no-manual --no-build-vignettes "$RSDESEQ2_R_SOURCE"
+      - name: Check Portable precision across the crate, CLI and R
+        if: matrix.lane == 'reference'
+        run: |
+          cargo build --locked --profile local -p rsdeseq2 --bin rsdeseq2 --example probe_frontend_precision
+          python3 scripts/validation/check_frontend_precision.py \
+            --cli target/local/rsdeseq2 --probe target/local/examples/probe_frontend_precision \
+            --r-library rsdeseq2.Rcheck
       - name: Save package check results
         if: always() && hashFiles('rsdeseq2.Rcheck/00check.log') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

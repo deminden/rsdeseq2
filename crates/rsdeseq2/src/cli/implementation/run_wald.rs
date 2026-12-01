@@ -12,6 +12,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         test,
         filtering,
         outputs,
+        mode,
     } = args;
     let counts = read_count_matrix_tsv(counts)?;
     let design = read_cli_design_matrix(design, &counts)?;
@@ -36,6 +37,12 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         design.n_coefficients(),
     )?;
     let analysis = if let Some(normalization) = prior_normalization {
+        if mode.precision != PrecisionArg::Compatible || mode.log_probabilities {
+            return Err(DeseqError::UnsupportedFeature {
+                feature: "precision and log probabilities for supplied beta-prior CLI inputs"
+                    .into(),
+            });
+        }
         run_supplied_beta_prior(
             &counts,
             &design,
@@ -46,7 +53,15 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
             cutoff,
         )?
     } else {
-        run_cli_model(&builder, &counts, &design, None, target, contrast, cutoff)?
+        run_cli_model(
+            &builder,
+            &counts,
+            &design,
+            None,
+            (target, contrast),
+            cutoff,
+            mode,
+        )?
     };
     write_cli_analysis_outputs(outputs, &counts, &analysis)
 }

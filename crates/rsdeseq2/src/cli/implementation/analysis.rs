@@ -125,9 +125,9 @@ pub(super) fn run_cli_model(
     counts: &crate::matrix::CountMatrix,
     design: &crate::design::DesignMatrix,
     reduced_design: Option<&crate::design::DesignMatrix>,
-    target: ResultTargetArgs,
-    contrast: ContrastArgs,
+    (target, contrast): (ResultTargetArgs, ContrastArgs),
     cutoff: Option<f64>,
+    mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let factor_contrast = contrast.has_factor();
     let ResultTargetArgs {
@@ -221,6 +221,8 @@ pub(super) fn run_cli_model(
     let replacement = cutoff.map(CooksReplacementOptions::new);
     let mut request = Analysis::new(counts, design)
         .means(MeanModel::GlmMu)
+        .precision(mode.precision.into())
+        .log_probabilities(mode.log_probabilities)
         .result(column);
     if let Some(reduced_design) = reduced_design {
         request = request.lrt(reduced_design);

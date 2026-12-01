@@ -135,5 +135,9 @@ Options:
           Optional Cook's outlier-cell logical assay TSV output
       --output <OUTPUT>
           Output TSV path
+      --precision <PRECISION>
+          Numerical convergence policy [default: compatible] [possible values: compatible, converged]
+      --log-probabilities
+          Include natural log p-value and adjusted p-value columns
   -h, --help
           Print help

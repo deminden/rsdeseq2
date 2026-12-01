@@ -76,6 +76,12 @@ bridge. Run `python3 scripts/validation/check_r_wrapper.py` with R and
 Clang available on the path. Use `--rscript` to select the pinned
 reference environment's R executable.
 
+Wald and LRT accept `--precision compatible` or `--precision converged`.
+R exposes the same choice through the named `precision` argument to
+`DESeq()`. Both default to Compatible. The frontend check compares the
+six result fields for each mode and the default on the 512-gene GTEx
+golden panel. [Frontend check](../scripts/validation/check_frontend_precision.py)
+
 Integration tests build as one binary, `integration`
 (`crates/rsdeseq2/tests/integration.rs`); each file in `tests/` is a module.
 Add a new test file to that list, and run one file's tests with

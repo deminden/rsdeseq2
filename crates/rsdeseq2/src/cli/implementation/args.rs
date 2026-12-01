@@ -41,7 +41,7 @@ pub(super) use crate::normalization::{
     base_mean, base_mean_with_weights, estimate_size_factors_for_dataset,
     estimate_size_factors_with_options, normalized_counts, normalized_counts_with_factors,
 };
-pub(super) use crate::options::{CooksCutoff, FitType, SizeFactorMethod};
+pub(super) use crate::options::{CooksCutoff, FitType, Precision, SizeFactorMethod};
 pub(super) use crate::results::{
     DeseqResults, ExpandedAdditiveBetaPriorWaldNormalizedResultsInput,
     ExpandedAdditiveBetaPriorWaldReplacementResults, ExpandedAdditiveBetaPriorWaldResults,
@@ -371,6 +371,8 @@ pub(super) struct WaldArgs {
     pub(super) filtering: ResultFilteringArgs,
     #[command(flatten)]
     pub(super) outputs: DiagnosticOutputArgs,
+    #[command(flatten)]
+    pub(super) mode: AnalysisModeArgs,
 }
 
 /// Arguments for the LRT command.
@@ -401,6 +403,33 @@ pub(super) struct LrtArgs {
     pub(super) filtering: ResultFilteringArgs,
     #[command(flatten)]
     pub(super) outputs: DiagnosticOutputArgs,
+    #[command(flatten)]
+    pub(super) mode: AnalysisModeArgs,
+}
+
+#[derive(Clone, Copy, Debug, clap::Args)]
+pub(super) struct AnalysisModeArgs {
+    /// Numerical convergence policy.
+    #[arg(long, value_enum, default_value = "compatible")]
+    pub(super) precision: PrecisionArg,
+    /// Include natural log p-value and adjusted p-value columns.
+    #[arg(long)]
+    pub(super) log_probabilities: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub(super) enum PrecisionArg {
+    Compatible,
+    Converged,
+}
+
+impl From<PrecisionArg> for Precision {
+    fn from(value: PrecisionArg) -> Self {
+        match value {
+            PrecisionArg::Compatible => Self::Compatible,
+            PrecisionArg::Converged => Self::Converged,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]

@@ -113,3 +113,7 @@ path = "tools/validation/probe_glm_precision.rs"
 [[example]]
 name = "probe_trend_precision"
 path = "tools/validation/probe_trend_precision.rs"
+
+[[example]]
+name = "probe_frontend_precision"
+path = "tools/validation/probe_frontend_precision.rs"

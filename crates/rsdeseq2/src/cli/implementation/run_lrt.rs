@@ -11,6 +11,7 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         contrast,
         filtering,
         outputs,
+        mode,
     } = args;
     let counts = read_count_matrix_tsv(counts)?;
     let design = read_cli_design_matrix(design, &counts)?;
@@ -31,9 +32,9 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         &counts,
         &design,
         Some(&reduced_design),
-        target,
-        contrast,
+        (target, contrast),
         cutoff,
+        mode,
     )?;
     write_cli_analysis_outputs(outputs, &counts, &analysis)
 }

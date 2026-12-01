@@ -43,7 +43,8 @@ DESeq <- function(object,
                   normalizationFactors = NULL,
                   weights = NULL,
                   minReplicatesForReplace = 7L,
-                  ...) {
+                  ...,
+                  precision = c("compatible", "converged")) {
   explicitSize <- !missing(sizeFactors)
   explicitFactors <- !missing(normalizationFactors)
   explicitWeights <- !missing(weights)
@@ -51,6 +52,7 @@ DESeq <- function(object,
   isDataSet <- inherits(object, "DESeqDataSet")
   fitType <- match.arg(fitType)
   test <- match.arg(test)
+  precision <- match.arg(precision)
   if (!identical(engine, "rust")) {
     stop("engine must be 'rust'", call. = FALSE)
   }
@@ -191,6 +193,7 @@ DESeq <- function(object,
     if (disableReplacement) 0L else as.integer(minReplicatesForReplace),
     .rsdeseq2_default_cooks_cutoff(design) %||% NA_real_,
     as.integer(nproc),
+    precision == "converged",
     PACKAGE = "rsdeseq2"
   )
   fitType <- .rsdeseq2_note_fit_type_used(fitType, results$fitTypeUsed)
