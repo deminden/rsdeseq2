@@ -96,3 +96,41 @@ measurements show no consistent change in throughput. Peak memory was
 261.59 to 260.98 MiB with one worker and 263.73 to 263.47 MiB with four
 workers.
 [Paired timing measurements](../data/precision_fallback_acceptance_timings.tsv)
+
+## Three-way panel
+
+The 80-digit oracle uses the frozen selection of 2,000 distinct genes
+and 2,037 gene–contrast cases. The new capture supplies DESeq2 1.54.0’s
+observed inputs at each stage. The scoreboard reports absolute,
+relative and ULP differences among Compatible, DESeq2 and the oracle.
+The route census has 14,259 rows covering all panel cases. It records
+two outlier-rule differences and 21 GLM optimizer-route differences
+among the available observations.
+[Scoreboard](../data/precision_1.54.0_three_way.tsv)
+· [Route census](../data/precision_1.54.0_routes.tsv)
+· [Reference stage archive](../data/precision_reference_stages_1.54.0.tar.gz)
+· [Oracle results](../data/precision_oracle_1.54.0.jsonl.gz)
+
+The independent coefficient oracle evaluates the smooth penalized
+negative-binomial likelihood. Of the 1,868 fitted cases, 764 have at
+least one oracle mean below the IRLS working floor and 40 have an
+oracle coefficient beyond the fallback's absolute bound of 30. These
+cases are part of the Converged release gate.
+
+To replay the comparison, use the frozen eleven-contrast fixture and
+capture the Rust stages as in the original baseline procedure. Supply
+the current reference archive and manifest to the comparison:
+
+```sh
+reference=results/local/precision-reference-1.54.0
+mkdir -p "$reference"
+tar -xzf docs/data/precision_reference_stages_1.54.0.tar.gz -C "$reference"
+python3 scripts/validation/precision_three_way.py \
+  --fixture-root "$fixture" --reference-stages "$reference" --portable-stages "$native" \
+  --reference-hashes docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv \
+  --oracle docs/data/precision_oracle_1.54.0.jsonl.gz \
+  --scoreboard results/local/precision_1.54.0_three_way.tsv \
+  --routes results/local/precision_1.54.0_routes.tsv
+```
+
+[Stage capture procedure](precision-baseline-0.7.0.md#reproduce-the-baseline)
