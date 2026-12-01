@@ -1,6 +1,7 @@
 use super::*;
 use crate::numeric::math::ProfileMath;
 use rcompat_numeric::math::dense::{Lu, gemv_to, matmul_to};
+use std::collections::HashMap;
 // Starting coefficients and stable fitted means.
 
 pub(super) fn initial_beta(x: &DenseMatrix, y: &[f64], nf: &[f64]) -> Result<Vec<f64>, DeseqError> {
@@ -143,8 +144,34 @@ pub(super) fn fitted_mu_impl(
     min_mu: Option<f64>,
 ) -> Result<Vec<f64>, DeseqError> {
     let mut output = Vec::with_capacity(x.nrows());
-    fitted_mu_into(x, beta, nf, min_mu, None, &mut output)?;
+    fitted_mu_into(x, beta, nf, min_mu, None, None, &mut output)?;
     Ok(output)
+}
+
+pub(super) fn shared_mean_rows(design: &DesignMatrix, offsets: &[f64]) -> Option<Vec<usize>> {
+    let columns = design.n_coefficients();
+    if columns == 0 {
+        return None;
+    }
+    let mut representatives = HashMap::new();
+    let mut repeated = false;
+    let rows = design
+        .matrix()
+        .as_slice()
+        .chunks_exact(columns)
+        .zip(offsets)
+        .enumerate()
+        .map(|(sample, (row, offset))| {
+            let key = (
+                offset.to_bits(),
+                row.iter().map(|value| value.to_bits()).collect::<Vec<_>>(),
+            );
+            let representative = *representatives.entry(key).or_insert(sample);
+            repeated |= representative != sample;
+            representative
+        })
+        .collect();
+    repeated.then_some(rows)
 }
 
 pub(super) fn fitted_mu_into(
@@ -153,29 +180,40 @@ pub(super) fn fitted_mu_into(
     nf: &[f64],
     min_mu: Option<f64>,
     log_nf: Option<&[f64]>,
+    mean_rows: Option<&[usize]>,
     output: &mut Vec<f64>,
 ) -> Result<(), DeseqError> {
     output.clear();
-    let values = (0..x.nrows()).zip(nf.iter().copied()).enumerate().map(
-        |(sample, (row, factor))| -> Result<f64, DeseqError> {
-            validate_positive_finite(factor, "normalization factor", sample)?;
-            let eta = checked_row_dot_vector(x, row, beta)
-                .nonfinite_at("IRLS linear predictor", Some(sample))?;
-            let log_factor = log_nf.map(|values| values[sample]);
-            let mu = finite_scaled_exp_with_log(factor, eta, log_factor)
-                .nonfinite_at("IRLS fitted mean", Some(sample))?;
-            if mu <= 0.0 {
-                return Err(DeseqError::NonFiniteValue {
-                    context: "IRLS fitted mean".to_string(),
-                    index: Some(sample),
-                    value: mu,
-                });
-            }
-            Ok(min_mu.map_or(mu, |min_mu| mu.max(min_mu)))
-        },
-    );
-    for value in values {
-        output.push(value?);
+    let value = |sample, factor| -> Result<f64, DeseqError> {
+        validate_positive_finite(factor, "normalization factor", sample)?;
+        let eta = checked_row_dot_vector(x, sample, beta)
+            .nonfinite_at("IRLS linear predictor", Some(sample))?;
+        let log_factor = log_nf.map(|values| values[sample]);
+        let mu = finite_scaled_exp_with_log(factor, eta, log_factor)
+            .nonfinite_at("IRLS fitted mean", Some(sample))?;
+        if mu <= 0.0 {
+            return Err(DeseqError::NonFiniteValue {
+                context: "IRLS fitted mean".to_string(),
+                index: Some(sample),
+                value: mu,
+            });
+        }
+        Ok(min_mu.map_or(mu, |min_mu| mu.max(min_mu)))
+    };
+    let samples = nf.iter().copied().take(x.nrows()).enumerate();
+    if let Some(rows) = mean_rows {
+        for ((sample, factor), &representative) in samples.zip(rows) {
+            let mean = if representative < sample {
+                output[representative]
+            } else {
+                value(sample, factor)?
+            };
+            output.push(mean);
+        }
+    } else {
+        for (sample, factor) in samples {
+            output.push(value(sample, factor)?);
+        }
     }
     Ok(())
 }

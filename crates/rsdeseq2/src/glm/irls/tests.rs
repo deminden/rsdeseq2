@@ -932,6 +932,50 @@ fn beta_objective_returns_penalty_for_overflowed_ridge_term() {
 }
 
 #[test]
+fn shared_fitted_means_preserve_pair_identity_and_bits() {
+    let rows = [1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, -0.0, 1.0, 0.0];
+    let design = DesignMatrix::from_row_major(5, 2, rows.to_vec(), None).unwrap();
+    let x = DenseMatrix::from_row_major(5, 2, &rows).unwrap();
+    let factors = [1.0, 1.0, 2.0, 1.0, 1.0];
+    let log_factors = factors.map(f64::ln_p);
+    let groups = shared_mean_rows(&design, &factors).unwrap();
+    assert_eq!(groups, [0, 1, 2, 3, 0]);
+    assert!(shared_mean_rows(&design, &[1.0, 2.0, 3.0, 4.0, 5.0]).is_none());
+
+    let mut grouped = Vec::new();
+    let mut ordinary = Vec::new();
+    let beta = [-1.0, 2.0];
+    for floor in [None, Some(0.5)] {
+        fitted_mu_into(
+            &x,
+            &beta,
+            &factors,
+            floor,
+            Some(&log_factors),
+            Some(&groups),
+            &mut grouped,
+        )
+        .unwrap();
+        fitted_mu_into(
+            &x,
+            &beta,
+            &factors,
+            floor,
+            Some(&log_factors),
+            None,
+            &mut ordinary,
+        )
+        .unwrap();
+        assert!(
+            grouped
+                .iter()
+                .zip(&ordinary)
+                .all(|(left, right)| left.to_bits() == right.to_bits())
+        );
+    }
+}
+
+#[test]
 fn fitted_mu_rejects_overflowed_linear_predictor() {
     let x = DenseMatrix::from_row_major(1, 1, &[f64::MAX]).unwrap();
     let beta = vec![2.0];

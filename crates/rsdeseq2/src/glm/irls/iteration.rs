@@ -100,6 +100,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         nf,
         Some(input.options.min_mu),
         Some(log_nf),
+        input.mean_rows,
         mu,
     )?;
     let refine = input.options.precision == Precision::Converged;
@@ -150,6 +151,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             nf,
             Some(input.options.min_mu),
             Some(log_nf),
+            input.mean_rows,
             mu,
         )?;
         let dev = -2.0 * likelihood.log_likelihood(mu, weight_row)?;
@@ -193,6 +195,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             nf,
             Some(input.options.min_mu),
             Some(log_nf),
+            input.mean_rows,
             mu,
         )?;
     }
@@ -212,7 +215,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     if singular_covariance {
         iter = input.options.maxit;
     }
-    fitted_mu_into(input.x, beta, nf, None, Some(log_nf), mu)?;
+    fitted_mu_into(input.x, beta, nf, None, Some(log_nf), input.mean_rows, mu)?;
     output.mu.copy_from_slice(mu);
     let converged = converged && iter < input.options.maxit;
     let refine_floored_fit =
