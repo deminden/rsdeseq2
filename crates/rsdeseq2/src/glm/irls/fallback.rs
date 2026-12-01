@@ -288,13 +288,15 @@ fn minimize_beta_log2(
                 .map(<[f64]>::to_vec)
                 .unwrap_or_else(|_| vec![0.0; beta.len()])
         };
-        if let Ok(mut analytic) = optim_lbfgsb_with_gradient(
-            parameters,
-            bounds,
-            &mut analytic_objective,
-            &mut analytic_gradient,
-            control.clone(),
-        ) {
+        if !chosen.is_success()
+            && let Ok(mut analytic) = optim_lbfgsb_with_gradient(
+                parameters,
+                bounds,
+                &mut analytic_objective,
+                &mut analytic_gradient,
+                control.clone(),
+            )
+        {
             let numeric_reduced = evaluator.borrow_mut().value(&chosen.par)?;
             let analytic_reduced = evaluator.borrow_mut().value(&analytic.par)?;
             if analytic.is_success()

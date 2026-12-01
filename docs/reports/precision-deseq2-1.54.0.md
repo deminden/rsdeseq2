@@ -70,3 +70,29 @@ agreement with the estimating equations while increasing the gap to the
 full-cohort DESeq2 result. The investigation left the production fit as it
 was.
 [DESeq2 replay script](../../scripts/provenance/probe_fixed_wald_fallback.R)
+
+## Cook's distance after fallback
+
+The mixed replacement probe has one gene expressed only in sample 8.
+DESeq2's bounded fit and Rust's successful finite-difference fit stop at
+33 optimizer-level evaluations. The prior Rust implementation then
+accepted a second fit using the analytic gradient. The resulting change
+in the original mean moved the Cook's distance retained after
+replacement. Rust now keeps a successful finite-difference result and
+reserves the analytic retry for an unsuccessful search.
+
+The maximum absolute error in the mixed replacement Cook's distance fell
+from `0.0146393` to `0.000169989` under Portable. Both replacement
+scenarios pass the existing Wald and LRT tolerances through the installed
+R package. Replacement counts and decisions agree. The fixed-dispersion
+GTEx fold-change maximum and all 8,032 Portable golden fields are unchanged.
+
+Three alternating paired passes over the eleven full contrasts on an M5
+Mac produced byte-identical result tables. Summed per-contrast medians
+were 54.53 s before and 55.00 s after with one worker, and 21.77 s before
+and 22.02 s after with four. The median individual paired ratios were
+1.0002 and 0.9991, respectively. Timing varied across pairs and the
+measurements show no consistent change in throughput. Peak memory was
+261.59 to 260.98 MiB with one worker and 263.73 to 263.47 MiB with four
+workers.
+[Paired timing measurements](../data/precision_fallback_acceptance_timings.tsv)
