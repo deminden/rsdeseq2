@@ -91,14 +91,48 @@ fn lrt_pvalue(distribution: &GammaDistribution, statistic: f64) -> Option<f64> {
     pvalue.is_finite().then_some(pvalue.clamp(0.0, 1.0))
 }
 
-pub(crate) fn lrt_log_pvalue(statistic: f64, degrees_of_freedom: usize) -> Option<f64> {
-    if !statistic.is_finite() || degrees_of_freedom == 0 {
+pub(crate) fn lrt_log_pvalue(statistic: f64, degrees_of_freedom: f64) -> Option<f64> {
+    if !statistic.is_finite() || !degrees_of_freedom.is_finite() || degrees_of_freedom <= 0.0 {
         return None;
     }
     Some(gamma_log_ur(
-        degrees_of_freedom as f64 * 0.5,
+        degrees_of_freedom * 0.5,
         statistic.max(0.0) * 0.5,
     ))
+}
+
+/// Evaluate natural log chi-square tails from LRT statistics and scalar or per-gene df.
+pub fn lrt_log_pvalues_from_statistics(
+    statistics: &[f64],
+    degrees_of_freedom: &[f64],
+) -> Result<Vec<Option<f64>>, DeseqError> {
+    validate_statistic_degrees_of_freedom(statistics, degrees_of_freedom)?;
+    Ok(statistics
+        .iter()
+        .enumerate()
+        .map(|(gene, &statistic)| {
+            let df = degrees_of_freedom[if degrees_of_freedom.len() == 1 {
+                0
+            } else {
+                gene
+            }];
+            lrt_log_pvalue(statistic, df)
+        })
+        .collect())
+}
+
+fn validate_statistic_degrees_of_freedom(
+    statistics: &[f64],
+    degrees_of_freedom: &[f64],
+) -> Result<(), DeseqError> {
+    if degrees_of_freedom.len() != 1 && degrees_of_freedom.len() != statistics.len() {
+        return Err(invalid_dimensions(
+            "LRT statistic degrees of freedom",
+            statistics.len(),
+            degrees_of_freedom.len(),
+        ));
+    }
+    Ok(())
 }
 
 /// Evaluate the fitted-LRT chi-square tail from borrowed statistics and df.
@@ -110,13 +144,7 @@ pub fn lrt_pvalues_from_statistics(
     statistics: &[f64],
     degrees_of_freedom: &[f64],
 ) -> Result<Vec<Option<f64>>, DeseqError> {
-    if degrees_of_freedom.len() != 1 && degrees_of_freedom.len() != statistics.len() {
-        return Err(invalid_dimensions(
-            "LRT statistic degrees of freedom",
-            statistics.len(),
-            degrees_of_freedom.len(),
-        ));
-    }
+    validate_statistic_degrees_of_freedom(statistics, degrees_of_freedom)?;
     let mut cached: Option<(f64, GammaDistribution)> = None;
     let mut pvalues = Vec::with_capacity(statistics.len());
     for (gene, &statistic) in statistics.iter().enumerate() {

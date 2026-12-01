@@ -75,3 +75,22 @@
   .Call("rsdeseq2_contrast_batch",object$beta,object$betaSE,object$betaCovariance,
     requests,PACKAGE="rsdeseq2")
 }
+
+
+.rsdeseq2_log_result_columns <- function(out, lrt, options, lrtDf) {
+  if (lrt && is.null(lrtDf)) {
+    stop("lrtDf is required to request log probabilities for LRT results", call. = FALSE)
+  }
+  wald <- if (lrt) NULL else list(
+    threshold = options$lfcThreshold,
+    alternative = .rsdeseq2_wald_alternative_code(options$altHypothesis),
+    useT = !is.null(options$degreesOfFreedom),
+    df = options$degreesOfFreedom
+  )
+  logs <- .Call("rsdeseq2_log_result_probabilities",
+    as.list(out[c("log2FoldChange", "lfcSE", "stat", "pvalue", "padj")]),
+    wald, if (lrt) as.numeric(lrtDf) else NULL, PACKAGE = "rsdeseq2")
+  out$log_pvalue <- logs$log_pvalue
+  out$log_padj <- logs$log_padj
+  out
+}

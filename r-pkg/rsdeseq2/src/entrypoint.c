@@ -31,6 +31,7 @@ extern SEXP rsdeseq2_project_contrast(SEXP, SEXP, SEXP, SEXP);
 extern SEXP rsdeseq2_wald_contrast(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP rsdeseq2_wald_statistics(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP rsdeseq2_lrt_pvalues(SEXP, SEXP);
+extern SEXP rsdeseq2_log_result_probabilities(SEXP, SEXP, SEXP);
 extern SEXP rsdeseq2_default_cooks_cutoff(SEXP, SEXP);
 extern SEXP rsdeseq2_bh_adjust(SEXP);
 extern SEXP rsdeseq2_independent_filtering(SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -658,6 +659,7 @@ static const R_CallMethodDef call_methods[] = {
     {"rsdeseq2_wald_contrast", (DL_FUNC)&rsdeseq2_wald_contrast, 8},
     {"rsdeseq2_wald_statistics", (DL_FUNC)&rsdeseq2_wald_statistics, 6},
     {"rsdeseq2_lrt_pvalues", (DL_FUNC)&rsdeseq2_lrt_pvalues, 2},
+    {"rsdeseq2_log_result_probabilities", (DL_FUNC)&rsdeseq2_log_result_probabilities, 3},
     {"rsdeseq2_default_cooks_cutoff", (DL_FUNC)&rsdeseq2_default_cooks_cutoff, 2},
     {"rsdeseq2_bh_adjust", (DL_FUNC)&rsdeseq2_bh_adjust, 1},
     {"rsdeseq2_independent_filtering", (DL_FUNC)&rsdeseq2_independent_filtering, 5},

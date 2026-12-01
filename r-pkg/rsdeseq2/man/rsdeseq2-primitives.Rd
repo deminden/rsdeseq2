@@ -104,7 +104,8 @@ results(object, contrast = NULL, name = NULL, listValues = c(1, -1),
   altHypothesis = c("greaterAbs", "lessAbs", "greater", "less",
   "greaterAbs2014", "greaterAbsUPSHOT"), useT = FALSE,
   degreesOfFreedom = NULL, alpha = 0.1,
-  independentFiltering = TRUE, cooksCutoff = TRUE, ...)
+  independentFiltering = TRUE, cooksCutoff = TRUE, ...,
+  logProbabilities = FALSE)
 
 estimateDispersionsRust(counts, design,
   fitType = c("parametric", "local", "mean"), nproc = 1L)
@@ -198,6 +199,10 @@ Wald tests.}
 primitive Wald p-values.}
 \item{degreesOfFreedom}{Scalar or per-gene t degrees of freedom when
 \code{useT = TRUE}.}
+\item{logProbabilities}{Include natural-log \code{log_pvalue} and
+\code{log_padj} columns. Log probabilities remain rankable after ordinary
+p-values underflow. Cook's and independent filtering apply their existing
+missing-value masks. LRT results require degrees of freedom.}
 \item{independentFiltering}{Whether \code{results()} applies the implemented
 independent-filtering helper to primitive result objects.}
 \item{results}{Primitive result data frame containing at least

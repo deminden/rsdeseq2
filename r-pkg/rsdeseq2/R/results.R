@@ -12,8 +12,12 @@ results <- function(object,
                     alpha = 0.1,
                     independentFiltering = TRUE,
                     cooksCutoff = TRUE,
-                    ...) {
+                    ...,
+                    logProbabilities = FALSE) {
   .rsdeseq2_check_unused_arguments(list(...), "results")
+  if (!is.logical(logProbabilities) || length(logProbabilities) != 1L || is.na(logProbabilities)) {
+    stop("logProbabilities must be TRUE or FALSE", call. = FALSE)
+  }
   if (!identical(cooksCutoff, TRUE)) {
     cutoff <- .rsdeseq2_validate_cooks_cutoff(cooksCutoff)
     if (!is.null(cutoff) && cutoff < 0) stop("cooksCutoff must be non-negative", call. = FALSE)
@@ -44,13 +48,15 @@ results <- function(object,
       alpha = alpha,
       independentFiltering = independentFiltering,
       cooksCutoff = cooksCutoff,
-      ...
+      ...,
+      logProbabilities = logProbabilities
     ))
   }
   if (inherits(object, "rsdeseq2RustFit")) {
     args <- list(contrast=contrast,name=name,listValues=listValues,reference=reference,
       lfcThreshold=lfcThreshold,altHypothesis=altHypothesis,useT=useT,degreesOfFreedom=degreesOfFreedom,
-      alpha=alpha,independentFiltering=independentFiltering,cooksCutoff=cooksCutoff)
+      alpha=alpha,independentFiltering=independentFiltering,cooksCutoff=cooksCutoff,
+      logProbabilities=logProbabilities)
     if(.rsdeseq2_cached_result_request(args)) {
       return(.rsdeseq2_finish_fitted_result(object,args,object$results,cached=TRUE))
     }
@@ -74,7 +80,8 @@ results <- function(object,
       useT = useT,
       degreesOfFreedom = degreesOfFreedom,
       alpha = alpha,
-      independentFiltering = independentFiltering
+      independentFiltering = independentFiltering,
+      logProbabilities = logProbabilities
     ))
   }
   if (inherits(object, "rsdeseq2PrimitiveLrtFit")) {
@@ -89,7 +96,8 @@ results <- function(object,
       useT = useT,
       degreesOfFreedom = degreesOfFreedom,
       alpha = alpha,
-      independentFiltering = independentFiltering
+      independentFiltering = independentFiltering,
+      logProbabilities = logProbabilities
     ))
   }
   if (.rsdeseq2_is_list_like_lrt_input(object)) {
@@ -104,7 +112,8 @@ results <- function(object,
       useT = useT,
       degreesOfFreedom = degreesOfFreedom,
       alpha = alpha,
-      independentFiltering = independentFiltering
+      independentFiltering = independentFiltering,
+      logProbabilities = logProbabilities
     ))
   }
   if (.rsdeseq2_is_list_like_wald_input(object)) {
@@ -119,7 +128,8 @@ results <- function(object,
       useT = useT,
       degreesOfFreedom = degreesOfFreedom,
       alpha = alpha,
-      independentFiltering = independentFiltering
+      independentFiltering = independentFiltering,
+      logProbabilities = logProbabilities
     ))
   }
   .rsdeseq2_not_available("results")
@@ -184,6 +194,8 @@ results <- function(object,
     stat = "Wald statistic" ,
     pvalue = if (identical(resultMetadata$test, "LRT")) "LRT p-value" else "Wald test p-value",
     padj = "BH adjusted p-values",
+    log_pvalue = "natural log of the p-value",
+    log_padj = "natural log of the BH adjusted p-value",
     dispersion = "gene-wise dispersion estimate",
     converged = "Wald/LRT fit convergence",
     maxCooks = "maximum Cook's distance",

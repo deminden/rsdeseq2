@@ -13,6 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "crates/rsdeseq2/tests/data/gtex_v8_real_wald"
 COLUMNS = ("baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue", "padj")
+LOG_COLUMNS = ("log_pvalue", "log_padj")
 
 R_REPLAY = r"""
 args <- commandArgs(trailingOnly = TRUE)
@@ -30,20 +31,23 @@ options <- list(object=counts, design=design, reduced=reduced,
                 minReplicatesForReplace=Inf)
 if (explicit) options$precision <- args[[4L]]
 fit <- do.call(rsdeseq2::DESeq, options)
-results <- rsdeseq2::results(fit, cooksCutoff=FALSE, independentFiltering=FALSE)
+log_probabilities <- args[[7L]] == "log"
+results <- rsdeseq2::results(fit, cooksCutoff=FALSE, independentFiltering=FALSE,
+                             logProbabilities=log_probabilities)
 fields <- c("baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue", "padj")
+if (log_probabilities) fields <- c(fields, "log_pvalue", "log_padj")
 writeLines(rownames(results), args[[5L]])
 values <- as.double(t(as.matrix(as.data.frame(results)[fields])))
 writeBin(values, args[[6L]], endian="little")
 """
 
 
-def tsv_rows(path):
+def tsv_rows(path, columns):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     return [row["gene"] for row in rows], [
         None if row[column] == "NA" else struct.pack("<d", float(row[column]))
-        for row in rows for column in COLUMNS
+        for row in rows for column in columns
     ]
 
 
@@ -53,15 +57,15 @@ def r_values(path):
     return [None if math.isnan(struct.unpack("<d", value)[0]) else value for value in values]
 
 
-def require_identical(expected, actual, label):
+def require_identical(expected, actual, label, columns):
     genes, values = expected
     if genes != actual[0] or len(values) != len(actual[1]):
         raise SystemExit(f"{label}: different result shape or gene order")
     for i, (a, b) in enumerate(zip(values, actual[1])):
         if a != b:
-            row, col = divmod(i, len(COLUMNS))
+            row, col = divmod(i, len(columns))
             to_float = lambda bit: None if bit is None else struct.unpack("<d", bit)[0]
-            raise SystemExit(f"{label}: {genes[row]}/{COLUMNS[col]} differs "
+            raise SystemExit(f"{label}: {genes[row]}/{columns[col]} differs "
                              f"({to_float(a)!r} versus {to_float(b)!r})")
 
 
@@ -86,31 +90,31 @@ def main():
             for mode in ("compatible", "converged", "default"):
                 core_mode = "compatible" if mode == "default" else mode
                 core, cli = work / "core.tsv", work / "cli.tsv"
-                subprocess.run([str(args.probe.resolve()), str(counts), str(design), reduced_path,
-                                core_mode, str(core)], check=True, env=environment)
+                log_probabilities = mode != "default"
+                columns = COLUMNS + LOG_COLUMNS if log_probabilities else COLUMNS
+                probe = [str(args.probe.resolve()), str(counts), str(design), reduced_path, core_mode, str(core)]
+                if log_probabilities:
+                    probe.append("--log-probabilities")
+                subprocess.run(probe, check=True, env=environment)
                 command = [str(args.cli.resolve()), test, "--counts", str(counts), "--design", str(design),
                            "--output", str(cli), "--disable-cooks-cutoff", "--disable-independent-filtering"]
                 if mode != "default":
                     command.extend(["--precision", mode])
-                if mode == "converged":
+                if log_probabilities:
                     command.append("--log-probabilities")
                 if test == "lrt":
                     command.extend(["--reduced-design", reduced_path])
                 subprocess.run(command, check=True, env=environment)
-                if mode == "converged":
-                    with cli.open(newline="") as stream:
-                        names = csv.DictReader(stream, delimiter="\t").fieldnames
-                    if not {"log_pvalue", "log_padj"}.issubset(names or ()):
-                        raise SystemExit(f"{test}/{mode}/CLI: missing requested log probability columns")
-                expected = tsv_rows(core)
-                require_identical(expected, tsv_rows(cli), f"{test}/{mode}/CLI")
+                expected = tsv_rows(core, columns)
+                require_identical(expected, tsv_rows(cli, columns), f"{test}/{mode}/CLI", columns)
 
                 genes, values = work / "genes.txt", work / "values.bin"
                 subprocess.run([args.rscript, "--vanilla", "-", str(counts), str(design), reduced_path,
-                                mode, str(genes), str(values)], input=R_REPLAY, text=True,
+                                mode, str(genes), str(values), "log" if log_probabilities else "ordinary"],
+                               input=R_REPLAY, text=True,
                                check=True, env=environment)
                 require_identical(expected, (genes.read_text().splitlines(), r_values(values)),
-                                  f"{test}/{mode}/R")
+                                  f"{test}/{mode}/R", columns)
                 print(f"{test}/{mode}: {len(expected[1])} Portable fields agree across frontends", flush=True)
 
 

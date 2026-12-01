@@ -9,6 +9,9 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   replaces the 40 `fit_expanded_*_wald_*_results*` functions. Size factors
   and normalization matrices use the same `Offsets` input. The supplied
   beta-prior CLI options now accept `--precision` and `--log-probabilities`.
+- R's `results(logProbabilities = TRUE)` includes natural log p-values
+  and adjusted p-values for Wald, Student t, and likelihood-ratio tests.
+  The log columns retain the ordering of p-values that underflow.
 
 ## 0.7.0
 

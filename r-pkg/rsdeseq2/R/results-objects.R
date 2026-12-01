@@ -336,20 +336,24 @@
 }
 
 .rsdeseq2_results_primitive_wald_fit <- function(object, contrast, name, listValues, reference,
-    lfcThreshold, altHypothesis, useT, degreesOfFreedom, alpha, independentFiltering) {
+    lfcThreshold, altHypothesis, useT, degreesOfFreedom, alpha, independentFiltering,
+    logProbabilities = FALSE) {
   prepared <- .rsdeseq2_prepare_result_request(object, list(contrast=contrast,name=name,
     listValues=listValues,reference=reference,lfcThreshold=lfcThreshold,altHypothesis=altHypothesis,
-    useT=useT,degreesOfFreedom=degreesOfFreedom,alpha=alpha,independentFiltering=independentFiltering), FALSE)
+    useT=useT,degreesOfFreedom=degreesOfFreedom,alpha=alpha,independentFiltering=independentFiltering,
+    logProbabilities=logProbabilities), FALSE)
   raw <- .rsdeseq2_wald_from_primitive_fit(object,prepared$selector$numeric,
     prepared$wald,prepared$selector$allZero)
   .rsdeseq2_format_primitive_result(object,prepared,raw)
 }
 
 .rsdeseq2_results_primitive_lrt_fit <- function(object, contrast, name, listValues, reference,
-    lfcThreshold, altHypothesis, useT, degreesOfFreedom, alpha, independentFiltering) {
+    lfcThreshold, altHypothesis, useT, degreesOfFreedom, alpha, independentFiltering,
+    logProbabilities = FALSE) {
   prepared <- .rsdeseq2_prepare_result_request(object, list(contrast=contrast,name=name,
     listValues=listValues,reference=reference,lfcThreshold=lfcThreshold,altHypothesis=altHypothesis,
-    useT=useT,degreesOfFreedom=degreesOfFreedom,alpha=alpha,independentFiltering=independentFiltering), TRUE)
+    useT=useT,degreesOfFreedom=degreesOfFreedom,alpha=alpha,independentFiltering=independentFiltering,
+    logProbabilities=logProbabilities), TRUE)
   raw <- .rsdeseq2_lrt_from_primitive_fit(object,prepared$selector$numeric,prepared$selector$allZero)
   .rsdeseq2_format_primitive_result(object,prepared,raw)
 }

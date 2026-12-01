@@ -87,3 +87,12 @@ Compare directly with arbitrary-precision log tails through probability
 probabilities. The grid includes near-one probabilities, underflow of the
 ordinary tails, transitions between the numerical methods, and tied or
 filtered inputs to adjustment.
+
+The R result wrapper passes the reported statistics, degrees of freedom
+and missingness to the same Rust tail routines. For Wald tests it also
+passes the coefficient, standard error and selected hypothesis. Rebuild
+the log p-values after Cook's masking. Apply log-scale BH to the rows
+with reported adjusted probabilities after independent filtering.
+Preserve the Wald all-zero contrast override and the LRT's original
+test statistic. The cross-frontend check includes both optional log
+columns in the Wald and LRT Portable comparisons.

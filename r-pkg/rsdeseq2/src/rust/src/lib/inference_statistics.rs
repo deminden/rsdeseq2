@@ -131,3 +131,74 @@ pub unsafe extern "C" fn rsdeseq2_r_default_cooks_cutoff(
         Ok(())
     })
 }
+
+/// # Safety
+/// C validates five readable arrays and two distinct writable arrays of
+/// `genes` doubles, and scalar or per-gene df when the selected test needs it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rsdeseq2_r_log_result_probabilities(
+    genes: usize,
+    columns: *const *const f64,
+    threshold: f64,
+    alternative: i32,
+    use_t: u8,
+    df_len: usize,
+    df: *const f64,
+    is_lrt: u8,
+    missing: f64,
+    log_pvalue: *mut f64,
+    log_padj: *mut f64,
+) -> i32 {
+    run_backend(|| {
+        // SAFETY: the C caller passes five readable pointers of the stated length.
+        let columns = unsafe { input_slice(columns, 5, "result columns")? };
+        // SAFETY: each column points to a readable buffer for this synchronous call.
+        let [beta, se, statistic, pvalue, padj] = unsafe {
+            [
+                input_slice(columns[0], genes, "result coefficients")?,
+                input_slice(columns[1], genes, "result standard errors")?,
+                input_slice(columns[2], genes, "result statistics")?,
+                input_slice(columns[3], genes, "result p-values")?,
+                input_slice(columns[4], genes, "result adjusted p-values")?,
+            ]
+        };
+        let mut values = if is_lrt == 1 {
+            // SAFETY: the LRT route receives a readable df array of length df_len.
+            let df = unsafe { input_slice(df, df_len, "LRT df")? };
+            rsdeseq2::glm::lrt::lrt_log_pvalues_from_statistics(statistic, df)
+        } else {
+            // SAFETY: the Wald route receives the documented scalar and df transport.
+            let options =
+                unsafe { borrowed_wald_options(genes, threshold, alternative, use_t, df_len, df)? };
+            rsdeseq2::glm::wald_log_pvalues_from_results(beta, se, statistic, pvalue, &options)
+        }
+        .map_err(|error| error.to_string())?;
+        for (value, ordinary) in values.iter_mut().zip(pvalue) {
+            if !ordinary.is_finite() {
+                *value = None;
+            }
+        }
+        let selected = values
+            .iter()
+            .zip(padj)
+            .map(|(&log_pvalue, ordinary)| ordinary.is_finite().then_some(log_pvalue).flatten())
+            .collect::<Vec<_>>();
+        let adjusted = rsdeseq2::multiple_testing::bh_adjust_log(&selected);
+        // SAFETY: C allocates two distinct writable gene-length vectors for these results.
+        let (p_output, q_output) = unsafe {
+            (
+                output_slice(log_pvalue, genes, "log p-values")?,
+                output_slice(log_padj, genes, "log adjusted p-values")?,
+            )
+        };
+        for ((target_p, target_q), (p, q)) in p_output
+            .iter_mut()
+            .zip(q_output)
+            .zip(values.into_iter().zip(adjusted))
+        {
+            target_p.write(p.unwrap_or(missing));
+            target_q.write(q.unwrap_or(missing));
+        }
+        Ok(())
+    })
+}

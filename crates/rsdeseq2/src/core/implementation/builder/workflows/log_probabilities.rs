@@ -1,6 +1,6 @@
 use crate::cooks::CooksRefitPlan;
 use crate::glm::lrt::lrt_log_pvalue;
-use crate::glm::wald::{WaldTestOptions, wald_log_pvalue, wald_stat_and_pvalue_with_options};
+use crate::glm::{WaldTestOptions, wald_result_log_pvalue};
 use crate::multiple_testing::bh_adjust_log;
 use crate::results::LogProbabilityColumns;
 
@@ -86,26 +86,18 @@ fn raw_log_probabilities(
         .iter()
         .enumerate()
         .map(|(index, row)| {
-            if row.pvalue.is_none() {
+            let Some(pvalue) = row.pvalue else {
                 return Ok(None);
-            }
+            };
             if let Some(lrt) = &fit.lrt {
-                return Ok(row
-                    .stat
-                    .and_then(|statistic| lrt_log_pvalue(statistic, lrt.degrees_of_freedom)));
+                return Ok(row.stat.and_then(|statistic| {
+                    lrt_log_pvalue(statistic, lrt.degrees_of_freedom as f64)
+                }));
             }
             let Some((beta, se)) = row.log2_fold_change.zip(row.lfc_se) else {
                 return Ok(None);
             };
-            // Contrast all-zero rules can replace an ordinary Wald result with 1.
-            if row.pvalue == Some(1.0) && row.stat == Some(0.0) && beta == 0.0 {
-                let ordinary = wald_stat_and_pvalue_with_options(beta, se, index, options, df)?
-                    .and_then(|(_, probability)| probability);
-                if ordinary != Some(1.0) {
-                    return Ok(Some(0.0));
-                }
-            }
-            wald_log_pvalue(beta, se, index, options, df)
+            wald_result_log_pvalue(beta, se, row.stat, pvalue, index, options, df)
         })
         .collect()
 }

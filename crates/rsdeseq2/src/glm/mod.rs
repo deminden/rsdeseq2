@@ -40,7 +40,8 @@ pub use contrast_projection::{
 pub use contrast_view::{ContrastInference, ContrastZeroRule, PreparedContrastView};
 pub use dispersion_fit::fit_with_dispersion;
 pub use fallback::{OptimFallbackRows, optim_fallback_rows};
-pub use inference_primitives::wald_test_from_estimates;
+pub(crate) use inference_primitives::wald_result_log_pvalue;
+pub use inference_primitives::{wald_log_pvalues_from_results, wald_test_from_estimates};
 pub use irls::{IrlsOptions, IrlsSolver, fit_fixed_dispersion_glm, fit_irls};
 pub use lrt::{lrt_pvalues_from_statistics, lrt_test};
 pub use nb::{

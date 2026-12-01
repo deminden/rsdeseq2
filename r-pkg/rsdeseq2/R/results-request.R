@@ -73,7 +73,12 @@
     attr(out,"altHypothesis") <- options$altHypothesis
     if(!is.null(options$degreesOfFreedom)) attr(out,"degreesOfFreedom") <- options$degreesOfFreedom
   }
-  if(adjust) applyIndependentFilteringRust(out,alpha=args$alpha,enabled=args$independentFiltering) else out
+  if (!adjust) return(out)
+  out <- applyIndependentFilteringRust(out, alpha=args$alpha, enabled=args$independentFiltering)
+  if (isTRUE(args$logProbabilities)) {
+    out <- .rsdeseq2_log_result_columns(out, prepared$lrt, options, object$lrtDf)
+  }
+  out
 }
 
 .rsdeseq2_cached_result_request <- function(args) {
@@ -100,6 +105,9 @@
       degreesOfFreedom=attr(out,"degreesOfFreedom"),lrtDf=attr(out,"lrtDf"),alpha=args$alpha,
       independentFiltering=attr(out,"independentFiltering"))
     metadata$cooksReplacement <- .rsdeseq2_cooks_replacement_metadata(fit)
+  }
+  if (isTRUE(args$logProbabilities)) {
+    out <- .rsdeseq2_log_result_columns(out, identical(fit$test, "LRT"), metadata, metadata$lrtDf)
   }
   .rsdeseq2_finalize_result_metadata(out,metadata,fit)
 }

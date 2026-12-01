@@ -5,8 +5,13 @@ use rsdeseq2::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
-    let [counts, design, reduced, mode, output] = args.as_slice() else {
-        return Err("usage: probe_frontend_precision COUNTS DESIGN REDUCED|- MODE OUTPUT".into());
+    let [counts, design, reduced, mode, output, options @ ..] = args.as_slice() else {
+        return Err("usage: probe_frontend_precision COUNTS DESIGN REDUCED|- MODE OUTPUT [--log-probabilities]".into());
+    };
+    let log_probabilities = match options {
+        [] => false,
+        [flag] if flag == "--log-probabilities" => true,
+        _ => return Err("unknown frontend probe options".into()),
     };
     let counts = read_count_matrix_tsv(counts)?;
     let design = read_design_matrix_tsv(design)?;
@@ -25,7 +30,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .disable_cooks_cutoff()
         .disable_independent_filtering()
         .threads(1);
-    let request = Analysis::new(&counts, &design).precision(precision);
+    let request = Analysis::new(&counts, &design)
+        .precision(precision)
+        .log_probabilities(log_probabilities);
     let request = match reduced.as_ref() {
         Some(reduced) => request.lrt(reduced),
         None => request,
