@@ -6,11 +6,6 @@
 Rust. Use it from the command line, as a Rust library, or as an R package.
 The CLI and Rust library run without R or DESeq2.
 
-In two paired single-worker runs on an Apple M5, the rsdeseq2 0.7.0 CLI ran
-**4.4× as fast as DESeq2** and used **85% less peak RAM** for a differential
-expression analysis of 56,200 genes across 61 GTEx samples.
-[0.7.0 benchmark measurements](docs/reports/precision-baseline-0.7.0.md#release-measurements)
-
 ## Installation
 
 The steps below build the **0.8.0 development version**. You’ll need
