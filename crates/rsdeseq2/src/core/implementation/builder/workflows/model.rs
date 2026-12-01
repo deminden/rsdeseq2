@@ -129,78 +129,114 @@ impl DeseqBuilder {
         tests: ModelTest<'_>,
     ) -> Result<LrtPipelineOutput, DeseqError> {
         let coefficient = match tests.target {
-            ResolvedTarget::Coefficient(index) => *index,
-            ResolvedTarget::Contrast { .. } => default_results_coefficient(model.design)?,
+            ResolvedTarget::Coefficient(index) => Some(*index),
+            ResolvedTarget::Contrast { .. } => None,
         };
-        let mut output = self.fixed_dispersion_lrt_components(LrtPipelineInput {
-            counts: model.counts,
-            full_design: model.design,
+        validate_lrt_pipeline_input(model, reduced_design, normalized, base_mean, coefficient)?;
+
+        let nonzero = nonzero_gene_indices(model.all_zero);
+        let full_fit = fit_fixed_dispersion_model(
+            model.glm_input(),
+            model.design,
+            model.all_zero,
+            &nonzero,
+            self.irls_options.clone(),
+        )?;
+        let reduced_fit = fit_fixed_dispersion_model(
+            model.glm_input(),
             reduced_design,
-            size_factors: model.size_factors,
-            normalization_factors: model.normalization_factors,
-            observation_weights: model.observation_weights,
+            model.all_zero,
+            &nonzero,
+            self.irls_options.clone(),
+        )?;
+        let expanded_dispersions =
+            mask_all_zero_values_with_nan_rows(model.dispersions, model.all_zero)?;
+        let lrt = lrt_test(&full_fit, &reduced_fit)?;
+        let cooks = calculate_cooks_distance(
+            model.counts,
             normalized,
-            base_mean,
-            all_zero: model.all_zero,
-            dispersions: model.dispersions,
-            coefficient,
-        })?;
-        if let ResolvedTarget::Contrast { values, .. } = tests.target {
-            let view = GlmInferenceView::from(&output.full_fit);
-            let projection = view.estimates()?.project_contrast(values)?;
-            output.results = build_lrt_projection_results_unadjusted_view(
-                base_mean,
-                &view,
-                &output.lrt,
-                &projection,
-                model.counts.gene_names(),
-                Some(&output.expanded_dispersions),
-            )?;
-            let contrast_all_zero = match tests.all_zero {
-                Some(flags) => {
-                    if flags.len() != model.counts.n_genes() {
-                        return Err(invalid_dimensions(
-                            "contrastAllZero rows",
-                            model.counts.n_genes(),
-                            flags.len(),
-                        ));
+            &full_fit.mu,
+            &full_fit.hat_diagonal,
+            model.design,
+        )?;
+        let (mut results, cooks_factor) = match tests.target {
+            ResolvedTarget::Coefficient(coefficient) => (
+                build_lrt_results_unadjusted(
+                    base_mean,
+                    &full_fit,
+                    &lrt,
+                    *coefficient,
+                    model.counts.gene_names(),
+                    Some(&expanded_dispersions),
+                )?,
+                None,
+            ),
+            ResolvedTarget::Contrast { values, .. } => {
+                let view = GlmInferenceView::from(&full_fit);
+                let projection = view.estimates()?.project_contrast(values)?;
+                let mut results = build_lrt_projection_results_unadjusted_view(
+                    base_mean,
+                    &view,
+                    &lrt,
+                    &projection,
+                    model.counts.gene_names(),
+                    Some(&expanded_dispersions),
+                )?;
+                let contrast_all_zero = match tests.all_zero {
+                    Some(flags) => {
+                        if flags.len() != model.counts.n_genes() {
+                            return Err(invalid_dimensions(
+                                "contrastAllZero rows",
+                                model.counts.n_genes(),
+                                flags.len(),
+                            ));
+                        }
+                        Cow::Borrowed(flags)
                     }
-                    Cow::Borrowed(flags)
-                }
-                None => Cow::Owned(contrast_all_zero_numeric(
-                    model.counts,
-                    model.design,
-                    values,
-                )?),
-            };
-            apply_contrast_all_zero_to_lrt_results(
-                &mut output.results,
-                &contrast_all_zero,
-                model.all_zero,
-            )?;
-            for (gene, all_zero) in model.all_zero.iter().copied().enumerate() {
-                output.results.rows[gene].max_cooks = output.cooks.max_cooks[gene];
-                if all_zero {
-                    output.results.rows[gene].converged = None;
-                    output.results.rows[gene].max_cooks = None;
-                }
+                    None => Cow::Owned(contrast_all_zero_numeric(
+                        model.counts,
+                        model.design,
+                        values,
+                    )?),
+                };
+                apply_contrast_all_zero_to_lrt_results(
+                    &mut results,
+                    &contrast_all_zero,
+                    model.all_zero,
+                )?;
+                (results, tests.cooks_factor)
             }
-            let cutoff = resolve_cooks_cutoff(
-                self.cooks_cutoff,
-                model.design.n_samples(),
-                model.design.n_coefficients(),
-            )?;
-            apply_cooks_cutoff_for_design(
-                &mut output.results,
-                cutoff,
-                model.counts,
-                Some(&output.cooks.cooks),
-                model.design,
-                self.model_frame.as_ref(),
-                tests.cooks_factor,
-            )?;
-            apply_independent_filtering(&mut output.results, &self.independent_filtering_options)?;
+        };
+        for (gene, all_zero) in model.all_zero.iter().copied().enumerate() {
+            results.rows[gene].max_cooks = cooks.max_cooks[gene];
+            if all_zero {
+                results.rows[gene].converged = None;
+                results.rows[gene].max_cooks = None;
+            }
         }
-        Ok(output)
+        let cutoff = resolve_cooks_cutoff(
+            self.cooks_cutoff,
+            model.design.n_samples(),
+            model.design.n_coefficients(),
+        )?;
+        apply_cooks_cutoff_for_design(
+            &mut results,
+            cutoff,
+            model.counts,
+            Some(&cooks.cooks),
+            model.design,
+            self.model_frame.as_ref(),
+            cooks_factor,
+        )?;
+        apply_independent_filtering(&mut results, &self.independent_filtering_options)?;
+
+        Ok(LrtPipelineOutput {
+            full_fit,
+            reduced_fit,
+            lrt,
+            cooks,
+            results,
+            expanded_dispersions,
+        })
     }
 }

@@ -68,7 +68,13 @@ pub(super) fn validate_observation_weights_for_counts(
     )
 }
 
-pub(super) fn validate_lrt_pipeline_input(input: &LrtPipelineInput<'_>) -> Result<(), DeseqError> {
+pub(super) fn validate_lrt_pipeline_input(
+    input: FixedDispersionGlmInput<'_>,
+    reduced_design: &DesignMatrix,
+    normalized: &RowMajorMatrix<f64>,
+    base_mean: &[f64],
+    coefficient: Option<usize>,
+) -> Result<(), DeseqError> {
     if input.dispersions.len() != input.counts.n_genes() {
         return Err(invalid_dimensions(
             "pipeline dispersions",
@@ -76,25 +82,27 @@ pub(super) fn validate_lrt_pipeline_input(input: &LrtPipelineInput<'_>) -> Resul
             input.dispersions.len(),
         ));
     }
-    if input.full_design.n_samples() != input.reduced_design.n_samples() {
+    if input.design.n_samples() != reduced_design.n_samples() {
         return Err(invalid_dimensions(
             "LRT reduced design samples",
-            input.full_design.n_samples(),
-            input.reduced_design.n_samples(),
+            input.design.n_samples(),
+            reduced_design.n_samples(),
         ));
     }
-    if input.full_design.n_coefficients() <= input.reduced_design.n_coefficients() {
+    if input.design.n_coefficients() <= reduced_design.n_coefficients() {
         return Err(DeseqError::InvalidDimensions {
             context: "LRT full/reduced coefficients".to_string(),
-            expected: input.reduced_design.n_coefficients() + 1,
-            actual: input.full_design.n_coefficients(),
+            expected: reduced_design.n_coefficients() + 1,
+            actual: input.design.n_coefficients(),
         });
     }
-    if input.coefficient >= input.full_design.n_coefficients() {
+    if let Some(coefficient) = coefficient
+        && coefficient >= input.design.n_coefficients()
+    {
         return Err(DeseqError::InvalidDimensions {
             context: "LRT result coefficient index".to_string(),
-            expected: input.full_design.n_coefficients().saturating_sub(1),
-            actual: input.coefficient,
+            expected: input.design.n_coefficients().saturating_sub(1),
+            actual: coefficient,
         });
     }
     if input.all_zero.len() != input.counts.n_genes() {
@@ -104,19 +112,19 @@ pub(super) fn validate_lrt_pipeline_input(input: &LrtPipelineInput<'_>) -> Resul
             input.all_zero.len(),
         ));
     }
-    if input.base_mean.len() != input.counts.n_genes() {
+    if base_mean.len() != input.counts.n_genes() {
         return Err(invalid_dimensions(
             "LRT baseMean rows",
             input.counts.n_genes(),
-            input.base_mean.len(),
+            base_mean.len(),
         ));
     }
     validate_matrix_shape(
         "LRT normalized counts",
         (input.counts.n_genes(), input.counts.n_samples()),
-        (input.normalized.n_rows(), input.normalized.n_cols()),
+        (normalized.n_rows(), normalized.n_cols()),
     )?;
-    validate_lrt_designs(input.full_design, input.reduced_design)?;
+    validate_lrt_designs(input.design, reduced_design)?;
     Ok(())
 }
 

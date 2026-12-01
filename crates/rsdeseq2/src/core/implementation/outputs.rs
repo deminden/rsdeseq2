@@ -64,20 +64,6 @@ pub(super) struct WaldPipelineInput<'a> {
     pub(super) coefficient: usize,
 }
 
-pub(super) struct LrtPipelineInput<'a> {
-    pub(super) counts: &'a CountMatrix,
-    pub(super) full_design: &'a DesignMatrix,
-    pub(super) reduced_design: &'a DesignMatrix,
-    pub(super) size_factors: &'a [f64],
-    pub(super) normalization_factors: Option<&'a RowMajorMatrix<f64>>,
-    pub(super) observation_weights: Option<&'a RowMajorMatrix<f64>>,
-    pub(super) normalized: &'a RowMajorMatrix<f64>,
-    pub(super) base_mean: &'a [f64],
-    pub(super) all_zero: &'a [bool],
-    pub(super) dispersions: &'a [f64],
-    pub(super) coefficient: usize,
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct FixedDispersionGlmInput<'a> {
     pub(super) counts: &'a CountMatrix,
