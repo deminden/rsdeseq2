@@ -999,6 +999,40 @@ fn fitted_mu_log2_rejects_overflowed_linear_predictor() {
 }
 
 #[test]
+fn converged_fallback_uses_information_at_the_smooth_means() {
+    let counts = CountMatrix::from_row_major_u32(1, 6, vec![0, 0, 0, 0, 1, 0]).unwrap();
+    let design = DesignMatrix::from_row_major(
+        6,
+        2,
+        vec![1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        None,
+    )
+    .unwrap();
+    let fit = fit_fixed_dispersion_glm(
+        GlmInput::new(&counts, Offsets::PerSample(&[1.0; 6]), &[61.0]),
+        &design,
+        IrlsOptions {
+            precision: Precision::Converged,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    // Independent 80-digit penalized likelihood and sandwich covariance.
+    assert!(fit.beta_optim_iter[0].is_finite());
+    assert_relative_eq!(
+        fit.beta.row(0).unwrap()[1],
+        14.469_012_828_826_188,
+        max_relative = 1e-12
+    );
+    assert_relative_eq!(
+        fit.beta_se.row(0).unwrap()[1],
+        198.722_386_571_554_33,
+        max_relative = 1e-12
+    );
+}
+
+#[test]
 fn working_weights_reject_nonfinite_arithmetic() {
     assert_eq!(working_weights(&[f64::MAX], 2.0, None).unwrap(), vec![0.5]);
 

@@ -4,17 +4,17 @@
 
 The matched-input replay fixes counts, size factors, design and final
 dispersion for 1,868 fitted gene–contrast cases. Converged finishes the
-smooth penalized likelihood when the IRLS mean floor is active and uses
-the reported means for the likelihood. The information matrix retains
-the working-mean floor. The strict replay uses the same smooth oracle
-for every route.
+smooth penalized likelihood when the IRLS mean floor is active. The
+first smooth-score replay retained the working-mean floor for the
+covariance. The current fit uses the reported means for both the
+likelihood and covariance.
 
 | Route and output | Compared values | Maximum relative error |
 | --- | ---: | ---: |
 | IRLS coefficients | 3,572 | 8.53 × 10⁻¹³ |
 | IRLS standard errors | 3,572 | 6.91 × 10⁻¹⁵ |
 | Smooth fallback coefficients | 2,624 | 2.13 × 10⁻¹⁴ |
-| Smooth fallback standard errors | 2,624 | 1.06 × 10⁻¹⁴ |
+| Smooth fallback standard errors | 2,624 | 1.11 × 10⁻¹⁴ |
 
 752 cases exceeded the coefficient target in the prior replay, with
 a maximum relative error of 506. All cases now pass the `1e-12` relative
@@ -38,6 +38,30 @@ include 209 extra normal and Student t values, with statistics as
 small as `1e-300`. This checks probabilities near one using the central
 probability mass, as well as very small probabilities in the tails.
 [Log probability specification](../provenance/specs/log_test_probabilities.md)
+
+## Covariance at the fitted means
+
+In the first complete smooth-score replay, the floored information
+overstated precision for sparse genes. At dispersion 61, the independent
+oracle for `blocked_random_rep01/ENSG00000278267.1` gives a log2
+coefficient of 13.7118 and a standard error of 170.142 using the fitted
+means. Evaluating the same information equation with a floor of 0.5
+gives a standard error of 2.93934. The two-sided p-values are about
+0.936 and 0.00000309, respectively.
+
+Reusing the ordinary normal-equation inverse at the fitted means
+left the matched fallback standard errors up to 5.74 × 10⁻⁹ away
+from the oracle. The augmented QR evaluates the same covariance
+through weighted design projections. Its maximum matched fallback
+standard error and log p-value relative errors are 1.11 × 10⁻¹⁴
+and 2.35 × 10⁻¹⁴, respectively, and the matched results have identical
+bits at one and four workers. The frozen oracle coefficients and
+panel selection were reused. The audit derives the unfloored
+covariance from the archived exact means.
+[Specification](../provenance/specs/converged_glm.md)
+· [Normal-equation replay](../data/precision_1.54.0_unfloored_covariance_before.tsv)
+· [Augmented QR replay](../data/precision_1.54.0_unfloored_covariance_after.tsv)
+· [Matched routes](../data/precision_1.54.0_unfloored_covariance_routes.tsv)
 
 ## Earlier route-specific comparison
 

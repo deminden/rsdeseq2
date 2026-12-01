@@ -87,9 +87,15 @@ def exact_glm(case, reference, fit, smooth):
     if any(abs(value) < mp.mpf("1e-3") for value in coefficients):
         gene = Gene.prepare(case["counts"], case["offsets"], case["design"])
         ridge = (deseq2_default_ridge(),) * len(coefficients)
-        fitted = fit_glm(gene, case["dispersion"], ridge, information_floor="0.5")
+        fitted = fit_glm(gene, case["dispersion"], ridge, information_floor="0" if smooth else "0.5")
         coefficients = tuple(value / log2 for value in fitted.coefficients)
         standard_errors = tuple(mp.sqrt(row[i]) / log2 for i, row in enumerate(fitted.covariance))
+    elif smooth and reference["means_below_information_floor"]:
+        gene = Gene.prepare(case["counts"], case["offsets"], case["design"])
+        means = tuple(map(mp.mpf, reference["means"]))
+        ridge = (deseq2_default_ridge(),) * len(coefficients)
+        covariance = coefficient_covariance(gene, means, case["dispersion"], ridge, mp.zero)
+        standard_errors = tuple(mp.sqrt(covariance[i, i]) / log2 for i in range(len(coefficients)))
     return coefficients, standard_errors
 
 
@@ -102,7 +108,7 @@ def main():
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
     parser.add_argument("--smooth", action="store_true",
-                        help="require the same smooth coefficient equation on every row")
+                        help="require the smooth coefficient equation and its covariance on every row")
     parser.add_argument("--log-probabilities", action="store_true",
                         help="also gate the final coefficient's two-sided Wald log p-value")
     parser.add_argument("--output", type=Path, required=True)

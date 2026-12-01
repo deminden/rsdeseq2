@@ -1,3 +1,4 @@
+use super::converged_covariance::ConvergedCovarianceScratch;
 use super::*;
 use crate::glm::nb::nbinom_log_likelihood_weighted;
 // Bounded-optimizer fallback, starting values and acceptance checks.
@@ -33,6 +34,7 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
         "IRLS refit scaled offsets",
     )?;
     let mut covariance_scratch = CovarianceScratch::default();
+    let mut converged_covariance = ConvergedCovarianceScratch::default();
     for gene in rows.iter().copied() {
         let source_gene = input.rows.source(gene);
         let counts_row = input.rows.input.counts.row(source_gene)?;
@@ -108,21 +110,35 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
 
         let mu_row = &mut mu_values[gene * n..(gene + 1) * n];
         fitted_mu_log2_unfloored_into(input.x, &output.parameters, nf, mu_row)?;
-        for (value, mu) in inference_mu.iter_mut().zip(mu_row.iter().copied()) {
-            *value = mu.max(input.options.min_mu);
-        }
-        working_weights_into(&inference_mu, dispersion, weight_row, &mut working_weights)?;
+        let (inference_means, sparse) = if smooth {
+            (&*mu_row, mu_row.iter().any(|&mu| mu < input.options.min_mu))
+        } else {
+            for (value, mu) in inference_mu.iter_mut().zip(mu_row.iter().copied()) {
+                *value = mu.max(input.options.min_mu);
+            }
+            (inference_mu.as_slice(), false)
+        };
+        working_weights_into(
+            inference_means,
+            dispersion,
+            weight_row,
+            &mut working_weights,
+        )?;
         // Fallback preserves the IRLS leverage for Cook's distance.
-        let Some(beta_covariance) = covariance_and_hat_diagonal(
-            &mut covariance_scratch,
-            input.x,
-            &working_weights,
-            input.ridge_lambda,
-            None,
-            input.max_design,
-            !beta_covariance_values.is_empty(),
-        )?
-        else {
+        let covariance = if sparse {
+            converged_covariance.covariance(input.x, &working_weights, input.ridge_lambda)?
+        } else {
+            covariance_and_hat_diagonal(
+                &mut covariance_scratch,
+                input.x,
+                &working_weights,
+                input.ridge_lambda,
+                None,
+                input.max_design,
+                !beta_covariance_values.is_empty(),
+            )?
+        };
+        let Some(beta_covariance) = covariance else {
             return Err(DeseqError::UnsupportedFeature {
                 feature: "optim fallback covariance is singular".to_string(),
             });
@@ -157,9 +173,8 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
         // DESeq2 updates beta, SE, mu, and log-likelihood after L-BFGS-B
         // fallback, but preserves the original IRLS hat diagonals returned by
         // fitBetaWrapper. Cook's replacement relies on that pre-optim leverage.
-        let likelihood_means: &[f64] = if smooth { mu_row } else { &inference_mu };
         let likelihood =
-            nbinom_log_likelihood_weighted(counts_row, likelihood_means, dispersion, weight_row)?;
+            nbinom_log_likelihood_weighted(counts_row, inference_means, dispersion, weight_row)?;
         if let Some(diagnostics) = &mut diagnostics {
             diagnostics.beta_converged[gene] = output.converged;
             diagnostics.beta_optim_iter[gene] = output.iterations as f64;

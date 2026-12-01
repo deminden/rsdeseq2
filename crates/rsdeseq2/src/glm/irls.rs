@@ -736,6 +736,8 @@ use fallback::*;
 mod objective;
 use objective::*;
 
+mod converged_covariance;
+
 mod newton;
 use newton::polish_beta_log2;
 

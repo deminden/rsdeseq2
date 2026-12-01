@@ -17,6 +17,7 @@ from mpmath import mp
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.fit_gtex_panel import keyed_rows  # noqa: E402
+from scripts.oracle.negative_binomial import Gene, coefficient_covariance, deseq2_default_ridge  # noqa: E402
 from scripts.oracle.select_gtex_panel import FROZEN, fixture_directories, read_rows, sha256  # noqa: E402
 from scripts.oracle.workflow import fit_trend_prior, median_ratio_size_factors, preliminary_means  # noqa: E402
 from scripts.validation.parity_metrics import summarize_numeric_errors  # noqa: E402
@@ -143,12 +144,11 @@ def aliquot_tables(directory, genes):
 
 
 def compare_contrast(task):
-    contrast, fixture, native, reference, oracle, factors = task
     with mp.workdps(75):
-        return _compare_contrast(contrast, fixture, native, reference, oracle, factors)
+        return _compare_contrast(*task)
 
 
-def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
+def _compare_contrast(contrast, fixture, native, reference, oracle, factors, unfloored_information):
     genes = set(oracle)
     count_columns, counts = keyed_rows(fixture / "counts.tsv", "gene", genes)
     design_columns, design_rows = keyed_rows(fixture / "design_matrix.tsv", "sample")
@@ -164,6 +164,10 @@ def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
     _, r_gene_wise = keyed_rows(reference / "gene_wise.tsv", "gene", genes)
     _, rust_offsets = keyed_rows(native / "size_factors.tsv", "sample", set(samples))
     _, r_offsets = keyed_rows(reference / "size_factors.tsv", "sample", set(samples))
+    if unfloored_information:
+        _, r_map = keyed_rows(reference / "map.tsv", "gene", genes)
+        r_factors = [r_offsets[sample]["sizeFactor"] for sample in samples]
+        ridge = (deseq2_default_ridge(),) * len(coefficients)
     (rust_prior,) = read_rows(native / "dispersion_prior.tsv")
     (r_prior,) = read_rows(reference / "dispersion_prior.tsv")
     rust, r = aliquot_tables(native, genes), aliquot_tables(reference, genes)
@@ -207,15 +211,29 @@ def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
             ("dispMAP", "map_dispersion", mp.mpf(exact["map"]["dispersion"]) if fitted else None),
         ):
             record(stage, gene, rust_diag[gene][field], diagnostics[field], truth)
+        beta = [None] * len(coefficients)
+        standard_errors = [None] * len(coefficients)
+        statistic = probability = None
+        if fitted:
+            glm = exact["glm"]
+            beta = [mp.mpf(value) / log_two for value in glm["coefficients"]]
+            if unfloored_information and glm["means_below_information_floor"]:
+                dataset = Gene.prepare(values, r_factors, design)
+                covariance = coefficient_covariance(dataset, tuple(map(mp.mpf, glm["means"])),
+                    mp.mpf(r_map[gene]["dispersion"]), ridge, mp.zero)
+                standard_errors = [mp.sqrt(covariance[i, i]) / log_two for i in range(len(beta))]
+                statistic = beta[-1] / standard_errors[-1]
+                probability = mp.erfc(abs(statistic) / mp.sqrt(2))
+            else:
+                standard_errors = [mp.sqrt(mp.mpf(row[i])) / log_two
+                                   for i, row in enumerate(glm["covariance"])]
+                statistic = mp.mpf(exact["wald"]["statistic"])
+                probability = mp.exp(mp.mpf(exact["wald"]["log_pvalue"]))
         for index, coefficient in enumerate(coefficients):
-            beta = mp.mpf(exact["glm"]["coefficients"][index]) / log_two if fitted else None
-            se = mp.sqrt(mp.mpf(exact["glm"]["covariance"][index][index])) / log_two if fitted else None
             record("coefficient", f"{gene}/{coefficient}", rust["beta"][1][gene][coefficient],
-                   r["beta"][1][gene][coefficient], beta)
+                   r["beta"][1][gene][coefficient], beta[index])
             record("standard_error", f"{gene}/{coefficient}", rust["se"][1][gene][coefficient],
-                   r["se"][1][gene][f"SE_{coefficient}"], se)
-        statistic = mp.mpf(exact["wald"]["statistic"]) if fitted else None
-        probability = mp.exp(mp.mpf(exact["wald"]["log_pvalue"])) if fitted else None
+                   r["se"][1][gene][f"SE_{coefficient}"], standard_errors[index])
         record("wald_statistic", gene, result["stat"], ref["stat"], statistic)
         record("wald_pvalue", gene, result["pvalue"], ref["pvalue"], probability)
         routes.extend(compare_routes(contrast, gene, rust_diag[gene], diagnostics, exact,
@@ -276,6 +294,8 @@ def main():
     parser.add_argument("--portable-stages", type=Path, required=True)
     parser.add_argument("--scoreboard", type=Path, required=True)
     parser.add_argument("--routes", type=Path, required=True)
+    parser.add_argument("--unfloored-information", action="store_true",
+                        help="evaluate oracle covariance at its fitted means for Converged replay")
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     fixtures = fixture_directories(args.fixture_root, args.reference_hashes)
@@ -291,7 +311,7 @@ def main():
             if digest not in cache:
                 cache[digest] = {key: decimal(value) for key, value in median_ratio_size_factors(counts_path).items()}
             tasks.append((contrast, fixture, args.portable_stages / contrast, args.reference_stages / contrast,
-                          oracle[contrast], cache[digest]))
+                          oracle[contrast], cache[digest], args.unfloored_information))
     estimates_by_contrast = []
     pooled = defaultdict(list)
     routes = []

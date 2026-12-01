@@ -52,7 +52,7 @@ def oracle_log_pvalue(counts, design, factors, dispersion):
         return "NA"
     gene = Gene.prepare(counts, factors, design)
     ridge = (deseq2_default_ridge(),) * len(design[0])
-    fit = fit_glm(gene, dispersion, ridge, information_floor="0.5")
+    fit = fit_glm(gene, dispersion, ridge)
     contrast = [0] * (len(design[0]) - 1) + [1]
     return mp.nstr(wald(fit, contrast)["log_pvalue"], 55)
 
