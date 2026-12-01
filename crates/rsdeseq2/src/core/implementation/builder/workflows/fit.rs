@@ -100,17 +100,22 @@ impl DeseqBuilder {
         dispersions: ResultDispersions<'_>,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
         let target = resolve_target(data, column, dispersions.target_validation(false))?;
-        let (fit, mut results) =
-            self.fit_and_test(data, &target, target.original_all_zero(), dispersions)?;
+        let (fit, mut results) = self.fit_and_test(
+            ModelTest {
+                data,
+                target: &target,
+                all_zero: target.original_all_zero(),
+                cooks_factor: target.factor(),
+            },
+            dispersions,
+        )?;
         target.set_metadata(&mut results);
         Ok((fit, results))
     }
 
     pub(super) fn fit_and_test(
         &self,
-        data: TestData<'_>,
-        target: &ResolvedTarget<'_>,
-        all_zero: Option<&[bool]>,
+        tests: ModelTest<'_>,
         dispersions: ResultDispersions<'_>,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
         match dispersions {
@@ -120,22 +125,17 @@ impl DeseqBuilder {
                 filter_factor_levels,
             } => {
                 let fit = self.estimate_dispersions_through(
-                    data.counts,
-                    data.full,
+                    tests.data.counts,
+                    tests.data.full,
                     means,
                     fit_type,
                     Stage::Map,
                 )?;
-                self.test_estimated_fit(data, target, all_zero, fit, filter_factor_levels)
+                self.test_estimated_fit(tests, fit, filter_factor_levels)
             }
             ResultDispersions::Supplied(values) => self.test_model(
-                ModelTest {
-                    data,
-                    target,
-                    all_zero,
-                    cooks_factor: target.factor(),
-                },
-                self.normalize_for_fit(data.counts, Some(data.full))?,
+                tests,
+                self.normalize_for_fit(tests.data.counts, Some(tests.data.full))?,
                 Some(values),
             ),
         }
@@ -143,22 +143,19 @@ impl DeseqBuilder {
 
     pub(super) fn test_estimated_fit(
         &self,
-        data: TestData<'_>,
-        target: &ResolvedTarget<'_>,
-        all_zero: Option<&[bool]>,
+        tests: ModelTest<'_>,
         fit: FitWithNormalizedCounts,
         filter_factor_levels: bool,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
         let (fit, mut results) = self.test_model(
             ModelTest {
-                data,
-                target,
-                all_zero,
                 cooks_factor: None,
+                ..tests
             },
             fit,
             None,
         )?;
+        let ModelTest { data, target, .. } = tests;
         if let ResolvedTarget::Contrast { values, .. } = target {
             results.set_resolved_contrast_metadata(
                 "contrast",

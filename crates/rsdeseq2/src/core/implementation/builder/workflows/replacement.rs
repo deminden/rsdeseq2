@@ -1,5 +1,6 @@
 use super::super::*;
 use super::fit::{ResultDispersions, TestData, resolve_target};
+use super::model::ModelTest;
 use super::run::Column;
 use crate::results::{ReplacementResultKind, merge_replacement_refit_results};
 
@@ -16,8 +17,15 @@ impl DeseqBuilder {
             .clone()
             .disable_cooks_cutoff()
             .disable_independent_filtering();
-        let (original_fit, mut original_results) =
-            raw_builder.fit_and_test(data, &target, target.original_all_zero(), dispersions)?;
+        let (original_fit, mut original_results) = raw_builder.fit_and_test(
+            ModelTest {
+                data,
+                target: &target,
+                all_zero: target.original_all_zero(),
+                cooks_factor: target.factor(),
+            },
+            dispersions,
+        )?;
         let refit_plan = replacement_refit_plan_from_original(
             data.counts,
             data.full,
@@ -34,6 +42,12 @@ impl DeseqBuilder {
                 ..data
             };
             let all_zero = target.all_zero_for(refit_data.counts)?;
+            let tests = ModelTest {
+                data: refit_data,
+                target: &target,
+                all_zero: all_zero.as_deref(),
+                cooks_factor: target.factor(),
+            };
             let (fit, results) = match dispersions {
                 ResultDispersions::Estimated { .. } => {
                     let (trend, prior, residual) = replacement_dispersion_inputs(&original_fit)?;
@@ -44,20 +58,9 @@ impl DeseqBuilder {
                         prior,
                         residual,
                     )?;
-                    refit_builder.test_estimated_fit(
-                        refit_data,
-                        &target,
-                        all_zero.as_deref(),
-                        fit,
-                        false,
-                    )?
+                    refit_builder.test_estimated_fit(tests, fit, false)?
                 }
-                ResultDispersions::Supplied(_) => refit_builder.fit_and_test(
-                    refit_data,
-                    &target,
-                    all_zero.as_deref(),
-                    dispersions,
-                )?,
+                ResultDispersions::Supplied(_) => refit_builder.fit_and_test(tests, dispersions)?,
             };
             (Some(fit), Some(results))
         } else {

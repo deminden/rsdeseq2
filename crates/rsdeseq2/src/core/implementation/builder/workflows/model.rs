@@ -4,6 +4,7 @@ use super::super::*;
 use super::fit::{ResolvedTarget, TestData};
 use crate::glm::inference::GlmInferenceView;
 
+#[derive(Clone, Copy)]
 pub(super) struct ModelTest<'a> {
     pub data: TestData<'a>,
     pub target: &'a ResolvedTarget<'a>,
