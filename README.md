@@ -148,6 +148,9 @@ workflows.
 
 ## Validation and Performance
 
+Compatible mode in 0.8.0 targets DESeq2 1.52.0. The comparison with
+1.54.0 is advisory. [Cook's replacement comparison](docs/reports/cooks-reference-versions-0.8.0.md)
+
 The 0.7.0 Portable profile was compared with the frozen DESeq2 1.52.0
 reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The runs
 estimated normalization and dispersions with Cook’s masking, count
