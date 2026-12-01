@@ -19,6 +19,8 @@ This directory contains records and inputs used by validation tools:
   stage observations used to condition the oracle and compare matched inputs.
 - `precision_three_way.tsv` and `precision_routes.tsv` record the baseline
   stage errors and per-gene route comparisons. [Precision report](../reports/precision-baseline-0.7.0.md)
+- `precision_attribution.tsv` records each stage's contribution to the
+  p-value gap by contrast and across the panel.
 - `wald_frozen_worst100_r461.tsv`: fixed genes/columns for the hard-row scorer.
 
 Names, generation versions and hashes identify the recorded observations and

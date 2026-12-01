@@ -58,6 +58,12 @@ to zero. Its per-sample term is
 The second term follows from the floored mean in the IRLS working response.
 It vanishes wherever the floor is inactive.
 
+As a sensitivity check, Benjamini–Hochberg adjustment was recomputed
+within each contrast's fitted panel cases for both the frozen R p-values
+and the smooth conditional oracle p-values. This changed 178 calls at
+0.05 and 194 at 0.1 across the selected cases. The counts apply to the
+enriched panel and the conditional GLM comparison.
+
 ## Route census
 
 The route census preserves each gene–contrast case. Dispersion bounds,
@@ -69,6 +75,32 @@ gene–contrast cases. The census shows 386 gene-wise bound differences,
 175 gene-wise optimizer differences, 21 GLM optimizer differences and
 two outlier-route differences. A case can contribute to several counts.
 [Route census](../data/precision_routes.tsv)
+
+## Attribution of p-value differences
+
+The replay starts with one all-oracle fit. At each subsequent boundary it
+introduces an observed stage from Portable or DESeq2 and recomputes the
+downstream stages in high precision. The signed contributions recover the
+observed final p-value gap for all 1,868 fitted cases. The shares below
+sum absolute contributions across cases, so stages with effects in
+opposite directions can both contribute. The stage order and off-panel
+cohort inputs are fixed by the specification. [Attribution table](../data/precision_attribution.tsv)
+· [Attribution specification](../provenance/specs/precision_workflow.md#final-p-value-attribution)
+
+| Stage | Share of absolute contribution |
+| --- | ---: |
+| Final dispersion, including MAP and outlier selection | 96.20% |
+| Coefficients | 1.40% |
+| Preliminary means | 1.39% |
+| Wald statistic | 0.48% |
+| Standard errors | 0.48% |
+| Gene-wise dispersion | 0.05% |
+| Remaining stages | Under 0.01% |
+
+The largest individual contribution was `2.16e-5` from final dispersion
+in `male_age4_vs_age3/ENSG00000198804.2`. These shares describe differences
+between the two observed implementations. The smooth-oracle gap for
+sparse genes addresses the choice of estimating equation separately.
 
 ## Release measurements
 
@@ -108,7 +140,10 @@ for contrast in "$fixture"/{condition_blocked,male_age4_vs_age3,sex_female_vs_ma
 done
 python3 scripts/validation/precision_three_way.py \
   --reference-stages "$reference" --portable-stages "$native" \
-  --scoreboard results/local/precision_three_way.tsv --routes results/local/precision_routes.tsv
+  --scoreboard results/local/precision_three_way.tsv --routes results/local/precision_routes.tsv --jobs 4
+python3 scripts/validation/precision_attribution.py \
+  --reference-stages "$reference" --portable-stages "$native" \
+  --output results/local/precision_attribution.tsv --jobs 6
 ```
 
 The deterministic selection and oracle can be audited into fresh
@@ -118,6 +153,6 @@ inputs are checked before producing the artifacts.
 ```sh
 python3 scripts/oracle/select_gtex_panel.py --output results/local/precision_oracle_panel.tsv
 python3 scripts/oracle/fit_gtex_panel.py --reference-stages "$reference" \
-  --panel results/local/precision_oracle_panel.tsv --output results/local/precision_oracle.jsonl.gz
+  --panel results/local/precision_oracle_panel.tsv --output results/local/precision_oracle.jsonl.gz --jobs 6
 python3 -m unittest scripts.oracle.test_negative_binomial
 ```
