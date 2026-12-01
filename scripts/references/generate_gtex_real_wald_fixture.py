@@ -126,7 +126,7 @@ def extract_counts(gct_path: Path, samples: list[str], output_path: Path) -> int
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gct", type=Path, help="local GTEx v8 gene-reads GCT.gz; downloads it if omitted")
-    parser.add_argument("--rscript", default=shutil.which("Rscript"), help="Rscript executable with DESeq2 1.52.0")
+    parser.add_argument("--rscript", default=shutil.which("Rscript"), help="Rscript executable with DESeq2 1.54.0")
     parser.add_argument("--counts-only", action="store_true", help="extract counts without running the DESeq2 reference generator")
     args = parser.parse_args()
 

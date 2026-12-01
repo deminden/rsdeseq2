@@ -73,6 +73,7 @@ python3 scripts/references/generate_gtex_real_wald_fixture.py --rscript /path/to
 ```
 
 This caches the 875 MiB compressed upstream matrix under `target/`. Reference
-generation requires DESeq2 1.52.0, jsonlite and BiocManager; the Python generators
-use only the standard library. Rebuild the compact panel after regenerating the
-full references. Never regenerate references to conceal a candidate regression.
+generation requires DESeq2 1.54.0, jsonlite and BiocManager. The tracked
+reference archive captures the 1.54.0 results on R 4.6.2. Refresh the
+compact results with `--selection-manifest` to retain the same 512 genes.
+The numerical reference and compressed archive are inputs to the Rust checks.

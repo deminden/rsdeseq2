@@ -10,10 +10,10 @@ if (!requireNamespace("DESeq2", quietly = TRUE) ||
     !requireNamespace("S4Vectors", quietly = TRUE) ||
     !requireNamespace("jsonlite", quietly = TRUE) ||
     !requireNamespace("BiocManager", quietly = TRUE)) {
-  stop("DESeq2, S4Vectors, jsonlite, and BiocManager are required; use the pinned DESeq2 R 4.6.1 environment")
+  stop("DESeq2, S4Vectors, jsonlite, and BiocManager are required; use the pinned R reference environment")
 }
-if (!identical(as.character(utils::packageVersion("DESeq2")), "1.52.0")) {
-  stop("reference generation requires DESeq2 1.52.0")
+if (!identical(as.character(utils::packageVersion("DESeq2")), "1.54.0")) {
+  stop("reference generation requires DESeq2 1.54.0")
 }
 
 read_tsv <- function(path) {

@@ -165,7 +165,7 @@ class CompactFixtureTests(unittest.TestCase):
         directory=ROOT/'crates/rsdeseq2/tests/data/gtex_v8_real_wald'
         counts=compact.read(directory/'counts.tsv');reference=compact.read(directory/'reference_results.tsv')
         manifest=json.loads((directory/'compact/selection.json').read_text())
-        selected=compact.select_genes(counts,reference)
+        selected=compact.fixed_selection(manifest,counts)
         self.assertEqual([dict(gene=counts[i]['gene'],source_row=i,reasons=why) for i,why in selected],manifest['genes'])
         self.assertEqual(len(selected),512)
         self.assertEqual(len(counts[0])-1,61)

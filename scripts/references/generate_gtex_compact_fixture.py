@@ -54,13 +54,32 @@ def select_genes(counts, reference, size=512):
         add(candidate, 'background')
     return [(i, sorted(why)) for i,why in sorted(reasons.items())]
 
+
+def fixed_selection(manifest, counts):
+    rows = manifest["genes"]
+    indices = [row["source_row"] for row in rows]
+    if indices != sorted(set(indices)) or len(indices) != 512:
+        raise ValueError("the frozen compact selection must contain 512 ordered rows")
+    if any(not 0 <= i < len(counts) or counts[i]["gene"] != row["gene"]
+           for i, row in zip(indices, rows)):
+        raise ValueError("the frozen compact selection does not match the counts")
+    return [(i, row["reasons"]) for i, row in zip(indices, rows)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixture-dir', type=Path, default=ROOT/'crates/rsdeseq2/tests/data/gtex_v8_real_wald')
     parser.add_argument('--rscript', required=True)
+    parser.add_argument('--selection-manifest', type=Path,
+                        help='retain the selected genes while refreshing the R reference')
     args = parser.parse_args()
     counts, reference = (read(args.fixture_dir/name) for name in ('counts.tsv','reference_results.tsv'))
-    selected = select_genes(counts, reference)
+    if args.selection_manifest:
+        selected = fixed_selection(json.loads(args.selection_manifest.read_text()), counts)
+        if [row["gene"] for row in counts] != [row["gene"] for row in reference]:
+            raise ValueError("count/reference gene alignment mismatch")
+    else:
+        selected = select_genes(counts, reference)
     out = args.fixture_dir/'compact'; out.mkdir(exist_ok=True)
     for name, rows in (('counts.tsv', counts), ('reference_results.tsv', reference)):
         with (out/name).open('w', newline='') as h:

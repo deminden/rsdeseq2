@@ -10,7 +10,7 @@ pub(super) fn initial_beta(x: &DenseMatrix, y: &[f64], nf: &[f64]) -> Result<Vec
     Ok(beta)
 }
 
-/// How `fitNbinomGLMs` (DESeq2 1.52, R/fitNbinomGLMs.R) starts IRLS.
+/// Natural-log starting coefficients for IRLS.
 pub(super) enum InitialBeta {
     /// Full-rank design (`qr(x)$rank == ncol(x)`): least squares on
     /// `log(normalized count + 0.1)`.

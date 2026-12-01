@@ -158,20 +158,15 @@ pub(super) fn optim_start_beta_log2(
     if current_beta_log2
         .iter()
         .copied()
-        .all(|value| value.is_finite() && value.abs() <= bound)
+        .all(|value| value.is_finite() && value.abs() < bound)
     {
-        return Ok(current_beta_log2
-            .iter()
-            .copied()
-            .map(|value| value.clamp(-bound, bound))
-            .collect());
+        return Ok(current_beta_log2.to_vec());
     }
 
     let y = counts.iter().copied().map(f64::from).collect::<Vec<_>>();
     Ok(initial_beta(x, &y, nf)?
-        .iter()
-        .copied()
-        .map(|value| value.clamp(-bound, bound))
+        .into_iter()
+        .map(|value| (value / std::f64::consts::LN_2).clamp(-bound, bound))
         .collect())
 }
 

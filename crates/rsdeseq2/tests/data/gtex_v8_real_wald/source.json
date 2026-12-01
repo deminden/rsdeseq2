@@ -8,9 +8,9 @@
   "tissue": "Kidney - Cortex",
   "design": "~ perm_block + condition (captured as a numeric model matrix)",
   "reference": {
-    "R": "R version 4.6.1 (2026-06-24)",
-    "DESeq2": "1.52.0",
-    "Bioconductor": "3.23",
+    "R": "R version 4.6.2 (2026-10-29)",
+    "DESeq2": "1.54.0",
+    "Bioconductor": "3.24",
     "coefficient": "conditionB",
     "fitType": "parametric",
     "betaPrior": false,

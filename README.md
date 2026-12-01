@@ -150,6 +150,7 @@ workflows.
 
 Compatible mode in 0.8.0 targets the current stable DESeq2 release,
 1.54.0 in Bioconductor 3.24. [DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
+· [0.8.0 compatibility measurements](docs/reports/precision-deseq2-1.54.0.md)
 
 The 0.7.0 Portable profile was compared with the frozen DESeq2 1.52.0
 reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The runs

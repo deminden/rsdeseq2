@@ -466,24 +466,30 @@ fn log2_output_scaling_rejects_nonfinite_values() {
 }
 
 #[test]
-fn optim_start_keeps_finite_beta_on_bounds() {
+fn optim_start_reinitializes_a_beta_on_the_bounds() {
     let x = DenseMatrix::from_row_major(2, 2, &[1.0, 0.0, 0.0, 1.0]).unwrap();
     let counts = [1_u32, 2_u32];
     let nf = [1.0, 1.0];
 
     let start = optim_start_beta_log2(&[30.0, -30.0], &x, &counts, &nf, 30.0).unwrap();
 
-    assert_eq!(start, vec![30.0, -30.0]);
+    assert_relative_eq!(start[0], 1.1_f64.log2_p(), epsilon = 1e-14);
+    assert_relative_eq!(start[1], 2.1_f64.log2_p(), epsilon = 1e-14);
+    let interior = [29.5, -29.5];
+    assert_eq!(
+        optim_start_beta_log2(&interior, &x, &counts, &nf, 30.0).unwrap(),
+        interior
+    );
 }
 
 #[test]
-fn optim_start_preserves_backup_qr_natural_log_values() {
+fn optim_start_converts_backup_coefficients_to_log2() {
     let x = DenseMatrix::from_element(2, 1, 1.0).unwrap();
     let counts = [9, 9];
     let nf = [1.0, 1.0];
     let start = optim_start_beta_log2(&[f64::NAN], &x, &counts, &nf, 30.0).unwrap();
 
-    assert_relative_eq!(start[0], 9.1_f64.ln_p(), epsilon = 1e-14);
+    assert_relative_eq!(start[0], 9.1_f64.log2_p(), epsilon = 1e-14);
 }
 
 #[test]
