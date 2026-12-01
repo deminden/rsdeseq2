@@ -188,19 +188,19 @@ pub fn fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_
 }
 
 #[derive(Clone, Copy)]
-enum WaldTarget<'a> {
+pub(crate) enum WaldTarget<'a> {
     Coefficient(usize),
     Contrast(&'a [f64]),
 }
 
 #[derive(Clone)]
-struct ExpandedBetaPriorInput<'a> {
-    glm: GlmInput<'a>,
-    design: ExpandedModelBetaPriorDesignInput<'a>,
-    base_mean: &'a [f64],
-    disp_fit: &'a [f64],
-    gene_names: Option<&'a [String]>,
-    options: BetaPriorRefitOptions,
+pub(crate) struct ExpandedBetaPriorInput<'a> {
+    pub(crate) glm: GlmInput<'a>,
+    pub(crate) design: ExpandedModelBetaPriorDesignInput<'a>,
+    pub(crate) base_mean: &'a [f64],
+    pub(crate) disp_fit: &'a [f64],
+    pub(crate) gene_names: Option<&'a [String]>,
+    pub(crate) options: BetaPriorRefitOptions,
 }
 
 impl<'a> From<ExpandedBetaPriorWaldResultsInput<'a>> for ExpandedBetaPriorInput<'a> {
@@ -240,7 +240,10 @@ impl<'a> From<ExpandedBetaPriorWaldNormalizedResultsInput<'a>> for ExpandedBetaP
 }
 
 impl ExpandedBetaPriorInput<'_> {
-    fn fit(self, target: WaldTarget<'_>) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
+    pub(crate) fn fit(
+        self,
+        target: WaldTarget<'_>,
+    ) -> Result<ExpandedBetaPriorWaldResults, DeseqError> {
         let fit = fit_expanded_glms_with_estimated_beta_prior(
             self.glm,
             self.design,
@@ -272,7 +275,7 @@ impl ExpandedBetaPriorInput<'_> {
         Ok(ExpandedBetaPriorWaldResults { fit, results })
     }
 
-    fn fit_with_replacement(
+    pub(crate) fn fit_with_replacement(
         self,
         target: WaldTarget<'_>,
         replacement_options: &CooksReplacementOptions,

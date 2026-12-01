@@ -180,54 +180,63 @@ fn run_supplied_beta_prior(
                     .to_string(),
         });
     }
-    if beta_prior_factor_inputs {
-        cli_factor_beta_prior_wald_analysis(
+    let (expanded_design, coefficient_groups) = if beta_prior_factor_inputs {
+        let generated = cli_beta_prior_factor_design(
             counts,
             design,
-            required(beta_prior_factor, "--beta-prior-factor")?,
-            required(beta_prior_reference, "--beta-prior-reference")?,
+            &required(beta_prior_factor, "--beta-prior-factor")?,
+            &required(beta_prior_reference, "--beta-prior-reference")?,
             required(beta_prior_sample_levels, "--beta-prior-sample-levels")?,
-            required(beta_prior_dispersions, "--beta-prior-dispersions")?,
-            required(beta_prior_base_mean, "--beta-prior-base-mean")?,
-            required(beta_prior_disp_fit, "--beta-prior-disp-fit")?,
-            normalization,
-            target,
-            contrast,
-            cutoff,
-        )
+        )?;
+        (generated.expanded_design, generated.coefficient_groups)
     } else if beta_prior_additive_inputs {
-        cli_additive_beta_prior_wald_analysis(
+        let generated = cli_beta_prior_additive_design(
             counts,
             design,
-            beta_prior_additive_factors.unwrap_or_default(),
-            beta_prior_additive_references.unwrap_or_default(),
-            beta_prior_additive_sample_levels.unwrap_or_default(),
-            beta_prior_additive_numeric.unwrap_or_default(),
-            beta_prior_additive_numeric_values.unwrap_or_default(),
-            required(beta_prior_dispersions, "--beta-prior-dispersions")?,
-            required(beta_prior_base_mean, "--beta-prior-base-mean")?,
-            required(beta_prior_disp_fit, "--beta-prior-disp-fit")?,
-            normalization,
-            target,
-            contrast,
-            cutoff,
-        )
+            beta_prior_additive_factors.as_deref().unwrap_or_default(),
+            beta_prior_additive_references
+                .as_deref()
+                .unwrap_or_default(),
+            beta_prior_additive_sample_levels
+                .as_deref()
+                .unwrap_or_default(),
+            beta_prior_additive_numeric.as_deref().unwrap_or_default(),
+            beta_prior_additive_numeric_values
+                .as_deref()
+                .unwrap_or_default(),
+        )?;
+        (generated.expanded_design, generated.coefficient_groups)
     } else {
-        cli_expanded_beta_prior_wald_analysis(
-            counts,
-            design,
+        let expanded = read_cli_design_matrix(
             required(beta_prior_expanded_design, "--beta-prior-expanded-design")?,
+            counts,
+        )?;
+        let groups = parse_cli_coefficient_groups(
             &required(
                 beta_prior_coefficient_groups,
                 "--beta-prior-coefficient-groups",
             )?,
-            required(beta_prior_dispersions, "--beta-prior-dispersions")?,
-            required(beta_prior_base_mean, "--beta-prior-base-mean")?,
-            required(beta_prior_disp_fit, "--beta-prior-disp-fit")?,
-            normalization,
-            target,
-            contrast,
-            cutoff,
-        )
-    }
+            design.n_coefficients(),
+            expanded.n_coefficients(),
+        )?;
+        (expanded, groups)
+    };
+
+    cli_supplied_beta_prior(
+        counts,
+        ExpandedModelBetaPriorDesignInput {
+            expanded_design: &expanded_design,
+            standard_design: design,
+            coefficient_groups: &coefficient_groups,
+        },
+        PriorFiles {
+            dispersions: required(beta_prior_dispersions, "--beta-prior-dispersions")?,
+            base_mean: required(beta_prior_base_mean, "--beta-prior-base-mean")?,
+            trend: required(beta_prior_disp_fit, "--beta-prior-disp-fit")?,
+        },
+        normalization,
+        target,
+        contrast,
+        cutoff,
+    )
 }

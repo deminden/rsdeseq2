@@ -84,42 +84,6 @@ pub(super) fn cli_expanded_beta_prior_replacement_output(
     }
 }
 
-pub(super) fn cli_factor_beta_prior_output(
-    output: ExpandedFactorBetaPriorWaldResults,
-) -> CliAnalysisOutput {
-    CliAnalysisOutput {
-        results: output.results,
-        fit: None,
-        refit: None,
-        cooks: None,
-        refit_plan: None,
-    }
-}
-
-pub(super) fn cli_factor_beta_prior_replacement_output(
-    output: ExpandedFactorBetaPriorWaldReplacementResults,
-) -> CliAnalysisOutput {
-    cli_expanded_beta_prior_replacement_output(output.replacement)
-}
-
-pub(super) fn cli_additive_beta_prior_output(
-    output: ExpandedAdditiveBetaPriorWaldResults,
-) -> CliAnalysisOutput {
-    CliAnalysisOutput {
-        results: output.results,
-        fit: None,
-        refit: None,
-        cooks: None,
-        refit_plan: None,
-    }
-}
-
-pub(super) fn cli_additive_beta_prior_replacement_output(
-    output: ExpandedAdditiveBetaPriorWaldReplacementResults,
-) -> CliAnalysisOutput {
-    cli_expanded_beta_prior_replacement_output(output.replacement)
-}
-
 pub(super) fn run_cli_model(
     builder: &DeseqBuilder,
     counts: &crate::matrix::CountMatrix,
@@ -296,20 +260,25 @@ pub(super) fn configure_cli_results(
     Ok(builder)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn cli_expanded_beta_prior_wald_analysis(
+pub(super) struct PriorFiles {
+    pub(super) dispersions: PathBuf,
+    pub(super) base_mean: PathBuf,
+    pub(super) trend: PathBuf,
+}
+
+pub(super) fn cli_supplied_beta_prior(
     counts: &crate::matrix::CountMatrix,
-    standard_design: &crate::design::DesignMatrix,
-    expanded_design: PathBuf,
-    coefficient_groups: &str,
-    dispersions: PathBuf,
-    base_mean: PathBuf,
-    disp_fit: PathBuf,
+    design: ExpandedModelBetaPriorDesignInput<'_>,
+    files: PriorFiles,
     normalization: NormalizationArgs,
     target: ResultTargetArgs,
     contrast: ContrastArgs,
     cutoff: Option<f64>,
 ) -> Result<CliAnalysisOutput, DeseqError> {
+    use crate::glm::GlmInput;
+    use crate::normalization::Offsets;
+    use crate::results::{ExpandedBetaPriorInput, WaldTarget};
+
     let NormalizationArgs {
         normalization_factors,
         size_factors,
@@ -327,171 +296,71 @@ pub(super) fn cli_expanded_beta_prior_wald_analysis(
     if normalization_factors.is_some() && size_factors.is_some() {
         return Err(cli_conflicting_normalization_inputs());
     }
-    let expanded_design = read_cli_design_matrix(expanded_design, counts)?;
-    let coefficient_groups = parse_cli_coefficient_groups(
-        coefficient_groups,
-        standard_design.n_coefficients(),
-        expanded_design.n_coefficients(),
-    )?;
-    let design = ExpandedModelBetaPriorDesignInput {
-        expanded_design: &expanded_design,
-        standard_design,
-        coefficient_groups: &coefficient_groups,
-    };
-    let dispersions = read_cli_gene_numeric(dispersions, counts, "beta-prior dispersion")?;
-    let base_mean = read_cli_gene_numeric(base_mean, counts, "beta-prior baseMean")?;
-    let disp_fit = read_cli_gene_numeric(disp_fit, counts, "beta-prior dispFit")?;
+    let dispersions = read_cli_gene_numeric(files.dispersions, counts, "beta-prior dispersion")?;
+    let base_mean = read_cli_gene_numeric(files.base_mean, counts, "beta-prior baseMean")?;
+    let disp_fit = read_cli_gene_numeric(files.trend, counts, "beta-prior dispFit")?;
     let weights = observation_weights
         .map(|path| read_cli_observation_weights(path, counts))
         .transpose()?;
-    let options = BetaPriorRefitOptions::default();
-    let replacement_options = cutoff.map(CooksReplacementOptions::new);
-
-    let numeric_contrast =
-        cli_beta_prior_numeric_contrast(standard_design, numeric_contrast, contrast)?;
-    let coefficient = match (coefficient, coefficient_name, numeric_contrast.is_some()) {
-        (Some(coefficient), None, false) => Some(coefficient),
-        (None, Some(name), false) => Some(resolve_coefficient_index(standard_design, &name)?),
-        (None, None, false) => Some(default_cli_coefficient(standard_design)?),
-        (None, None, true) => None,
+    let standard = design.standard_design;
+    let contrast = cli_beta_prior_numeric_contrast(standard, numeric_contrast, contrast)?;
+    let target = match (coefficient, coefficient_name, contrast.as_deref()) {
+        (Some(index), None, None) => WaldTarget::Coefficient(index),
+        (None, Some(name), None) => {
+            WaldTarget::Coefficient(resolve_coefficient_index(standard, &name)?)
+        }
+        (None, None, None) => WaldTarget::Coefficient(default_cli_coefficient(standard)?),
+        (None, None, Some(values)) => WaldTarget::Contrast(values),
         _ => return Err(invariant("checked above")),
     };
 
-    match normalization_factors {
-        Some(path) => {
-            let normalization_factors = read_cli_normalization_factors(path, counts)?;
-            let input = ExpandedBetaPriorWaldNormalizedResultsInput {
+    let factors;
+    let samples;
+    let offsets = if let Some(path) = normalization_factors {
+        factors = read_cli_normalization_factors(path, counts)?;
+        Offsets::PerCell(&factors)
+    } else {
+        samples = if let Some(path) = size_factors {
+            read_cli_size_factors(path, counts)?
+        } else {
+            let geometric_means = read_cli_geometric_means(geometric_means, counts)?;
+            estimate_size_factors_for_dataset(
                 counts,
-                design,
-                normalization_factors: &normalization_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_expanded_beta_prior_replacement_output(
-                        fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_expanded_beta_prior_output(
-                    fit_expanded_beta_prior_wald_contrast_results_with_normalization_factors_and_weights(
-                        input,
-                        &contrast,
-                    )?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_expanded_beta_prior_replacement_output(
-                        fit_expanded_beta_prior_wald_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_expanded_beta_prior_output(
-                    fit_expanded_beta_prior_wald_results_with_normalization_factors_and_weights(
-                        input,
-                        required(coefficient, "--coefficient")?,
-                    )?,
-                )),
-            }
-        }
-        None => {
-            let size_factors = if let Some(path) = size_factors {
-                read_cli_size_factors(path, counts)?
-            } else {
-                let geometric_means = read_cli_geometric_means(geometric_means, counts)?;
-                estimate_size_factors_for_dataset(
-                    counts,
-                    method.into(),
-                    geometric_means.as_deref(),
-                    control_genes.as_deref(),
-                )?
-            };
-            let input = ExpandedBetaPriorWaldResultsInput {
-                counts,
-                design,
-                size_factors: &size_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_expanded_beta_prior_replacement_output(
-                        fit_expanded_beta_prior_wald_contrast_results_with_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_expanded_beta_prior_output(
-                    fit_expanded_beta_prior_wald_contrast_results(input, &contrast)?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_expanded_beta_prior_replacement_output(
-                        fit_expanded_beta_prior_wald_results_with_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_expanded_beta_prior_output(
-                    fit_expanded_beta_prior_wald_results(
-                        input,
-                        required(coefficient, "--coefficient")?,
-                    )?,
-                )),
-            }
-        }
+                method.into(),
+                geometric_means.as_deref(),
+                control_genes.as_deref(),
+            )?
+        };
+        Offsets::PerSample(&samples)
+    };
+    let input = ExpandedBetaPriorInput {
+        glm: GlmInput {
+            counts,
+            offsets,
+            dispersions: &dispersions,
+            weights: weights.as_ref(),
+        },
+        design,
+        base_mean: &base_mean,
+        disp_fit: &disp_fit,
+        gene_names: counts.gene_names(),
+        options: BetaPriorRefitOptions::default(),
+    };
+    if let Some(cutoff) = cutoff {
+        let fit = input.fit_with_replacement(target, &CooksReplacementOptions::new(cutoff))?;
+        Ok(cli_expanded_beta_prior_replacement_output(fit))
+    } else {
+        Ok(cli_expanded_beta_prior_output(input.fit(target)?))
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn cli_factor_beta_prior_wald_analysis(
+pub(super) fn cli_beta_prior_factor_design(
     counts: &crate::matrix::CountMatrix,
     standard_design: &crate::design::DesignMatrix,
-    factor: String,
-    reference: String,
+    factor: &str,
+    reference: &str,
     sample_levels: PathBuf,
-    dispersions: PathBuf,
-    base_mean: PathBuf,
-    disp_fit: PathBuf,
-    normalization: NormalizationArgs,
-    target: ResultTargetArgs,
-    contrast: ContrastArgs,
-    cutoff: Option<f64>,
-) -> Result<CliAnalysisOutput, DeseqError> {
-    let NormalizationArgs {
-        normalization_factors,
-        size_factors,
-        observation_weights,
-        method,
-        geometric_means,
-        control_genes,
-        ..
-    } = normalization;
-    let ResultTargetArgs {
-        coefficient,
-        coefficient_name,
-        contrast: numeric_contrast,
-    } = target;
-    if normalization_factors.is_some() && size_factors.is_some() {
-        return Err(cli_conflicting_normalization_inputs());
-    }
+) -> Result<crate::design::ExpandedFactorDesign, DeseqError> {
     let sample_levels = align_sample_levels_to_samples(
         &read_sample_levels_tsv(sample_levels)?,
         counts.sample_names().ok_or_else(|| {
@@ -502,7 +371,7 @@ pub(super) fn cli_factor_beta_prior_wald_analysis(
             )
         })?,
     )?;
-    let generated_design = expanded_factor_design(&factor, &sample_levels, &reference)?;
+    let generated_design = expanded_factor_design(factor, &sample_levels, reference)?;
     if &generated_design.standard_design != standard_design {
         return Err(DeseqError::InvalidOptions {
             reason:
@@ -510,168 +379,18 @@ pub(super) fn cli_factor_beta_prior_wald_analysis(
                     .to_string(),
         });
     }
-    let dispersions = read_cli_gene_numeric(dispersions, counts, "beta-prior dispersion")?;
-    let base_mean = read_cli_gene_numeric(base_mean, counts, "beta-prior baseMean")?;
-    let disp_fit = read_cli_gene_numeric(disp_fit, counts, "beta-prior dispFit")?;
-    let weights = observation_weights
-        .map(|path| read_cli_observation_weights(path, counts))
-        .transpose()?;
-    let options = BetaPriorRefitOptions::default();
-    let replacement_options = cutoff.map(CooksReplacementOptions::new);
-    let numeric_contrast = cli_beta_prior_numeric_contrast(
-        &generated_design.standard_design,
-        numeric_contrast,
-        contrast,
-    )?;
-    let coefficient = match (coefficient, coefficient_name, numeric_contrast.is_some()) {
-        (Some(coefficient), None, false) => Some(coefficient),
-        (None, Some(name), false) => Some(resolve_coefficient_index(
-            &generated_design.standard_design,
-            &name,
-        )?),
-        (None, None, false) => Some(default_cli_coefficient(&generated_design.standard_design)?),
-        (None, None, true) => None,
-        _ => return Err(invariant("checked above")),
-    };
-
-    match normalization_factors {
-        Some(path) => {
-            let normalization_factors = read_cli_normalization_factors(path, counts)?;
-            let input = ExpandedFactorBetaPriorWaldNormalizedResultsInput {
-                counts,
-                factor: &factor,
-                sample_levels: &sample_levels,
-                reference: &reference,
-                normalization_factors: &normalization_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_factor_beta_prior_replacement_output(
-                        fit_expanded_factor_beta_prior_wald_contrast_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_factor_beta_prior_output(
-                    fit_expanded_factor_beta_prior_wald_contrast_results_with_normalization_factors_and_weights(
-                        input,
-                        &contrast,
-                    )?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_factor_beta_prior_replacement_output(
-                        fit_expanded_factor_beta_prior_wald_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_factor_beta_prior_output(
-                    fit_expanded_factor_beta_prior_wald_results_with_normalization_factors_and_weights(
-                        input,
-                        required(coefficient, "--coefficient")?,
-                    )?,
-                )),
-            }
-        }
-        None => {
-            let size_factors = if let Some(path) = size_factors {
-                read_cli_size_factors(path, counts)?
-            } else {
-                let geometric_means = read_cli_geometric_means(geometric_means, counts)?;
-                estimate_size_factors_for_dataset(
-                    counts,
-                    method.into(),
-                    geometric_means.as_deref(),
-                    control_genes.as_deref(),
-                )?
-            };
-            let input = ExpandedFactorBetaPriorWaldResultsInput {
-                counts,
-                factor: &factor,
-                sample_levels: &sample_levels,
-                reference: &reference,
-                size_factors: &size_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_factor_beta_prior_replacement_output(
-                        fit_expanded_factor_beta_prior_wald_contrast_results_with_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_factor_beta_prior_output(
-                    fit_expanded_factor_beta_prior_wald_contrast_results(input, &contrast)?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_factor_beta_prior_replacement_output(
-                        fit_expanded_factor_beta_prior_wald_results_with_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_factor_beta_prior_output(
-                    fit_expanded_factor_beta_prior_wald_results(input, required(coefficient, "--coefficient")?)?,
-                )),
-            }
-        }
-    }
+    Ok(generated_design)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn cli_additive_beta_prior_wald_analysis(
+pub(super) fn cli_beta_prior_additive_design(
     counts: &crate::matrix::CountMatrix,
     standard_design: &crate::design::DesignMatrix,
-    factor_names: Vec<String>,
-    references: Vec<String>,
-    sample_level_paths: Vec<PathBuf>,
-    numeric_names: Vec<String>,
-    numeric_value_paths: Vec<PathBuf>,
-    dispersions: PathBuf,
-    base_mean: PathBuf,
-    disp_fit: PathBuf,
-    normalization: NormalizationArgs,
-    target: ResultTargetArgs,
-    contrast: ContrastArgs,
-    cutoff: Option<f64>,
-) -> Result<CliAnalysisOutput, DeseqError> {
-    let NormalizationArgs {
-        normalization_factors,
-        size_factors,
-        observation_weights,
-        method,
-        geometric_means,
-        control_genes,
-        ..
-    } = normalization;
-    let ResultTargetArgs {
-        coefficient,
-        coefficient_name,
-        contrast: numeric_contrast,
-    } = target;
-    if normalization_factors.is_some() && size_factors.is_some() {
-        return Err(cli_conflicting_normalization_inputs());
-    }
+    factor_names: &[String],
+    references: &[String],
+    sample_level_paths: &[PathBuf],
+    numeric_names: &[String],
+    numeric_value_paths: &[PathBuf],
+) -> Result<crate::design::ExpandedAdditiveFactorDesign, DeseqError> {
     if factor_names.len() != references.len() || factor_names.len() != sample_level_paths.len() {
         return Err(DeseqError::InvalidDimensions {
             context: "beta-prior additive factor inputs".to_string(),
@@ -739,136 +458,7 @@ pub(super) fn cli_additive_beta_prior_wald_analysis(
                     .to_string(),
         });
     }
-    let dispersions = read_cli_gene_numeric(dispersions, counts, "beta-prior dispersion")?;
-    let base_mean = read_cli_gene_numeric(base_mean, counts, "beta-prior baseMean")?;
-    let disp_fit = read_cli_gene_numeric(disp_fit, counts, "beta-prior dispFit")?;
-    let weights = observation_weights
-        .map(|path| read_cli_observation_weights(path, counts))
-        .transpose()?;
-    let options = BetaPriorRefitOptions::default();
-    let replacement_options = cutoff.map(CooksReplacementOptions::new);
-    let numeric_contrast = cli_beta_prior_numeric_contrast(
-        &generated_design.standard_design,
-        numeric_contrast,
-        contrast,
-    )?;
-    let coefficient = match (coefficient, coefficient_name, numeric_contrast.is_some()) {
-        (Some(coefficient), None, false) => Some(coefficient),
-        (None, Some(name), false) => Some(resolve_coefficient_index(
-            &generated_design.standard_design,
-            &name,
-        )?),
-        (None, None, false) => Some(default_cli_coefficient(&generated_design.standard_design)?),
-        (None, None, true) => None,
-        _ => return Err(invariant("checked above")),
-    };
-
-    match normalization_factors {
-        Some(path) => {
-            let normalization_factors = read_cli_normalization_factors(path, counts)?;
-            let input = ExpandedAdditiveBetaPriorWaldNormalizedResultsInput {
-                counts,
-                factors: &factors,
-                numeric_covariates: &numeric_covariates,
-                interactions: &[],
-                factor_numeric_interactions: &[],
-                numeric_interactions: &[],
-                normalization_factors: &normalization_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_additive_beta_prior_replacement_output(
-                        fit_expanded_additive_beta_prior_wald_contrast_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_additive_beta_prior_output(
-                    fit_expanded_additive_beta_prior_wald_contrast_results_with_normalization_factors_and_weights(
-                        input,
-                        &contrast,
-                    )?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_additive_beta_prior_replacement_output(
-                        fit_expanded_additive_beta_prior_wald_results_with_normalization_factors_and_weights_and_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_additive_beta_prior_output(
-                    fit_expanded_additive_beta_prior_wald_results_with_normalization_factors_and_weights(
-                        input,
-                        required(coefficient, "--coefficient")?,
-                    )?,
-                )),
-            }
-        }
-        None => {
-            let size_factors = if let Some(path) = size_factors {
-                read_cli_size_factors(path, counts)?
-            } else {
-                let geometric_means = read_cli_geometric_means(geometric_means, counts)?;
-                estimate_size_factors_for_dataset(
-                    counts,
-                    method.into(),
-                    geometric_means.as_deref(),
-                    control_genes.as_deref(),
-                )?
-            };
-            let input = ExpandedAdditiveBetaPriorWaldResultsInput {
-                counts,
-                factors: &factors,
-                numeric_covariates: &numeric_covariates,
-                interactions: &[],
-                factor_numeric_interactions: &[],
-                numeric_interactions: &[],
-                size_factors: &size_factors,
-                weights: weights.as_ref(),
-                dispersions: &dispersions,
-                base_mean: &base_mean,
-                disp_fit: &disp_fit,
-                gene_names: counts.gene_names(),
-                options,
-            };
-            match (numeric_contrast, replacement_options) {
-                (Some(contrast), Some(replacement_options)) => {
-                    Ok(cli_additive_beta_prior_replacement_output(
-                        fit_expanded_additive_beta_prior_wald_contrast_results_with_cooks_replacement(
-                            input,
-                            &contrast,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (Some(contrast), None) => Ok(cli_additive_beta_prior_output(
-                    fit_expanded_additive_beta_prior_wald_contrast_results(input, &contrast)?,
-                )),
-                (None, Some(replacement_options)) => {
-                    Ok(cli_additive_beta_prior_replacement_output(
-                        fit_expanded_additive_beta_prior_wald_results_with_cooks_replacement(
-                            input,
-                            required(coefficient, "--coefficient")?,
-                            &replacement_options,
-                        )?,
-                    ))
-                }
-                (None, None) => Ok(cli_additive_beta_prior_output(
-                    fit_expanded_additive_beta_prior_wald_results(input, required(coefficient, "--coefficient")?)?,
-                )),
-            }
-        }
-    }
+    Ok(generated_design)
 }
 
 pub(super) fn cli_beta_prior_numeric_contrast(
