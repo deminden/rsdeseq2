@@ -156,82 +156,6 @@ pub(super) fn fit_fixed_dispersion_model(
     }
 }
 
-pub(super) fn merge_replacement_refit_results(
-    original_results: &DeseqResults,
-    refit_results: Option<&DeseqResults>,
-    refit_plan: &CooksRefitPlan,
-) -> Result<DeseqResults, DeseqError> {
-    if original_results.rows.len() != refit_plan.replacement.replace.len() {
-        return Err(invalid_dimensions(
-            "replacement-refit result rows",
-            refit_plan.replacement.replace.len(),
-            original_results.rows.len(),
-        ));
-    }
-    if let Some(refit_results) = refit_results
-        && refit_results.rows.len() != original_results.rows.len()
-    {
-        return Err(invalid_dimensions(
-            "replacement-refit refit result rows",
-            original_results.rows.len(),
-            refit_results.rows.len(),
-        ));
-    }
-    if refit_plan.replaced_base_mean.len() != original_results.rows.len() {
-        return Err(invalid_dimensions(
-            "replacement-refit baseMean rows",
-            original_results.rows.len(),
-            refit_plan.replaced_base_mean.len(),
-        ));
-    }
-    if refit_plan.post_refit_max_cooks.len() != original_results.rows.len() {
-        return Err(invalid_dimensions(
-            "replacement-refit maxCooks rows",
-            original_results.rows.len(),
-            refit_plan.post_refit_max_cooks.len(),
-        ));
-    }
-
-    if !refit_plan.has_replaceable_samples() {
-        return Ok(original_results.clone());
-    }
-
-    // DESeq2 replacement refits preserve the original table shape: only rows
-    // selected for refit get statistical values from replacement counts, while
-    // every row receives replacement-aware baseMean/maxCooks metadata.
-    let has_refit = refit_plan.n_refit > 0 && refit_plan.requires_refit();
-    let mut merged = original_results.clone();
-    for (gene, row) in merged.rows.iter_mut().enumerate() {
-        row.base_mean = refit_plan.replaced_base_mean[gene];
-        if has_refit {
-            row.max_cooks = refit_plan.post_refit_max_cooks[gene];
-            row.cooks_outlier = None;
-            row.filtered = None;
-        }
-    }
-
-    if let Some(refit_results) = refit_results {
-        for gene in refit_plan.refit_rows.iter().copied() {
-            merged.rows[gene] = refit_results.rows[gene].clone();
-            merged.rows[gene].base_mean = refit_plan.replaced_base_mean[gene];
-            merged.rows[gene].max_cooks = refit_plan.post_refit_max_cooks[gene];
-            merged.rows[gene].cooks_outlier = None;
-            merged.rows[gene].filtered = None;
-        }
-    }
-
-    for gene in refit_plan.new_all_zero_rows.iter().copied() {
-        clear_replacement_all_zero_result(&mut merged.rows[gene]);
-        merged.rows[gene].base_mean = refit_plan.replaced_base_mean[gene];
-        if has_refit {
-            merged.rows[gene].max_cooks = refit_plan.post_refit_max_cooks[gene];
-        }
-    }
-
-    merged.independent_filtering = None;
-    Ok(merged)
-}
-
 pub(super) fn replacement_refit_plan_from_original(
     counts: &CountMatrix,
     design: &DesignMatrix,
@@ -361,20 +285,6 @@ pub(super) fn factor_level_contrast_is_single_two_level_condition(
         }
     }
     saw_numerator && saw_denominator
-}
-
-pub(super) fn clear_replacement_all_zero_result(row: &mut DeseqResultRow) {
-    crate::results::ReplacementRows::set_zero_values(
-        &mut row.log2_fold_change,
-        &mut row.lfc_se,
-        &mut row.stat,
-        &mut row.pvalue,
-    );
-    row.padj = None;
-    row.dispersion = None;
-    row.converged = None;
-    row.cooks_outlier = None;
-    row.filtered = None;
 }
 
 pub(super) fn expand_rlog_output_with_all_zero_rows(

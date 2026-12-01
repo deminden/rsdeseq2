@@ -211,10 +211,11 @@ impl ExpandedBetaPriorInput<'_> {
         };
 
         attach_cooks_to_results(&mut original.results, &cooks.max_cooks)?;
-        let mut results = merge_beta_prior_replacement_results(
+        let mut results = merge_replacement_refit_results(
             &original.results,
             refit.as_ref().map(|value| &value.results),
             &refit_plan,
+            ReplacementResultKind::BetaPrior,
         )?;
         apply_cooks_cutoff(&mut results, Some(replacement_options.cooks_cutoff))?;
 

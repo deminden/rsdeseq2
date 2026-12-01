@@ -43,9 +43,9 @@ pub(super) use crate::options::{
     ControlGenes, CooksCutoff, FitType, SizeFactorMethod, SizeFactorOptions, TestType,
 };
 pub(super) use crate::results::{
-    DeseqResultRow, DeseqResults, build_lrt_projection_results_unadjusted_view,
-    build_lrt_results_unadjusted, build_wald_contrast_results_unadjusted,
-    build_wald_results_from_wald_unadjusted, resolve_cooks_cutoff,
+    DeseqResults, build_lrt_projection_results_unadjusted_view, build_lrt_results_unadjusted,
+    build_wald_contrast_results_unadjusted, build_wald_results_from_wald_unadjusted,
+    resolve_cooks_cutoff,
 };
 pub(super) use crate::transform::{
     FastVstSubset, RlogMetadata, RlogOffsetMode, RlogOutput,

@@ -1,6 +1,7 @@
 use super::super::*;
 use super::fit::{ResultDispersions, TestData, resolve_target};
 use super::run::Column;
+use crate::results::{ReplacementResultKind, merge_replacement_refit_results};
 
 impl DeseqBuilder {
     pub(super) fn fit_replacement(
@@ -66,6 +67,7 @@ impl DeseqBuilder {
             &original_results,
             refit_results.as_ref(),
             &refit_plan,
+            ReplacementResultKind::Standard,
         )?;
         let cutoff = resolve_cooks_cutoff(
             self.cooks_cutoff,

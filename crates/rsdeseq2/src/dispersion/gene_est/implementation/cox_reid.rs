@@ -165,6 +165,70 @@ impl CoxReidDesignMatrices {
                 .transpose()?,
         })
     }
+
+    #[inline]
+    fn add_product(
+        &mut self,
+        left_idx: usize,
+        right_idx: usize,
+        x_product: f64,
+        weight_terms: &CoxReidWeightTerms,
+        sample: usize,
+    ) -> Result<(), DeseqError> {
+        let Self {
+            xtwx,
+            d_xtwx,
+            d2_xtwx,
+        } = self;
+        checked_matrix_add_assign(
+            &mut xtwx[(left_idx, right_idx)],
+            checked::try_mul(x_product, weight_terms.weight)
+                .nonfinite_at("Cox-Reid weighted design xtwx", Some(sample))?,
+            sample,
+            "Cox-Reid weighted design xtwx",
+        )?;
+
+        if let Some(d_xtwx) = d_xtwx {
+            checked_matrix_add_assign(
+                &mut d_xtwx[(left_idx, right_idx)],
+                checked::try_mul(x_product, weight_terms.d_weight)
+                    .nonfinite_at("Cox-Reid weighted design derivative", Some(sample))?,
+                sample,
+                "Cox-Reid weighted design derivative",
+            )?;
+        }
+        if let Some(d2_xtwx) = d2_xtwx {
+            checked_matrix_add_assign(
+                &mut d2_xtwx[(left_idx, right_idx)],
+                checked::try_mul(x_product, weight_terms.d2_weight)
+                    .nonfinite_at("Cox-Reid weighted design second derivative", Some(sample))?,
+                sample,
+                "Cox-Reid weighted design second derivative",
+            )?;
+        }
+        Ok(())
+    }
+
+    fn fill_lower_triangle(&mut self) {
+        let Self {
+            xtwx,
+            d_xtwx,
+            d2_xtwx,
+        } = self;
+        let p = xtwx.nrows();
+        // Lower-triangle entries are read only after the sample reductions.
+        for left in 0..p {
+            for right in (left + 1)..p {
+                xtwx[(right, left)] = xtwx[(left, right)];
+                if let Some(matrix) = d_xtwx {
+                    matrix[(right, left)] = matrix[(left, right)];
+                }
+                if let Some(matrix) = d2_xtwx {
+                    matrix[(right, left)] = matrix[(left, right)];
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -259,11 +323,6 @@ pub(super) fn cox_reid_design_matrices_impl<
     // are zero on the retained sample subset before building determinant terms.
     let p = selected_columns.len();
     let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
-    let CoxReidDesignMatrices {
-        xtwx,
-        d_xtwx,
-        d2_xtwx,
-    } = &mut matrices;
     let mut active_columns = try_alloc_matrix(p, 1, "Cox-Reid active columns")?;
     for sample in selected_samples {
         let mu = mu[sample];
@@ -287,49 +346,11 @@ pub(super) fn cox_reid_design_matrices_impl<
             for (right_idx, right_value) in active_columns.iter().copied().skip(left_pos) {
                 let x_product = checked::try_mul(left_value, right_value)
                     .nonfinite_at("Cox-Reid weighted design product", Some(sample))?;
-                checked_matrix_add_assign(
-                    &mut xtwx[(left_idx, right_idx)],
-                    checked::try_mul(x_product, weight_terms.weight)
-                        .nonfinite_at("Cox-Reid weighted design xtwx", Some(sample))?,
-                    sample,
-                    "Cox-Reid weighted design xtwx",
-                )?;
-
-                if let Some(d_xtwx) = d_xtwx {
-                    checked_matrix_add_assign(
-                        &mut d_xtwx[(left_idx, right_idx)],
-                        checked::try_mul(x_product, weight_terms.d_weight)
-                            .nonfinite_at("Cox-Reid weighted design derivative", Some(sample))?,
-                        sample,
-                        "Cox-Reid weighted design derivative",
-                    )?;
-                }
-                if let Some(d2_xtwx) = d2_xtwx {
-                    checked_matrix_add_assign(
-                        &mut d2_xtwx[(left_idx, right_idx)],
-                        checked::try_mul(x_product, weight_terms.d2_weight).nonfinite_at(
-                            "Cox-Reid weighted design second derivative",
-                            Some(sample),
-                        )?,
-                        sample,
-                        "Cox-Reid weighted design second derivative",
-                    )?;
-                }
+                matrices.add_product(left_idx, right_idx, x_product, &weight_terms, sample)?;
             }
         }
     }
-    // Lower-triangle entries are read only after the sample reductions.
-    for left in 0..p {
-        for right in (left + 1)..p {
-            xtwx[(right, left)] = xtwx[(left, right)];
-            if let Some(matrix) = d_xtwx {
-                matrix[(right, left)] = matrix[(left, right)];
-            }
-            if let Some(matrix) = d2_xtwx {
-                matrix[(right, left)] = matrix[(left, right)];
-            }
-        }
-    }
+    matrices.fill_lower_triangle();
     Ok(matrices)
 }
 
@@ -352,11 +373,6 @@ pub(super) fn cox_reid_prepared_design_matrices<
         });
     }
     let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
-    let CoxReidDesignMatrices {
-        xtwx,
-        d_xtwx,
-        d2_xtwx,
-    } = &mut matrices;
     for (sample, &mu) in mu.iter().enumerate() {
         validate_positive_mu(mu, sample)?;
         let products = &prepared.products[prepared.offsets[sample]..prepared.offsets[sample + 1]];
@@ -373,46 +389,10 @@ pub(super) fn cox_reid_prepared_design_matrices<
                     value: x_product,
                 });
             }
-            checked_matrix_add_assign(
-                &mut xtwx[(left_idx, right_idx)],
-                checked::try_mul(x_product, weight_terms.weight)
-                    .nonfinite_at("Cox-Reid weighted design xtwx", Some(sample))?,
-                sample,
-                "Cox-Reid weighted design xtwx",
-            )?;
-
-            if let Some(d_xtwx) = d_xtwx {
-                checked_matrix_add_assign(
-                    &mut d_xtwx[(left_idx, right_idx)],
-                    checked::try_mul(x_product, weight_terms.d_weight)
-                        .nonfinite_at("Cox-Reid weighted design derivative", Some(sample))?,
-                    sample,
-                    "Cox-Reid weighted design derivative",
-                )?;
-            }
-            if let Some(d2_xtwx) = d2_xtwx {
-                checked_matrix_add_assign(
-                    &mut d2_xtwx[(left_idx, right_idx)],
-                    checked::try_mul(x_product, weight_terms.d2_weight)
-                        .nonfinite_at("Cox-Reid weighted design second derivative", Some(sample))?,
-                    sample,
-                    "Cox-Reid weighted design second derivative",
-                )?;
-            }
+            matrices.add_product(left_idx, right_idx, x_product, &weight_terms, sample)?;
         }
     }
-    // Lower-triangle entries are read only after the sample reductions.
-    for left in 0..p {
-        for right in (left + 1)..p {
-            xtwx[(right, left)] = xtwx[(left, right)];
-            if let Some(matrix) = d_xtwx {
-                matrix[(right, left)] = matrix[(left, right)];
-            }
-            if let Some(matrix) = d2_xtwx {
-                matrix[(right, left)] = matrix[(left, right)];
-            }
-        }
-    }
+    matrices.fill_lower_triangle();
     Ok(matrices)
 }
 

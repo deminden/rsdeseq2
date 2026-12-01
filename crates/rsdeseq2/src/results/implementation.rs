@@ -18,12 +18,13 @@ pub use row_builders::*;
 mod beta_prior_core;
 pub use beta_prior_core::*;
 
-// Cook's replacement merge helpers for beta-prior result workflows.
+// Cook's replacement merge and formula offset helpers.
 #[path = "implementation/cooks_replacement.rs"]
 mod cooks_replacement;
-use cooks_replacement::*;
+use cooks_replacement::attach_cooks_to_results;
 pub(crate) use cooks_replacement::{
-    formula_normalization_factor_offsets, formula_size_factor_offsets,
+    ReplacementResultKind, formula_normalization_factor_offsets, formula_size_factor_offsets,
+    merge_replacement_refit_results,
 };
 
 // Cook filtering and explicit adjustment updates.

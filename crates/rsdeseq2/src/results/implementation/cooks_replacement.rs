@@ -104,14 +104,25 @@ pub(super) fn attach_cooks_to_results(
     Ok(())
 }
 
-pub(super) fn merge_beta_prior_replacement_results(
+#[derive(Clone, Copy)]
+pub(crate) enum ReplacementResultKind {
+    Standard,
+    BetaPrior,
+}
+
+pub(crate) fn merge_replacement_refit_results(
     original_results: &DeseqResults,
     refit_results: Option<&DeseqResults>,
     refit_plan: &CooksRefitPlan,
+    kind: ReplacementResultKind,
 ) -> Result<DeseqResults, DeseqError> {
+    let context = match kind {
+        ReplacementResultKind::Standard => "replacement-refit",
+        ReplacementResultKind::BetaPrior => "beta-prior replacement",
+    };
     if original_results.rows.len() != refit_plan.replacement.replace.len() {
         return Err(invalid_dimensions(
-            "beta-prior replacement result rows",
+            format!("{context} result rows"),
             refit_plan.replacement.replace.len(),
             original_results.rows.len(),
         ));
@@ -120,21 +131,21 @@ pub(super) fn merge_beta_prior_replacement_results(
         && refit_results.rows.len() != original_results.rows.len()
     {
         return Err(invalid_dimensions(
-            "beta-prior replacement refit result rows",
+            format!("{context} refit result rows"),
             original_results.rows.len(),
             refit_results.rows.len(),
         ));
     }
     if refit_plan.replaced_base_mean.len() != original_results.rows.len() {
         return Err(invalid_dimensions(
-            "beta-prior replacement baseMean rows",
+            format!("{context} baseMean rows"),
             original_results.rows.len(),
             refit_plan.replaced_base_mean.len(),
         ));
     }
     if refit_plan.post_refit_max_cooks.len() != original_results.rows.len() {
         return Err(invalid_dimensions(
-            "beta-prior replacement maxCooks rows",
+            format!("{context} maxCooks rows"),
             original_results.rows.len(),
             refit_plan.post_refit_max_cooks.len(),
         ));
@@ -169,7 +180,7 @@ pub(super) fn merge_beta_prior_replacement_results(
     }
 
     for gene in refit_plan.new_all_zero_rows.iter().copied() {
-        clear_replacement_all_zero_result(&mut merged.rows[gene]);
+        clear_replacement_all_zero_result(&mut merged.rows[gene], kind);
         merged.rows[gene].base_mean = refit_plan.replaced_base_mean[gene];
         if has_refit {
             merged.rows[gene].max_cooks = refit_plan.post_refit_max_cooks[gene];
@@ -180,7 +191,7 @@ pub(super) fn merge_beta_prior_replacement_results(
     Ok(merged)
 }
 
-pub(super) fn clear_replacement_all_zero_result(row: &mut DeseqResultRow) {
+fn clear_replacement_all_zero_result(row: &mut DeseqResultRow, kind: ReplacementResultKind) {
     row.log2_fold_change = None;
     row.lfc_se = None;
     row.stat = None;
@@ -190,6 +201,14 @@ pub(super) fn clear_replacement_all_zero_result(row: &mut DeseqResultRow) {
     row.converged = None;
     row.cooks_outlier = None;
     row.filtered = None;
+    if matches!(kind, ReplacementResultKind::Standard) {
+        crate::results::ReplacementRows::set_zero_values(
+            &mut row.log2_fold_change,
+            &mut row.lfc_se,
+            &mut row.stat,
+            &mut row.pvalue,
+        );
+    }
 }
 
 fn formula_offset_scales(offsets: &[f64], n_samples: usize) -> Result<Vec<f64>, DeseqError> {
