@@ -91,3 +91,19 @@ match the oracle to 12 significant digits with the same sign.
 - [DLMF 5.5, Gamma and digamma recurrences](https://dlmf.nist.gov/5.5)
 - [DLMF 5.11, Stirling series and remainder bounds](https://dlmf.nist.gov/5.11)
 - [DLMF 5.15, polygamma derivative and recurrence](https://dlmf.nist.gov/5.15)
+
+## Reusing repeated counts during a dispersion solve
+
+The gamma-family terms depend only on the inverse dispersion and the
+integer count. During each Converged solve, sort the counts with their
+sample indices and assign repeated counts to slots. The likelihood,
+score and curvature request the same scalar functions as before.
+A slot is valid only for the exact binary64 inverse dispersion that
+produced it. The centered and ordinary functions occupy separate slots
+because the centered functions cancel terms before rounding.
+
+Read the terms in the original sample order and keep the weighted
+accumulation unchanged. A gene with unique counts skips the cache.
+The count assignment and values belong to the solve, so neither the
+ordering nor the cache contents depend on the worker count. Retain the
+scalar evaluation when the optional cache allocation fails.
