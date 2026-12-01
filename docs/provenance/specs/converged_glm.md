@@ -85,9 +85,22 @@ For modest steps, evaluate this expression as
 remainders obtained by subtracting the linear term in `expm1` and `log1p`.
 Accumulate the weighted change and the difference of the ridge squares in sample
 and coefficient order using compensated sums. Use the reported means in the
-Converged log-likelihood and retain the documented working-mean floor for the
-information matrix and standard errors. The oracle uses the same floor for
-covariance. Preserve the existing fallback Cook's leverage policy.
+Converged log-likelihood and in the information for the reported covariance.
+The working mean floor still bounds the initial IRLS iterations. Compatible
+uses the floored information after fallback and both modes retain the
+existing Cook's leverage policy.
+
+For a converged coefficient vector, let `W[i] = w[i] mu[i] / (1 + alpha mu[i])`,
+where `mu[i]` is evaluated at that vector. Use the existing covariance
+equations `F = X' W X`, `A = F + diag(ridge)`, and
+`covariance = A^-1 F A^-1` on the natural-log scale. Convert to log2
+as before. This computes uncertainty at the same model parameters as
+the coefficients and likelihood. In particular, replacing near-zero
+predictions with the working floor can add information on observations
+from groups with almost no fitted counts. When the fallback reused
+such information, the smooth coefficient and the floored standard
+error could produce a small p-value even when the exact information at
+the fitted means gave a large p-value.
 
 Estimate the gradient rounding scale for each column from the absolute term
 sum and the representable error in the fitted mean. Stop when every
