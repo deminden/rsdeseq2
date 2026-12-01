@@ -7,8 +7,23 @@ design, trend and prior. Maximum relative error against the 80- and
 3.84 × 10⁻¹⁴ for MAP dispersion. All bound and interior routes agreed with
 the oracle. The search found no case with multiple stationary points in
 this replay. Outputs were byte-identical at one and four workers on macOS.
-Cross-host identity remains to be verified.
+The Portable golden panels also matched on arm64 and on the x86-64 macOS
+binary under Rosetta. Linux and Windows cross-compilation passed.
+Runtime checks on Linux and Windows require the platform CI jobs.
 [Matched-input measurements](../data/precision_dispersion_root_accuracy.tsv)
+
+## MAP starting points
+
+A compact GTEx trial initialized the safeguarded MAP solver from the
+gene-wise and trend values when either lay inside an existing bracket.
+On 418 fitted genes, the total number of score evaluations fell from
+30,019 to 29,261. Every bound and interior route agreed, and maximum
+relative MAP error against the oracle was 3.84 × 10⁻¹⁴ before and
+3.87 × 10⁻¹⁴ after. Across nine alternating Converged pairs, the
+median candidate-to-baseline wall-time ratio was 1.027 with one worker
+and 1.067 with four. The current solver keeps its bracket-based start.
+[Trial specification](../provenance/specs/bracketed_root.md#starting-a-map-refinement)
+· [Paired compact runs](../data/precision_0.8.0_map_start_timings.tsv)
 
 The three gamma-family differences passed a two-ULP gate on 4,356
 high-precision cases. For count and mean both 1 at log dispersion −25,
