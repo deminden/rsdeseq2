@@ -1062,7 +1062,7 @@ pub fn standard_normal_pdf(x: f64) -> f64 {
     if x.is_nan() {
         return x;
     }
-    if x.is_infinite() {
+    if x.abs() >= 39.0 {
         return 0.0;
     }
     let hi = x * x;
@@ -1581,6 +1581,8 @@ mod tests {
         assert!(digamma(f64::NEG_INFINITY).is_nan());
         assert_eq!(digamma(f64::INFINITY), f64::INFINITY);
         assert_eq!(standard_normal_pdf(f64::INFINITY), 0.0);
+        assert_eq!(standard_normal_pdf(f64::MAX), 0.0);
+        assert_eq!(standard_normal_pdf(-f64::MAX), 0.0);
         assert!(standard_normal_pdf(f64::NAN).is_nan());
         assert_eq!(standard_normal_inverse_cdf(0.0), f64::NEG_INFINITY);
         assert_eq!(standard_normal_inverse_cdf(1.0), f64::INFINITY);

@@ -109,12 +109,10 @@ fn chi_square_tail(x: f64, df: f64, lower_tail: bool) -> f64 {
             half.exp_p()
         };
     }
-    if df >= 64.0 {
-        let upper = large_shape_chi_square_tail(x, df);
-        return if lower_tail { 1.0 - upper } else { upper };
-    }
     if lower_tail {
         gamma_lr(0.5 * df, 0.5 * x)
+    } else if df >= 64.0 {
+        large_shape_chi_square_tail(x, df)
     } else {
         gamma_ur(0.5 * df, 0.5 * x)
     }

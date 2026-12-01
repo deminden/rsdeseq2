@@ -41,3 +41,38 @@ must identify the operation and exact arguments, record the observed
 error, and explain the limitation. Compare the reduced grid in CI
 against the same limits and the recorded maximum errors for individual
 exceptions. Run the broader grid for release validation.
+
+## Large normal-density arguments
+
+The standard normal density decreases with the magnitude of its argument.
+At magnitude 39 its logarithm is below `-760`. The logarithm of half the
+least positive binary64 value is `-1075 log(2)`, about `-745.13`.
+Return zero at and beyond magnitude 39, before splitting the square.
+This keeps the rounded result at zero for finite arguments whose square
+overflows, while retaining the existing computation in the representable
+range. NaN propagates.
+
+## Gamma-family and chi-square corrections
+
+The positive digamma trial used the common root-centered evaluator on
+the positive domain. It retained the sign and precision of small values
+near the positive zero. The change needs to preserve the ranking of
+nearly equal beta-binomial posterior tail probabilities used for s-values.
+
+The trigamma trial retained the recurrence for arguments below 8 and
+used the asymptotic expansion
+`1/z + 1/(2 z²) + sum(B[2k] / z^(2k+1))` through `B[24]`.
+The Bernoulli polynomial at the shifted argument `z` was evaluated in
+`z^-2`. For positive `z >= 8` the next term has magnitude below
+`6e-19`. The expanded series changed the dispersion-prior fit and
+requires the eleven-contrast compatibility gate before adoption.
+[Polygamma recurrence and expansion](https://dlmf.nist.gov/5.15)
+· [Bernoulli numbers](https://dlmf.nist.gov/24.2)
+
+In chi-square quantile inversion, evaluate the lower incomplete gamma
+ratio directly when bracketing a lower tail. At large degrees of freedom
+the upper tail can round to one even when the lower tail is representable.
+Subtracting that binary64 upper tail would push the inversion onto the
+wrong part of the distribution. Keep the existing large-shape upper-tail
+evaluation for upper-tail requests.
+[Incomplete gamma ratios](https://dlmf.nist.gov/8.2)
