@@ -179,6 +179,13 @@ fn check_wald(compact: bool) {
 
     let columns = ["baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue"];
     let indexes = columns.map(|name| reference.column(name));
+    let portable = rsdeseq2::numeric_profile() == rsdeseq2::NumericProfile::Portable;
+    let fold_change_limit = match (portable, compact) {
+        (true, true) => 1e-9,
+        (true, false) => 5e-6,
+        _ => 1e-5,
+    };
+    let per_row_limits = [1e-6, fold_change_limit, 1e-6, 1e-5, 1e-6, 1e-6];
     let mut max_errors = [0.0_f64; 6];
     let mut numeric_pairs: [Vec<(f64, f64)>; 6] = Default::default();
     let padj = reference_padj(&reference);
@@ -219,7 +226,7 @@ fn check_wald(compact: bool) {
             max_errors[slot] = max_errors[slot].max(assert_value(
                 actual_values[slot],
                 expected_values_all[slot],
-                [1e-6, 1e-5, 1e-6, 1e-5, 1e-6, 1e-6][slot],
+                per_row_limits[slot],
                 &label,
             ));
             if let (Some(actual), Some(expected)) = (actual_values[slot], expected_values_all[slot])
@@ -272,6 +279,13 @@ fn check_wald(compact: bool) {
                 log10.median, log10.p99, log10.maximum
             );
         }
+        if portable && slot == 1 {
+            assert!(
+                errors.absolute.p99 <= 1e-12,
+                "Portable log2FC p99 absolute error: {:.3e} > 1e-12",
+                errors.absolute.p99
+            );
+        }
     }
     for alpha in [0.05, 0.1] {
         let flips = common::significance_flips(&actual_padj, &expected_padj, alpha);
@@ -283,11 +297,6 @@ fn check_wald(compact: bool) {
     assert!(max_size_factor_relative_error < 1e-10);
     assert!(max_errors[0] < 1e-6);
     assert!(comparable_rows > n_genes / 2);
-    assert!(
-        max_errors[1] < 1e-5,
-        "log2FC max abs error: {}",
-        max_errors[1]
-    );
     assert!(
         max_errors[2] < 1e-6,
         "lfcSE max abs error: {}",

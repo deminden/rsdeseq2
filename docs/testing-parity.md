@@ -99,6 +99,12 @@ subset's BH-adjusted p-values are recomputed for that subset. The compact
 and full fixed-dispersion replays both enforce a log10 error of at most
 `1e-5` for p-values and adjusted p-values.
 
+With Portable, the compact replay requires a maximum absolute log2
+fold-change error below `1e-9`. The full replay requires it below
+`5e-6`. Both require a 99th-percentile absolute log2 fold-change error
+at most `1e-12`. The compact Portable check runs in the main Rust
+workflow, and the full check runs in the Parity release workflow.
+
 The opt-in full replay covers all genes and independently checks their
 normalization. Release CI runs it under the host R and portable profiles.
 Restore the frozen full tables by SHA-256 from Git before running the full

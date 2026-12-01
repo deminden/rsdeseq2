@@ -46,6 +46,10 @@ jobs:
         env:
           RSDESEQ2_NUMERIC_PROFILE: portable
         run: cargo run --release --locked -p rsdeseq2 --example golden -- --check
+      - name: Portable fixed-dispersion fold-change precision
+        env:
+          RSDESEQ2_NUMERIC_PROFILE: portable
+        run: cargo test --locked -p rsdeseq2 --test integration compact_gtex_wald_matches_all_six_deseq2_fields
       - name: Portable special-function accuracy
         env:
           RSDESEQ2_NUMERIC_PROFILE: portable
