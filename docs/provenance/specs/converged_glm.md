@@ -102,6 +102,19 @@ such information, the smooth coefficient and the floored standard
 error could produce a small p-value even when the exact information at
 the fitted means gave a large p-value.
 
+When a reported mean lies below the IRLS floor, forming the covariance
+as two products with the inverse of `F + diag(ridge)` can lose precision
+in nearly empty directions. Form the augmented weighted design
+`Z = [sqrt(W) X; sqrt(diag(ridge))]` and apply the existing Householder
+routine to obtain `Z = Q R`. For column `j`, solve `R' v = e[j]` and
+apply the stored reflectors in reverse order to the zero-padded vector
+`v`. The top sample rows form column `j` of `Q_data R^-T`. Take
+column inner products over those sample rows to obtain the covariance.
+This equals `A^-1 F A^-1` and avoids subtracting large terms to get a
+small diagonal. Keep ridge rows in the QR and exclude them from the
+inner products. Use per-fit scratch, with its allocation reused across genes.
+[Householder convention](householder_qr.md)
+
 Estimate the gradient rounding scale for each column from the absolute term
 sum and the representable error in the fitted mean. Stop when every
 gradient component is within the rounding scale, or the effective Newton
