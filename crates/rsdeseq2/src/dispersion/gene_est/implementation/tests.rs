@@ -43,22 +43,25 @@ fn converged_dispersion_preserves_the_score_near_the_poisson_limit() {
 fn converged_dispersion_selects_the_oracle_root_and_the_active_bound() {
     let design = DesignMatrix::from_row_major(2, 1, vec![1.0, 1.0], None).unwrap();
     let fit = |min_disp| {
-        line_search_dispersion(
-            DispersionFitInput::new(
-                &[0, 20],
-                &[10.0, 10.0],
-                1.0,
-                GeneWiseDispersionOptions {
-                    precision: Precision::Converged,
-                    min_disp,
-                    max_disp: Some(50.0),
-                    ..Default::default()
-                },
-                2,
-            )
-            .design(&design),
+        let input = DispersionFitInput::new(
+            &[0, 20],
+            &[10.0, 10.0],
+            1.0,
+            GeneWiseDispersionOptions {
+                precision: Precision::Converged,
+                min_disp,
+                max_disp: Some(50.0),
+                ..Default::default()
+            },
+            2,
         )
-        .unwrap()
+        .design(&design);
+        let trace = line_search_dispersion(input).unwrap();
+        let estimate = estimate_dispersion(input).unwrap();
+        assert_eq!(trace.dispersion.to_bits(), estimate.dispersion.to_bits());
+        assert_eq!(trace.root_diagnostics, estimate.root_diagnostics);
+        assert_eq!(trace.iter, estimate.iter + 2);
+        trace
     };
     let interior = fit(1e-8);
     // Independent Cox–Reid optimum from the multi-precision oracle.

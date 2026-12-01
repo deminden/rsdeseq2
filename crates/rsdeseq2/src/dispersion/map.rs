@@ -1,7 +1,7 @@
 use crate::design::DesignMatrix;
 use crate::dispersion::gene_est::{
     DispersionFitInput, DispersionPrior, DispersionRootDiagnostics, GeneWiseDispersionFitMethod,
-    GeneWiseDispersionOptions, grid_search_dispersion, line_search_dispersion,
+    GeneWiseDispersionOptions, estimate_dispersion, grid_search_dispersion,
 };
 use crate::errors::{DeseqError, invalid_dimensions, validate_matrix_shape};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
@@ -176,7 +176,7 @@ pub fn estimate_map_dispersions(
         }
         // Without Cox-Reid the line search gets no design; the grid fallback
         // always gets one, as in DESeq2's estimateDispersionsMAP.
-        let line_search = line_search_dispersion(if options.use_cox_reid {
+        let line_search = estimate_dispersion(if options.use_cox_reid {
             fit_input.design(input.design)
         } else {
             fit_input

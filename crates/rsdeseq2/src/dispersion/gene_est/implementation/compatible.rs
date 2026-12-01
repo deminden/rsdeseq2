@@ -8,9 +8,10 @@ pub(super) fn armijo_search(
     options: GeneWiseDispersionOptions,
     initial_dispersion: f64,
     max_disp: f64,
-) -> Result<DispersionLineSearchOutput, DeseqError> {
+) -> Result<DispersionSolution, DeseqError> {
     let min_log_alpha = (options.min_disp / 10.0).ln_p();
-    let mut log_alpha = initial_dispersion.max(options.min_disp).ln_p();
+    let initial_log_alpha = initial_dispersion.max(options.min_disp).ln_p();
+    let mut log_alpha = initial_log_alpha;
     let mut lp = dispersion_log_posterior_objective(objective, log_alpha)?;
     let mut dlp = dispersion_log_posterior_derivative_objective(objective, log_alpha)?;
     let initial_lp = lp;
@@ -142,18 +143,15 @@ pub(super) fn armijo_search(
     }
 
     let dispersion = log_alpha.exp_p().clamp(options.min_disp, max_disp);
-    let last_dlp = dispersion_log_posterior_derivative_objective(objective, log_alpha)?;
-    let last_d2lp = dispersion_log_posterior_second_derivative_objective(objective, log_alpha)?;
-    Ok(DispersionLineSearchOutput {
+    Ok(DispersionSolution {
         dispersion,
         log_alpha,
         iter,
         iter_accept,
+        initial_log_alpha,
         initial_lp,
-        initial_dlp,
+        initial_dlp: Some(initial_dlp),
         last_lp: lp,
-        last_dlp,
-        last_d2lp,
         last_change,
         converged: iter < options.maxit && iter != 1,
         root_diagnostics: None,

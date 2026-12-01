@@ -37,7 +37,7 @@ pub(super) fn maximize_dispersion(
     min_disp: f64,
     max_disp: f64,
     initial: f64,
-) -> Result<DispersionLineSearchOutput, DeseqError> {
+) -> Result<DispersionSolution, DeseqError> {
     let count_cache = super::count_cache::CountCache::for_solve(input.counts);
     let input = DispersionObjectiveInput {
         count_cache: count_cache.as_ref(),
@@ -107,16 +107,15 @@ pub(super) fn maximize_dispersion(
     };
     let initial_log = initial.clamp(min_disp, max_disp).ln_p();
     let initial_lp = dispersion_log_posterior_objective(input, initial_log)?;
-    Ok(DispersionLineSearchOutput {
+    Ok(DispersionSolution {
         dispersion,
         log_alpha: best.point,
-        iter: evaluations + 2,
+        iter: evaluations,
         iter_accept: 0,
+        initial_log_alpha: initial_log,
         initial_lp,
-        initial_dlp: dispersion_log_posterior_score(input, initial_log)?.0,
+        initial_dlp: None,
         last_lp: best.value,
-        last_dlp: dispersion_log_posterior_score(input, best.point)?.0,
-        last_d2lp: dispersion_log_posterior_second_derivative_objective(input, best.point)?,
         last_change: best.value - initial_lp,
         converged: true,
         root_diagnostics: Some(DispersionRootDiagnostics {

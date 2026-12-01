@@ -96,7 +96,7 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
             })
         }
         _ => {
-            let line_search = line_search_dispersion(input)?;
+            let line_search = estimate_dispersion(input)?;
             let mut dispersion = line_search.dispersion;
             if !line_search.converged && dispersion > options.min_disp * 10.0 {
                 dispersion = grid_search_dispersion(input)?.0;
@@ -194,6 +194,51 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) count_cache: Option<&'a std::cell::RefCell<super::count_cache::CountCache>>,
 }
 
+pub(crate) struct DispersionSolution {
+    pub(crate) dispersion: f64,
+    pub(crate) iter: usize,
+    pub(crate) root_diagnostics: Option<DispersionRootDiagnostics>,
+    pub(super) converged: bool,
+    pub(super) log_alpha: f64,
+    pub(super) iter_accept: usize,
+    pub(super) initial_log_alpha: f64,
+    pub(super) initial_lp: f64,
+    pub(super) initial_dlp: Option<f64>,
+    pub(super) last_lp: f64,
+    pub(super) last_change: f64,
+}
+
+impl DispersionSolution {
+    fn with_trace(
+        self,
+        objective: DispersionObjectiveInput<'_>,
+    ) -> Result<DispersionLineSearchOutput, DeseqError> {
+        let initial_dlp = match self.initial_dlp {
+            Some(score) => score,
+            None => {
+                dispersion_log_posterior_derivative_objective(objective, self.initial_log_alpha)?
+            }
+        };
+        let last_dlp = dispersion_log_posterior_derivative_objective(objective, self.log_alpha)?;
+        let last_d2lp =
+            dispersion_log_posterior_second_derivative_objective(objective, self.log_alpha)?;
+        Ok(DispersionLineSearchOutput {
+            dispersion: self.dispersion,
+            log_alpha: self.log_alpha,
+            iter: self.iter + 2 * usize::from(self.root_diagnostics.is_some()),
+            iter_accept: self.iter_accept,
+            initial_lp: self.initial_lp,
+            initial_dlp,
+            last_lp: self.last_lp,
+            last_dlp,
+            last_d2lp,
+            last_change: self.last_change,
+            converged: self.converged,
+            root_diagnostics: self.root_diagnostics,
+        })
+    }
+}
+
 /// Fit one dispersion on the log-dispersion scale.
 ///
 /// Compatible uses Armijo backtracking. Its step and stopping rules were
@@ -202,6 +247,19 @@ pub(super) struct DispersionObjectiveInput<'a> {
 pub fn line_search_dispersion(
     input: DispersionFitInput<'_>,
 ) -> Result<DispersionLineSearchOutput, DeseqError> {
+    solve_dispersion(input, DispersionSolution::with_trace)
+}
+
+pub(crate) fn estimate_dispersion(
+    input: DispersionFitInput<'_>,
+) -> Result<DispersionSolution, DeseqError> {
+    solve_dispersion(input, |estimate, _| Ok(estimate))
+}
+
+fn solve_dispersion<T>(
+    input: DispersionFitInput<'_>,
+    finish: impl FnOnce(DispersionSolution, DispersionObjectiveInput<'_>) -> Result<T, DeseqError>,
+) -> Result<T, DeseqError> {
     let counts = input.counts;
     let mu = input.mu;
     let design = input.design;
@@ -245,13 +303,10 @@ pub fn line_search_dispersion(
         prepared_cox: prepared_cox.as_deref(),
         count_cache: None,
     };
-    if options.precision == Precision::Converged {
-        return super::root::maximize_dispersion(
-            objective,
-            options.min_disp,
-            max_disp,
-            initial_dispersion,
-        );
-    }
-    super::compatible::armijo_search(objective, options, initial_dispersion, max_disp)
+    let estimate = if options.precision == Precision::Converged {
+        super::root::maximize_dispersion(objective, options.min_disp, max_disp, initial_dispersion)?
+    } else {
+        super::compatible::armijo_search(objective, options, initial_dispersion, max_disp)?
+    };
+    finish(estimate, objective)
 }
