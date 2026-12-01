@@ -167,18 +167,26 @@ pub(super) struct GridInput<'a> {
     pub threshold: Option<f64>,
     pub flip_sign: bool,
 }
-pub(super) fn evaluate(
-    input: GridInput<'_>,
+struct SampledPosterior {
+    betas: Vec<f64>,
+    values: Vec<f64>,
+    lower: f64,
+    upper: f64,
+    width: f64,
+    evaluations: usize,
+}
+
+fn sample_posterior(
+    input: &GridInput<'_>,
     log_posterior: &mut impl FnMut(&[f64], f64) -> Result<f64, Error>,
-) -> Result<GridSummary, Error> {
-    let GridInput {
+) -> Result<SampledPosterior, Error> {
+    let &GridInput {
         mode,
         sd,
         coefficient,
         options: o,
         parameter_sd,
-        threshold,
-        flip_sign,
+        ..
     } = input;
     let n = o.grid_intervals;
     let lower = mode[coefficient] - o.grid_standard_deviations * sd[coefficient];
@@ -195,7 +203,7 @@ pub(super) fn evaluate(
         *x = sequence(lower, upper, i, n);
     }
     let mut evaluations = 0;
-    let mut values = if let Some(error) = parameter_sd.filter(|_| o.nuisance_points != 1) {
+    let values = if let Some(error) = parameter_sd.filter(|_| o.nuisance_points != 1) {
         let mut mixed = allocate(n + 1)?;
         for j in 0..o.nuisance_points {
             let z = sequence(
@@ -204,7 +212,7 @@ pub(super) fn evaluate(
                 j,
                 o.nuisance_points - 1,
             );
-            let part = marginal(&input, &betas, error * z, log_posterior, &mut evaluations)?;
+            let part = marginal(input, &betas, error * z, log_posterior, &mut evaluations)?;
             let area = integral(&part, width);
             let weight = (-0.5 * z * z).exp_p() * 0.3989422804014327;
             for (sum, v) in mixed.iter_mut().zip(part) {
@@ -213,8 +221,40 @@ pub(super) fn evaluate(
         }
         mixed
     } else {
-        marginal(&input, &betas, 0.0, log_posterior, &mut evaluations)?
+        marginal(input, &betas, 0.0, log_posterior, &mut evaluations)?
     };
+    Ok(SampledPosterior {
+        betas,
+        values,
+        lower,
+        upper,
+        width,
+        evaluations,
+    })
+}
+
+pub(super) fn evaluate(
+    input: GridInput<'_>,
+    log_posterior: &mut impl FnMut(&[f64], f64) -> Result<f64, Error>,
+) -> Result<GridSummary, Error> {
+    let GridInput {
+        mode,
+        coefficient,
+        options: o,
+        parameter_sd,
+        threshold,
+        flip_sign,
+        ..
+    } = input;
+    let n = o.grid_intervals;
+    let SampledPosterior {
+        betas,
+        mut values,
+        lower,
+        upper,
+        width,
+        evaluations,
+    } = sample_posterior(&input, log_posterior)?;
     let monotone_side = |left: bool| {
         let side = betas
             .iter()
