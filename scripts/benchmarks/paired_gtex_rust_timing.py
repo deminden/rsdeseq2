@@ -12,7 +12,7 @@ paired pass, and the candidate's result files are byte-identical to the
 baseline's (IDENTICAL tasks) unless `--allow-output-change` is given.
 
 The fixture root must hold the reviewed contrast bundle; its input/reference
-hashes are verified against docs/data/gtex_dispersion_reference_sha256.tsv.
+hashes are verified against docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv.
 This runner does not compare against DESeq2 or produce accepted R timings.
 """
 from __future__ import annotations
@@ -82,7 +82,7 @@ def main() -> int:
     parser.add_argument('--fixture-root', type=Path,
                         default=ROOT / 'results/benchmarks/gtex_mode_contrasts')
     parser.add_argument('--reference-hashes', type=Path,
-                        default=ROOT / 'docs/data/gtex_dispersion_reference_sha256.tsv')
+                        default=ROOT / 'docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv')
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--threads', type=int, default=1, help='RAYON_NUM_THREADS for each run')

@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.validation.check_gtex_dispersion_improvement import (  # noqa: E402
+from scripts.validation.gtex_tables import (  # noqa: E402
     read_rows,
     sha256,
     verify_reference_hashes,
@@ -22,8 +22,8 @@ SIZE = 2000
 BLOCKED = "condition_blocked"
 SEED = b"rsdeseq2 0.8.0 precision panel\0"
 COMPACT = ROOT / "crates/rsdeseq2/tests/data/gtex_v8_real_wald/compact/counts.tsv"
-WORST = ROOT / "docs/data/gtex_dispersion_improvement.tsv"
-FROZEN = ROOT / "docs/data/gtex_dispersion_reference_sha256.tsv"
+WORST = ROOT / "docs/data/precision_oracle_extreme_genes.tsv"
+FROZEN = ROOT / "docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv"
 
 
 def fixture_directories(fixture_root, reference_hashes=FROZEN):

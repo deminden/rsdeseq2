@@ -35,10 +35,11 @@ as described in [reproducibility](reproducibility.md). It includes biological
 contrasts and fixed-seed blocked/unblocked random splits, retaining all genes.
 
 The matched runner is `scripts/benchmarks/benchmark_gtex_native_wald.py`.
-Accepted mode requires reviewed native result and diagnostic exports, their SHA
-manifest, and unchanged input/reference hashes. It verifies exports with separate
-untimed native fits before recording result-only timing. Exploration mode reports
-measurements without accepting them as optimisation/release evidence.
+Accepted mode verifies the DESeq2 1.54.0 manifest and requires reviewed
+native results and diagnostics through `--validated-results-root` and
+`--validated-output-hashes`. A separate untimed native fit verifies the
+outputs before result-only timing. Exploration mode records measurements
+for review.
 
 Time and memory cover the entire process: startup, libraries, input parsing,
 fitting and output serialization. Peak RSS is per process, not a sum of peaks.

@@ -1,7 +1,6 @@
 """Failure-boundary tests for the current GTEx parity and timing tools."""
 import csv
 import json
-import math
 import os
 from pathlib import Path
 import sys
@@ -11,7 +10,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-import scripts.validation.check_gtex_dispersion_improvement as parity
+import scripts.validation.gtex_tables as parity
 import scripts.benchmarks.benchmark_gtex_native_wald as benchmark
 import scripts.references.generate_gtex_mode_contrasts as contrasts
 import scripts.references.generate_gtex_compact_fixture as compact
@@ -69,48 +68,6 @@ class ParityIntegrityTests(unittest.TestCase):
         result=self.compare()
         self.assertEqual(result['max_abs'],0)
         self.assertEqual(result['n_finite'],0)
-
-    def test_error_reduction_handles_zero_without_inventing_improvement(self):
-        self.assertEqual(parity.reduction_factor(0,0),1)
-        self.assertEqual(parity.reduction_factor(1,0),math.inf)
-        self.assertEqual(parity.reduction_factor(2,1),2)
-        for before,after in [(1,-1),(math.nan,1),(1,math.inf),(-1,1)]:
-            with self.subTest(before=before,after=after):
-                with self.assertRaises(ValueError):parity.reduction_factor(before,after)
-
-    def test_global_gates_require_finite_coverage_and_no_missingness_drift(self):
-        rows=[dict(category=category,column=col,before_max_abs=1,after_max_abs=.001,n_finite=10,finite_na_mismatches=0)
-              for category,cols in [('dispersion_stage',parity.STAGE_COLUMNS),('result',('log2FoldChange','lfcSE','stat','pvalue','padj'))]
-              for col in cols]
-        self.assertTrue(all(r['passed'] for r in parity.global_maxima(rows,100)))
-        for field,value in [('n_finite',0),('finite_na_mismatches',1)]:
-            with self.subTest(field=field):
-                changed=[dict(r) for r in rows];changed[0][field]=value
-                self.assertFalse(parity.global_maxima(changed,100)[0]['passed'])
-        # An invalid non-maximal row must not disappear inside max().
-        for bad in (math.nan, math.inf, -1):
-            with self.subTest(bad=bad):
-                changed=[dict(r) for r in rows]
-                changed.append(dict(rows[0], after_max_abs=bad))
-                with self.assertRaises(ValueError):parity.global_maxima(changed,100)
-        for factor in (0,-1,math.inf,math.nan):
-            with self.assertRaises(ValueError):parity.global_maxima(rows,factor)
-
-    def test_source_manifest_covers_shared_workspace_crates(self):
-        root = Path(self.temp.name)
-        files = ('Cargo.toml', 'Cargo.lock', 'crates/rsdeseq2/Cargo.toml',
-                 'crates/rsdeseq2/src/lib.rs', 'crates/rcompat-numeric/Cargo.toml',
-                 'crates/rcompat-numeric/src/numeric/checked.rs')
-        for name in files:
-            path = root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(name)
-        before = {row['path']: row['sha256'] for row in parity.source_hashes(root)}
-        self.assertEqual(set(before), set(files))
-        shared = files[-1]
-        (root / shared).write_text('changed')
-        after = {row['path']: row['sha256'] for row in parity.source_hashes(root)}
-        self.assertEqual([name for name in files if before[name] != after[name]], [shared])
 
     def test_hash_manifest_is_required_and_exact(self):
         actual=[dict(contrast='c',file='f',sha256='abc')]
@@ -221,11 +178,15 @@ class ContrastGenerationTests(unittest.TestCase):
 
 class AcceptedBenchmarkContract(unittest.TestCase):
     def test_missing_accuracy_baseline_errors_before_running_tools(self):
-        with mock.patch.object(sys, 'argv', ['benchmark', '--rscript', '/mock/Rscript']), mock.patch.object(benchmark.subprocess, 'run') as run:
-            with self.assertRaises(SystemExit) as raised:
-                benchmark.main()
-            self.assertEqual(raised.exception.code, 2)
-            run.assert_not_called()
+        for extra in ([], ['--validated-results-root', 'results'],
+                      ['--validated-output-hashes', 'hashes.tsv']):
+            args = ['benchmark', '--rscript', '/mock/Rscript', *extra]
+            with self.subTest(extra=extra), mock.patch.object(sys, 'argv', args), \
+                    mock.patch.object(benchmark.subprocess, 'run') as run:
+                with self.assertRaises(SystemExit) as raised:
+                    benchmark.main()
+                self.assertEqual(raised.exception.code, 2)
+                run.assert_not_called()
 
     def test_wrong_finite_output_cannot_match_accepted_baseline(self):
         with tempfile.TemporaryDirectory() as temp:

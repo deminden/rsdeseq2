@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.validation.check_gtex_dispersion_improvement import compare, RESULT_COLUMNS, write_rows, sha256, verify_reference_hashes, read_rows
+from scripts.validation.gtex_tables import compare, RESULT_COLUMNS, write_rows, sha256, verify_reference_hashes, read_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,9 +86,9 @@ def main():
     parser.add_argument('--baseline-binary',type=Path,help='Optional previous Rust release for a direct release comparison')
     parser.add_argument('--baseline-label',default='previous release')
     parser.add_argument('--validated-results-root',type=Path,help='Frozen native results directory; require exact hashes for the current Rust binary')
-    parser.add_argument('--validated-output-hashes', type=Path, default=ROOT/'docs/data/release_0.4.0_gtex_output_sha256.tsv', help='Reviewed native output manifest with release_sha256 entries')
+    parser.add_argument('--validated-output-hashes', type=Path, help='Reviewed native output manifest with release_sha256 entries')
     parser.add_argument('--exploration', action='store_true', help='Report-only measurements, never accepted optimization/release evidence')
-    parser.add_argument('--reference-hashes', type=Path, default=ROOT/'docs/data/gtex_dispersion_reference_sha256.tsv')
+    parser.add_argument('--reference-hashes', type=Path, default=ROOT/'docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv')
     parser.add_argument('--repeats',type=int,default=1)
     parser.add_argument('--rust-threads',type=int,default=1)
     parser.add_argument('--blas-threads',type=int,default=1)
@@ -98,8 +98,10 @@ def main():
     args = parser.parse_args()
     if not args.rscript or min(args.repeats,args.rust_threads,args.blas_threads) < 1:
         parser.error('Rscript and positive repeat/thread counts are required')
+    if bool(args.validated_results_root) != bool(args.validated_output_hashes):
+        parser.error('Supply --validated-results-root and --validated-output-hashes together')
     if not args.exploration and not args.validated_results_root:
-        parser.error('Accepted runs require --validated-results-root; use --exploration for report-only measurements')
+        parser.error('Accepted runs require reviewed native outputs and hashes; use --exploration for report-only measurements')
     contrasts = [args.fixture_root/n for n in ('condition_blocked','sex_female_vs_male','male_age4_vs_age3')]
     contrasts += sorted((args.fixture_root/'random_splits').glob('*_random_rep*'))
     if len(contrasts) != 11:

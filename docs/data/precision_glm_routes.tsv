@@ -1,3 +1,0 @@
-contrast	gene	route	floor_active	relative_error	converged	forced_fallback	iterations	compatible_fallback	converged_fallback	gradient_norm
-blocked_random_rep03	ENSG00000254174.1	fallback	9	2.355297253e-16	True	False	100	False	True	1.0235332071555503e-15
-condition_blocked	ENSG00000234143.1	fallback	36	5.731792891e-14	True	False	100	False	True	1.008186726343054e-15

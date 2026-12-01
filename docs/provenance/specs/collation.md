@@ -29,7 +29,7 @@ passes `"C"` when ICU is not in use and the reported name otherwise.
 | `collation_expansion_strings.py` | `expansion_input.tsv`: 25,172 strings, every character R sorts as several atoms with its spelling in lowercase, uppercase and capitalised atoms and its compatibility decomposition | oracle input |
 | `probe_collation_supported.R` | for every supported tailoring `<locale>_single.tsv` (every code point, through `probe_collation_full.R`) and `expansion_<locale>.tsv`, and `expansion_root.tsv` | derivation of tailorings, oracle |
 | `probe_collation_orders.R` | the committed `tests/data/sorted_*.tsv`, `locales.tsv` | crate tests |
-| `probe_collation.R` | the first probe's weight table for 5,364 code points (committed observations); `probe_collation_orders.R` uses it to choose near-duplicates | historical, not used by the model |
+| `probe_collation.R` | the first probe's weight table for 5,364 code points (committed observations); `probe_collation_orders.R` uses it to choose near-duplicates | selection of test strings |
 
 `cargo run -p rcompat-collate --example dump_decompositions` writes
 `decompositions.tsv` (NFD, NFKD, lowercase and case flags from Rust).

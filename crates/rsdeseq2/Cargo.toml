@@ -78,14 +78,6 @@ sha2.workspace = true
 statrs.workspace = true
 
 [[example]]
-name = "compare_map_dispersion_fixture"
-path = "tools/validation/compare_map_dispersion_fixture.rs"
-
-[[example]]
-name = "compare_se_covariance_fixture"
-path = "tools/validation/compare_se_covariance_fixture.rs"
-
-[[example]]
 name = "golden"
 path = "tools/validation/golden.rs"
 required-features = ["shrinkage"]

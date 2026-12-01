@@ -12,7 +12,7 @@ The comparison uses eleven independently captured GTEx contrasts
 with R 4.6.2 and DESeq2 1.54.0. The comparison ran both the released
 0.7.0 binary and the corrected Compatible implementation under
 Portable on the same counts, designs and R results. Count and design
-hashes agree with the historical fixture. All result columns match
+hashes agree with the frozen fixture. All result columns match
 the R missingness pattern. There were zero significance flips at
 adjusted p-value cutoffs of 0.05 and 0.1.
 [Frozen input and reference hashes](../data/gtex_deseq2_1.54.0_reference_sha256.tsv)
@@ -159,6 +159,7 @@ The shorter-step ablation reduced the overall maximum final-dispersion
 error to 3.148 × 10⁻⁴, which remains above the 0.7.0 baseline.
 [Per-contrast ablations](../data/precision_1.54.0_armijo_ablation.tsv)
 · [Changed genes](../data/precision_1.54.0_armijo_genes.tsv)
+· [Ablation comparison](../../scripts/validation/compare_armijo_ablation.py)
 
 ## Preliminary means and MAP stopping
 
@@ -261,9 +262,7 @@ workflow gaps can include differences introduced at earlier stages.
 
 Against DESeq2 1.54.0, 25 gene–contrast cases crossed the adjusted
 p-value threshold at 0.05 and 49 crossed at 0.1. These crossings
-cover 53 distinct gene–contrast cases. The fitted-mean covariance
-reduced the combined count from 134,866 in the first smooth-score
-replay, which had evaluated the information with the IRLS mean floor.
+cover 53 distinct gene–contrast cases.
 
 The counterfactual adjustment reproduces 54 crossings by changing
 only the tested gene's raw p-value and 17 by changing only its peers.
@@ -272,3 +271,4 @@ needed for two crossings. The per-gene report includes independent
 smooth GLM probabilities at both sets of fixed inputs, along with
 the original p-values, adjusted values and fitted dispersions.
 [Threshold attribution](../data/precision_1.54.0_converged_covariance_flips.tsv)
+· [Attribution replay](../../scripts/validation/attribute_significance_flips.py)

@@ -106,7 +106,7 @@ def main():
     parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--fixture-root", type=Path, default=ROOT / "results/benchmarks/gtex_mode_contrasts")
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
-    parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
+    parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle_1.54.0.jsonl.gz")
     parser.add_argument("--smooth", action="store_true",
                         help="require the smooth coefficient equation and its covariance on every row")
     parser.add_argument("--log-probabilities", action="store_true",

@@ -7,6 +7,7 @@ high-precision reference solves the Gamma score equations and checks that
 the residual screen keeps the same rows after the final update.
 [Specification](../provenance/specs/converged_dispersion_trend.md)
 · [Matched-input measurements](../data/precision_trend_accuracy.tsv)
+· [Trend replay](../../scripts/validation/check_trend_precision.py)
 
 | Output | Compatible maximum relative error | Converged maximum relative error |
 | --- | ---: | ---: |

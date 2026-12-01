@@ -6,9 +6,7 @@ newer. Reference generation and R interface checks use the pinned
 
 Run `just generators` to list fixture generators, their output paths and the
 checks that consume them. The Python entry point also accepts a text filter,
-for example `python3 scripts/references/list_generators.py gtex`. Review-only
-research replays and commands that need supplied paths are marked in the
-catalog.
+for example `python3 scripts/references/list_generators.py gtex`. The catalog identifies commands that require supplied paths.
 
 | Folder | Responsibility |
 | --- | --- |

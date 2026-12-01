@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.select_gtex_panel import fixture_directories  # noqa: E402
-from scripts.validation.check_gtex_dispersion_improvement import gene_rows, numeric  # noqa: E402
+from scripts.validation.gtex_tables import gene_rows, numeric  # noqa: E402
 
 
 TABLES = (

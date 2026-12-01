@@ -31,7 +31,7 @@ def main() -> int:
     parser.add_argument('--fixture-root', type=Path,
                         default=ROOT / 'results/benchmarks/gtex_mode_contrasts')
     parser.add_argument('--reference-hashes', type=Path,
-                        default=ROOT / 'docs/data/gtex_dispersion_reference_sha256.tsv')
+                        default=ROOT / 'docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv')
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--threads', type=int, default=2)
     parser.add_argument('--report-only', action='store_true')

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import subprocess
 
 from scripts.benchmarks.benchmark_gtex_native_wald import sha256
-from scripts.validation.check_gtex_dispersion_improvement import compare
+from scripts.validation.gtex_tables import compare
 
 ROOT = Path(__file__).resolve().parents[2]
 BOUNDS = dict(baseMean=1e-6, log2FoldChange=1e-5, lfcSE=1e-6, stat=1e-5, pvalue=1e-6)

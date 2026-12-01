@@ -142,13 +142,6 @@ versions and platform metadata; never derive expected values from the candidate.
 Additional formula, likelihood, posterior, mathematical truth and optimizer
 reference generators are grouped in `scripts/references/`.
 
-The bounded optimizer stress generator requires its recorded R 4.6.1 environment:
-
-```sh
-OPENBLAS_NUM_THREADS=1 \
-  Rscript scripts/references/generate_lbfgsb_synthetic_stress_fixtures.R
-```
-
 A fixed hard-row scorer is also available at
 `scripts/validation/score_frozen_worst_genes.py`. Its required
 [gene/column set](data/wald_frozen_worst100_r461.tsv) prevents selection changes
