@@ -1,5 +1,6 @@
 //! Export public Rust analysis stages for the GTEx precision panel.
 
+use rsdeseq2::dispersion::DispersionTrendFit;
 use rsdeseq2::dispersion::gene_est::{DispersionRootDiagnostics, DispersionRootRoute};
 use rsdeseq2::io::{read_labeled_design_matrix_tsv, write_optional_numeric_matrix_tsv};
 use rsdeseq2::prelude::*;
@@ -95,6 +96,47 @@ fn write_root_routes(path: &Path, genes: &[String], fit: &DeseqFit) -> Result<()
     Ok(())
 }
 
+fn write_trend_diagnostics(
+    output: &Path,
+    genes: &[String],
+    fit: &DeseqFit,
+) -> Result<(), Box<dyn Error>> {
+    let trend = fit
+        .dispersion_trend
+        .as_ref()
+        .ok_or("missing dispersion trend")?;
+    let (outer, inner) = match trend {
+        DispersionTrendFit::Parametric(parametric) => (
+            parametric.outer_iterations.to_string(),
+            parametric.irls_iterations.to_string(),
+        ),
+        _ => ("NA".to_owned(), "NA".to_owned()),
+    };
+    fs::write(
+        output.join("dispersion_trend_iterations.tsv"),
+        format!(
+            "fit_type\touter_iterations\tinner_iterations\n{}\t{outer}\t{inner}\n",
+            trend.fit_type_label()
+        ),
+    )?;
+    let mut writer = csv::WriterBuilder::new()
+        .delimiter(b'\t')
+        .from_path(output.join("dispersion_thresholds.tsv"))?;
+    writer.write_record(["gene", "screen", "value", "threshold", "selected"])?;
+    for row in &fit.dispersion_thresholds {
+        let gene = row.gene.map_or("NA", |index| &genes[index]);
+        writer.write_record([
+            gene,
+            &format!("{:?}", row.screen),
+            &row.value.to_string(),
+            &row.threshold.to_string(),
+            &row.selected.to_string(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 fn capture(
     input: &Path,
     panel: &Path,
@@ -131,6 +173,9 @@ fn capture(
     let map = builder.run(&request.stop_after(Stage::Map))?;
     let fit = map.fit();
     write_root_routes(&output.join("dispersion_roots.tsv"), genes, fit)?;
+    if precision == Precision::Converged {
+        write_trend_diagnostics(output, genes, fit)?;
+    }
     write_size_factors_tsv(
         output.join("size_factors.tsv"),
         Some(samples),

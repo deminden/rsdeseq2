@@ -310,6 +310,7 @@ fn put_fit(out: &mut Fields, p: &str, fit: &DeseqFit) {
         gene_wise_root_diagnostics,
         disp_fit,
         dispersion_trend,
+        dispersion_thresholds,
         disp_map,
         dispersion,
         disp_iter,
@@ -343,6 +344,9 @@ fn put_fit(out: &mut Fields, p: &str, fit: &DeseqFit) {
         lrt,
     } = fit;
     put_counts_summary(out, p, counts_summary);
+    if !dispersion_thresholds.is_empty() {
+        out.put_debug(&join(p, "dispersion_thresholds"), dispersion_thresholds);
+    }
     out.put(&join(p, "design"), design);
     out.put(&join(p, "reduced_design"), reduced_design);
     out.put_debug(&join(p, "model_frame"), model_frame);

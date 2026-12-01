@@ -122,6 +122,7 @@ fn one_gene_fit(dispersion: f64) -> DeseqFit {
         gene_wise_root_diagnostics: None,
         disp_fit: Some(vec![0.1]),
         dispersion_trend: None,
+        dispersion_thresholds: Vec::new(),
         disp_map: None,
         dispersion: Some(vec![dispersion]),
         disp_iter: None,

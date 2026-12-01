@@ -55,6 +55,8 @@ pub struct DeseqFit {
     pub disp_fit: Option<Vec<f64>>,
     /// Fitted dispersion trend object used by implemented VST dispatch.
     pub dispersion_trend: Option<DispersionTrendFit>,
+    /// Gene and run values close to a Converged trend or prior threshold.
+    pub dispersion_thresholds: Vec<crate::dispersion::DispersionThreshold>,
     /// MAP dispersion estimates before outlier replacement.
     pub disp_map: Option<Vec<f64>>,
     /// Final dispersion estimates.

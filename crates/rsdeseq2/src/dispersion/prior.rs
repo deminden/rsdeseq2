@@ -1,3 +1,4 @@
+use super::trend::{DispersionScreen, DispersionThreshold, record_threshold};
 use crate::errors::{DeseqError, invalid_dimensions};
 use crate::errors::{ErrorKind, Requirement, invalid_calculation, invalid_parameter};
 use crate::math::{median_finite, trigamma};
@@ -19,6 +20,8 @@ const LOW_DF_LOESS_SPAN: f64 = 0.2;
 pub struct DispersionPriorVarianceOutput {
     /// Final prior variance for the normal prior on `log(alpha)`.
     pub disp_prior_var: f64,
+    /// Prior variance before applying the minimum for positive residual degrees of freedom.
+    pub unfloored_disp_prior_var: f64,
     /// Robust variance estimate of log-dispersion residuals.
     pub var_log_disp_estimates: f64,
     /// Expected sampling variance subtracted from `var_log_disp_estimates`.
@@ -64,16 +67,20 @@ pub fn estimate_dispersion_prior_variance(
     } else {
         trigamma(residual_degrees_of_freedom as f64 / 2.0)?
     };
-    let disp_prior_var = if (1..=3).contains(&residual_degrees_of_freedom) {
-        estimate_low_df_prior_variance(&residuals, residual_degrees_of_freedom)?
-    } else if residual_degrees_of_freedom > 0 {
-        (var_log_disp_estimates - expected_log_dispersion_variance).max(0.25)
+    let unfloored_disp_prior_var = if (1..=3).contains(&residual_degrees_of_freedom) {
+        low_df_prior_variance_at_minimum(&residuals, residual_degrees_of_freedom)?
     } else {
+        var_log_disp_estimates - expected_log_dispersion_variance
+    };
+    let disp_prior_var = if residual_degrees_of_freedom == 0 {
         var_log_disp_estimates
+    } else {
+        unfloored_disp_prior_var.max(0.25)
     };
 
     Ok(DispersionPriorVarianceOutput {
         disp_prior_var,
+        unfloored_disp_prior_var,
         var_log_disp_estimates,
         expected_log_dispersion_variance,
         residual_degrees_of_freedom,
@@ -172,6 +179,14 @@ pub fn estimate_low_df_prior_variance(
     residuals: &[f64],
     residual_degrees_of_freedom: usize,
 ) -> Result<f64, DeseqError> {
+    low_df_prior_variance_at_minimum(residuals, residual_degrees_of_freedom)
+        .map(|value| value.max(0.25))
+}
+
+fn low_df_prior_variance_at_minimum(
+    residuals: &[f64],
+    residual_degrees_of_freedom: usize,
+) -> Result<f64, DeseqError> {
     if !(1..=3).contains(&residual_degrees_of_freedom) {
         return Err(DeseqError::InvalidDimensions {
             context: "low-df dispersion prior variance residual df".to_string(),
@@ -213,8 +228,69 @@ pub fn estimate_low_df_prior_variance(
         })
         .collect::<Result<Vec<_>, DeseqError>>()?;
     let fine_grid = linspace(0.0, LOW_DF_VAR_MAX, LOW_DF_FINE_GRID_POINTS)?;
-    let argmin_kl = local_linear_smoothed_argmin(&variance_grid, &kl_divergences, &fine_grid)?;
-    Ok(argmin_kl.max(0.25))
+    local_linear_smoothed_argmin(&variance_grid, &kl_divergences, &fine_grid)
+}
+
+pub(crate) fn record_prior_thresholds(
+    diagnostics: &mut Vec<DispersionThreshold>,
+    estimates: &[f64],
+    trend: &[f64],
+    min_disp: f64,
+    prior: &DispersionPriorVarianceOutput,
+) {
+    use DispersionScreen::*;
+    let limit = min_disp * 100.0;
+    for (gene, ((&dispersion, &fit), &selected)) in estimates
+        .iter()
+        .zip(trend)
+        .zip(&prior.above_min_disp)
+        .enumerate()
+    {
+        if !fit.is_finite() || fit <= 0.0 {
+            continue;
+        }
+        let mut record = |screen, value, threshold, selected| {
+            record_threshold(
+                diagnostics,
+                DispersionThreshold {
+                    screen,
+                    gene: Some(gene),
+                    value,
+                    threshold,
+                    selected,
+                },
+            );
+        };
+        record(PriorMinimum, dispersion, limit, selected);
+        if selected && (1..=3).contains(&prior.residual_degrees_of_freedom) {
+            let residual = (dispersion / fit).ln_p();
+            record(
+                PriorHistogramLower,
+                residual,
+                LOW_DF_HIST_MIN,
+                residual > LOW_DF_HIST_MIN,
+            );
+            record(
+                PriorHistogramUpper,
+                residual,
+                LOW_DF_HIST_MAX,
+                residual < LOW_DF_HIST_MAX,
+            );
+        }
+    }
+    if prior.residual_degrees_of_freedom > 0 {
+        let value = prior.unfloored_disp_prior_var;
+        record_threshold(
+            diagnostics,
+            DispersionThreshold {
+                screen: PriorVarianceFloor,
+                gene: None,
+                value,
+                threshold: 0.25,
+                selected: value >= 0.25,
+            },
+        );
+    }
 }
 
 /// Estimate DESeq2's dispersion prior variance from gene-wise and trend dispersions.

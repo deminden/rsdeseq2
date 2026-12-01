@@ -447,6 +447,7 @@ impl DeseqBuilder {
             gene_wise_root_diagnostics: None,
             disp_fit: None,
             dispersion_trend: None,
+            dispersion_thresholds: Vec::new(),
             disp_map: None,
             dispersion: None,
             disp_iter: None,

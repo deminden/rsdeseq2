@@ -71,13 +71,22 @@ impl DeseqBuilder {
                 "gene-wise dispersions",
             )
         })?;
-        let trend = estimate_dispersion_trend(
+        let trend = crate::dispersion::estimate_dispersion_trend_with_precision(
             &fit.base_mean,
             disp_gene_est,
             fit_type,
             self.gene_wise_dispersion_options.min_disp,
+            self.gene_wise_dispersion_options.precision,
         )?;
         fit.disp_fit = Some(trend.disp_fit().to_vec());
+        if self.gene_wise_dispersion_options.precision == crate::Precision::Converged {
+            fit.dispersion_thresholds = crate::dispersion::trend_thresholds(
+                &fit.base_mean,
+                disp_gene_est,
+                self.gene_wise_dispersion_options.min_disp,
+                &trend,
+            );
+        }
         fit.dispersion_trend = Some(trend);
         Ok(fit)
     }

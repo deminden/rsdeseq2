@@ -109,3 +109,7 @@ path = "tools/validation/probe_dispersion_roots.rs"
 [[example]]
 name = "probe_glm_precision"
 path = "tools/validation/probe_glm_precision.rs"
+
+[[example]]
+name = "probe_trend_precision"
+path = "tools/validation/probe_trend_precision.rs"

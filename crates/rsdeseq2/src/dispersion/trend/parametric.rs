@@ -9,6 +9,7 @@ use crate::errors::{CalculationLocation, DeseqError, invalid_dimensions};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::checked::{self, CheckedExt};
 use crate::numeric::math::ProfileMath;
+use crate::options::Precision;
 
 const PARAMETRIC_WLS_SUM_CONTEXT: &str = "parametric dispersion weighted least-squares sums";
 
@@ -21,6 +22,8 @@ const PARAMETRIC_WLS_NUMERATOR_CONTEXT: &str =
 /// Options for DESeq2-style parametric dispersion trend fitting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ParametricDispersionTrendOptions {
+    /// Convergence policy for the outer fit and inner Gamma GLM.
+    pub precision: Precision,
     /// Minimum dispersion used to select rows for trend fitting.
     pub min_disp: f64,
     /// Initial asymptotic dispersion coefficient.
@@ -44,6 +47,7 @@ pub struct ParametricDispersionTrendOptions {
 impl Default for ParametricDispersionTrendOptions {
     fn default() -> Self {
         Self {
+            precision: Precision::Compatible,
             min_disp: 1e-8,
             initial_asympt_disp: 0.1,
             initial_extra_pois: 1.0,
@@ -205,8 +209,18 @@ pub fn fit_parametric_dispersion_trend(
                 reason: "parametric dispersion fit failed".to_string(),
             });
         }
-        let coefficient_change = parametric_coefficient_change(old, trend)?;
-        if coefficient_change < options.coefficient_tol && fit.converged {
+        let converged = match options.precision {
+            Precision::Compatible => {
+                parametric_coefficient_change(old, trend)? < options.coefficient_tol
+            }
+            Precision::Converged => {
+                converged_coefficient_update(old, trend)
+                    && robust_parametric_trend_rows(&means, &disps, trend, options)
+                        .map_err(restore_gene_index)?
+                        == good
+            }
+        };
+        if converged && fit.converged {
             return Ok(ParametricDispersionTrendFit {
                 trend,
                 disp_fit: trend.evaluate_many_allow_missing(base_mean)?,
@@ -263,19 +277,26 @@ fn gamma_identity_irls(
     options: ParametricDispersionTrendOptions,
 ) -> Result<GammaIdentityFit, DeseqError> {
     let mut trend = start;
-    let mut old_deviance = gamma_deviance(means, disps, good, trend)?;
+    let mut old_deviance = (options.precision == Precision::Compatible)
+        .then(|| gamma_deviance(means, disps, good, trend))
+        .transpose()?;
     for iteration in 1..=options.max_irls_iter {
         let candidate = weighted_gamma_identity_least_squares(means, disps, good, trend)?;
         let candidate = positive_step_halving(means, good, trend, candidate)?;
-        let deviance = gamma_deviance(means, disps, good, candidate)?;
-        let deviance_change = checked::try_sub(deviance, old_deviance)
-            .invalid_dispersion("parametric dispersion gamma IRLS convergence")?
-            .abs();
-        let deviance_scale = checked::try_add(deviance.abs(), 0.1)
-            .invalid_dispersion("parametric dispersion gamma IRLS convergence")?;
-        let converged = checked::try_div(deviance_change, deviance_scale)
-            .invalid_dispersion("parametric dispersion gamma IRLS convergence")?
-            < options.glm_tol;
+        let converged = if let Some(previous) = old_deviance {
+            let deviance = gamma_deviance(means, disps, good, candidate)?;
+            old_deviance = Some(deviance);
+            let context = "parametric dispersion gamma IRLS convergence";
+            let deviance_change = checked::try_sub(deviance, previous)
+                .invalid_dispersion(context)?
+                .abs();
+            let deviance_scale =
+                checked::try_add(deviance.abs(), 0.1).invalid_dispersion(context)?;
+            checked::try_div(deviance_change, deviance_scale).invalid_dispersion(context)?
+                < options.glm_tol
+        } else {
+            converged_coefficient_update(trend, candidate)
+        };
         trend = candidate;
         if converged {
             return Ok(GammaIdentityFit {
@@ -284,13 +305,21 @@ fn gamma_identity_irls(
                 converged: true,
             });
         }
-        old_deviance = deviance;
     }
     Ok(GammaIdentityFit {
         trend,
         iterations: options.max_irls_iter,
         converged: false,
     })
+}
+
+fn converged_coefficient_update(
+    old: ParametricDispersionTrend,
+    new: ParametricDispersionTrend,
+) -> bool {
+    const TOLERANCE: f64 = 1e-13;
+    (new.asympt_disp - old.asympt_disp).abs() <= TOLERANCE * old.asympt_disp.abs()
+        && (new.extra_pois - old.extra_pois).abs() <= TOLERANCE * old.extra_pois.abs()
 }
 
 pub(super) fn weighted_gamma_identity_least_squares(

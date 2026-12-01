@@ -31,6 +31,7 @@ pub use gene_est::{
     moments_dispersion_estimates_with_normalization_factors, rough_dispersion_estimates,
 };
 
+pub(crate) use prior::record_prior_thresholds;
 pub use prior::{
     DispersionPriorVarianceOutput, estimate_dispersion_prior, estimate_dispersion_prior_variance,
     estimate_low_df_prior_variance, log_dispersion_residuals_above_min, mad_squared,
@@ -42,10 +43,12 @@ pub use map::{
 };
 
 pub use trend::{
-    DispersionTrendFit, LocalDispersionTrend, LocalDispersionTrendFit, LocalDispersionTrendOptions,
-    MeanDispersionTrend, MeanDispersionTrendFit, MeanDispersionTrendOptions,
-    ParametricDispersionTrend, ParametricDispersionTrendFit, ParametricDispersionTrendOptions,
-    estimate_dispersion_trend, fit_dispersion_trend, fit_local_dispersion_trend,
-    fit_mean_dispersion_trend, fit_parametric_dispersion_trend, local_trend_use_for_fit,
-    mean_trend_use_for_fit, mean_trend_use_for_mean, parametric_trend_use_for_fit,
+    DispersionScreen, DispersionThreshold, DispersionTrendFit, LocalDispersionTrend,
+    LocalDispersionTrendFit, LocalDispersionTrendOptions, MeanDispersionTrend,
+    MeanDispersionTrendFit, MeanDispersionTrendOptions, ParametricDispersionTrend,
+    ParametricDispersionTrendFit, ParametricDispersionTrendOptions, estimate_dispersion_trend,
+    fit_dispersion_trend, fit_local_dispersion_trend, fit_mean_dispersion_trend,
+    fit_parametric_dispersion_trend, local_trend_use_for_fit, mean_trend_use_for_fit,
+    mean_trend_use_for_mean, parametric_trend_use_for_fit,
 };
+pub(crate) use trend::{estimate_dispersion_trend_with_precision, trend_thresholds};

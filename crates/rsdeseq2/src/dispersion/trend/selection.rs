@@ -6,7 +6,7 @@ use super::model::DispersionTrendFit;
 use super::parametric::{ParametricDispersionTrendOptions, fit_parametric_dispersion_trend};
 use crate::errors::{DeseqError, ErrorKind, invalid_dimensions};
 use crate::errors::{Requirement, invalid_parameter};
-use crate::options::FitType;
+use crate::options::{FitType, Precision};
 
 /// DESeq2's parametric trend row-selection rule.
 pub fn parametric_trend_use_for_fit(
@@ -151,6 +151,22 @@ pub fn estimate_dispersion_trend(
     fit_type: FitType,
     min_disp: f64,
 ) -> Result<DispersionTrendFit, DeseqError> {
+    estimate_dispersion_trend_with_precision(
+        base_mean,
+        disp_gene_est,
+        fit_type,
+        min_disp,
+        Precision::Compatible,
+    )
+}
+
+pub(crate) fn estimate_dispersion_trend_with_precision(
+    base_mean: &[f64],
+    disp_gene_est: &[f64],
+    fit_type: FitType,
+    min_disp: f64,
+    precision: Precision,
+) -> Result<DispersionTrendFit, DeseqError> {
     let use_for_fit = parametric_trend_use_for_fit(base_mean, disp_gene_est, min_disp)?;
     if !use_for_fit.iter().any(|used| *used) {
         return Err(DeseqError::NoUsableDispersionTrendRows {
@@ -162,6 +178,7 @@ pub fn estimate_dispersion_trend(
         FitType::Parametric => {
             let options = ParametricDispersionTrendOptions {
                 min_disp,
+                precision,
                 ..ParametricDispersionTrendOptions::default()
             };
             match fit_parametric_dispersion_trend(base_mean, disp_gene_est, options) {

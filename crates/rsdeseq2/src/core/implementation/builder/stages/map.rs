@@ -73,6 +73,7 @@ impl DeseqBuilder {
             (Some(disp_prior_var), Some(var_log_disp_estimates)) => {
                 crate::dispersion::DispersionPriorVarianceOutput {
                     disp_prior_var,
+                    unfloored_disp_prior_var: f64::NAN,
                     var_log_disp_estimates,
                     expected_log_dispersion_variance: f64::NAN,
                     residual_degrees_of_freedom: design.n_samples() - design.n_coefficients(),
@@ -94,6 +95,17 @@ impl DeseqBuilder {
                 })
             }
         };
+        if self.gene_wise_dispersion_options.precision == crate::Precision::Converged
+            && supplied_disp_prior_var.is_none()
+        {
+            crate::dispersion::record_prior_thresholds(
+                &mut fit.dispersion_thresholds,
+                disp_gene_est,
+                disp_fit,
+                self.gene_wise_dispersion_options.min_disp,
+                &prior_variance,
+            );
+        }
         let map = estimate_map_dispersions(
             MapDispersionInput {
                 counts,
