@@ -159,7 +159,8 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         };
         let deviance_passed = t > 0 && conv_test < input.options.beta_tol;
         let should_stop = if refine {
-            refinement.finished(deviance_passed, previous_beta, beta)
+            (deviance_passed && mu.contains(&input.options.min_mu))
+                || refinement.finished(deviance_passed, previous_beta, beta)
         } else {
             deviance_passed
         };
@@ -172,7 +173,9 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
 
     if refine
         && converged
-        && refine_small_coefficients(
+        && !mu.contains(&input.options.min_mu)
+        && beta.iter().any(|value| value.abs() <= 1e-3)
+        && refine_coefficients::<false>(
             BetaOptimInput {
                 x: input.x,
                 counts: count_row,
@@ -181,7 +184,6 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
                 weights: weight_row,
                 ridge_lambda: input.ridge_lambda,
             },
-            input.options.min_mu,
             beta,
         )?
     {
@@ -240,16 +242,19 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     fitted_mu_into(input.x, beta, nf, None, Some(log_nf), mu)?;
     output.mu.copy_from_slice(mu);
     let converged = converged && iter < input.options.maxit;
+    let refine_floored_fit =
+        refine && converged && mu.iter().any(|&value| value <= input.options.min_mu);
     Ok(IrlsRowStatus {
         iter,
         converged,
-        refit: requires_optim_fallback(
-            converged,
-            output.beta,
-            variance_positive,
-            input.options.use_optim,
-            input.options.force_optim,
-        ),
+        refit: refine_floored_fit
+            || requires_optim_fallback(
+                converged,
+                output.beta,
+                variance_positive,
+                input.options.use_optim,
+                input.options.force_optim,
+            ),
     })
 }
 

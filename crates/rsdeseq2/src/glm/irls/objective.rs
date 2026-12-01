@@ -2,6 +2,8 @@ use super::*;
 use crate::numeric::math::ProfileMath;
 // Optimizer objectives, gradients and Hessians.
 
+pub(super) const INVALID_BETA_OBJECTIVE: f64 = 1.0e300;
+
 pub(super) struct BetaObjectiveScratch {
     last_beta: Vec<f64>,
     gradient: Vec<f64>,
@@ -262,7 +264,7 @@ fn beta_optim_penalty(gradient: &mut [f64], hessian: &mut DenseMatrix) -> f64 {
     for diagonal in 0..hessian.nrows() {
         hessian[(diagonal, diagonal)] = 1.0;
     }
-    1.0e300
+    INVALID_BETA_OBJECTIVE
 }
 
 #[cfg(test)]

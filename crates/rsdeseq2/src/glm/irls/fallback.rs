@@ -17,6 +17,7 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
     let n = input.x.nrows();
     let lower = -input.options.max_beta_abs;
     let upper = input.options.max_beta_abs;
+    let smooth = input.options.precision == Precision::Converged;
     let control = optim_fallback_control(p, input.options.optim_maxit, input.options.optim_tol);
     let mut objective_scratch = BetaObjectiveScratch::new(p)?;
     let mut stencil = try_filled_vec(p, 0.0, "IRLS refit stencil coefficients")?;
@@ -59,29 +60,51 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
         } else {
             objective.value(&beta_start)?
         };
-        let mut output = minimize_beta_log2(
-            &mut objective,
-            &beta_start,
-            (lower, upper),
-            &control,
-            input.options.r_optim_compat,
-            &mut stencil,
-        )?;
-        if input.options.precision == Precision::Converged {
-            polish_beta_log2(
-                &mut objective,
-                &mut output,
-                (lower, upper),
-                input.options.optim_maxit,
-            )?;
-            if input.options.r_optim_compat {
-                output.value = beta_log2_r_objective(&beta_input, &output.parameters)?;
+        let direct = if smooth {
+            let mut output = BoundedOptimizationOutput {
+                parameters: beta_start.clone(),
+                value: start_objective,
+                converged: false,
+                iterations: 0,
+            };
+            polish_beta_log2(&mut objective, &mut output, input.options.optim_maxit)?;
+            output.converged.then_some(output)
+        } else {
+            None
+        };
+        let mut output = match direct {
+            Some(output) => output,
+            None => {
+                let mut output = minimize_beta_log2(
+                    &mut objective,
+                    &beta_start,
+                    (lower, upper),
+                    &control,
+                    input.options.r_optim_compat,
+                    &mut stencil,
+                )?;
+                if smooth {
+                    polish_beta_log2(&mut objective, &mut output, input.options.optim_maxit)?;
+                }
+                output
             }
+        };
+        if smooth && input.options.r_optim_compat {
+            output.value = beta_log2_r_objective(&beta_input, &output.parameters)?;
         }
         let final_gradient = objective.gradient(&output.parameters)?;
-        let final_gradient_norm =
-            projected_gradient_norm(&output.parameters, final_gradient, lower, upper)
-                .unwrap_or(f64::NAN);
+        let gradient_bounds = if smooth {
+            (f64::NEG_INFINITY, f64::INFINITY)
+        } else {
+            (lower, upper)
+        };
+        let final_gradient_norm = projected_gradient_norm(
+            &output.parameters,
+            final_gradient,
+            gradient_bounds.0,
+            gradient_bounds.1,
+        )
+        .unwrap_or(f64::NAN);
 
         let mu_row = &mut mu_values[gene * n..(gene + 1) * n];
         fitted_mu_log2_unfloored_into(input.x, &output.parameters, nf, mu_row)?;
@@ -134,8 +157,9 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
         // DESeq2 updates beta, SE, mu, and log-likelihood after L-BFGS-B
         // fallback, but preserves the original IRLS hat diagonals returned by
         // fitBetaWrapper. Cook's replacement relies on that pre-optim leverage.
+        let likelihood_means: &[f64] = if smooth { mu_row } else { &inference_mu };
         let likelihood =
-            nbinom_log_likelihood_weighted(counts_row, &inference_mu, dispersion, weight_row)?;
+            nbinom_log_likelihood_weighted(counts_row, likelihood_means, dispersion, weight_row)?;
         if let Some(diagnostics) = &mut diagnostics {
             diagnostics.beta_converged[gene] = output.converged;
             diagnostics.beta_optim_iter[gene] = output.iterations as f64;

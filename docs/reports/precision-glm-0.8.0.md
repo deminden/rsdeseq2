@@ -1,12 +1,42 @@
 # GLM coefficient precision in 0.8.0
 
+## Smooth score on the DESeq2 1.54.0 inputs
+
 The matched-input replay fixes counts, size factors, design and final
-dispersion. Converged IRLS uses the existing working-mean floor and
-continues after the deviance test to refine the coefficients. Converged
-fallback refines the existing smooth bounded likelihood with the analytic
-gradient and Hessian. The oracle solves the estimating equation for the
-route taken. A coefficient with very small magnitude is compared on
-identical binary64 inputs on both sides.
+dispersion for 1,868 fitted gene–contrast cases. Converged finishes the
+smooth penalized likelihood when the IRLS mean floor is active and uses
+the reported means for the likelihood. The information matrix retains
+the working-mean floor. The strict replay uses the same smooth oracle
+for every route.
+
+| Route and output | Compared values | Maximum relative error |
+| --- | ---: | ---: |
+| IRLS coefficients | 3,572 | 8.53 × 10⁻¹³ |
+| IRLS standard errors | 3,572 | 6.91 × 10⁻¹⁵ |
+| Smooth fallback coefficients | 2,624 | 2.13 × 10⁻¹⁴ |
+| Smooth fallback standard errors | 2,624 | 1.06 × 10⁻¹⁴ |
+
+752 cases exceeded the coefficient target in the prior replay, with
+a maximum relative error of 506. All cases now pass the `1e-12` relative
+gate. Forty cases reach coefficients beyond the bounded optimizer's
+starting range. The largest magnitude is 34.3320. The output was
+bit-identical with one and four workers on macOS, and all 1,868
+Compatible results matched the prior implementation exactly.
+
+Seven alternating paired timings of the fixed-input probe, which runs
+both modes, took a median of 0.207 s before and 0.291 s after with one
+worker. The four-worker medians were 0.116 s and 0.136 s. These timings
+measure the added Converged work on the fixed panel, including input
+parsing and output. The end-to-end replay is assessed separately.
+[Before](../data/precision_1.54.0_smooth_glm_before.tsv)
+· [After](../data/precision_1.54.0_smooth_glm_after.tsv)
+· [Changed routes](../data/precision_1.54.0_smooth_glm_routes.tsv)
+
+## Earlier route-specific comparison
+
+The first matched-input replay used the floored IRLS fixed point and
+the smooth bounded fallback likelihood as separate oracle equations.
+It compared very small coefficients on identical binary64 inputs.
 [Specification](../provenance/specs/converged_glm.md)
 · [Provenance ledger](../provenance/ledger.md)
 

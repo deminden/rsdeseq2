@@ -3,20 +3,15 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use super::*;
 
-pub(super) fn refine_small_coefficients(
+pub(super) fn refine_coefficients<const LOG2: bool>(
     input: BetaOptimInput<'_>,
-    min_mu: f64,
     beta: &mut Vec<f64>,
 ) -> Result<bool, DeseqError> {
-    if beta.iter().all(|value| value.abs() > 1e-3) {
-        return Ok(false);
-    }
-
     let columns = beta.len();
     let mut trial = beta.clone();
     let mut score = vec![Wide::ZERO; columns];
     let mut slopes = vec![0.0; input.x.nrows()];
-    let Some(mut norm) = fixed_point_score(input, min_mu, beta, &mut score, &mut slopes) else {
+    let Some(mut norm) = smooth_score::<LOG2>(input, beta, &mut score, &mut slopes) else {
         return Ok(false);
     };
     let mut changed = false;
@@ -32,7 +27,8 @@ pub(super) fn refine_small_coefficients(
                     .sum::<f64>();
                 hessian[(row, col)] = value;
             }
-            hessian[(col, col)] += input.ridge_lambda[col];
+            let scale = if LOG2 { std::f64::consts::LN_2 } else { 1.0 };
+            hessian[(col, col)] += input.ridge_lambda[col] * scale * scale;
         }
         let value_roundoff = beta
             .iter()
@@ -51,10 +47,9 @@ pub(super) fn refine_small_coefficients(
             *delta = residual.rounded();
         }
         factor.solve_in_place(&mut trial);
-        if trial
-            .iter()
-            .any(|change| !change.is_finite() || change.abs() > 1e-10)
-        {
+        if trial.iter().zip(beta.iter()).any(|(change, value)| {
+            !change.is_finite() || change.abs() > 1e-10 * value.abs().max(1.0)
+        }) {
             break;
         }
         for (value, &coefficient) in trial.iter_mut().zip(beta.iter()) {
@@ -63,8 +58,7 @@ pub(super) fn refine_small_coefficients(
         if trial == *beta {
             break;
         }
-        let Some(trial_norm) = fixed_point_score(input, min_mu, &trial, &mut score, &mut slopes)
-        else {
+        let Some(trial_norm) = smooth_score::<LOG2>(input, &trial, &mut score, &mut slopes) else {
             break;
         };
         if trial_norm >= norm && trial_norm > score_roundoff {
@@ -80,16 +74,15 @@ pub(super) fn refine_small_coefficients(
     Ok(changed)
 }
 
-fn fixed_point_score(
+fn smooth_score<const LOG2: bool>(
     input: BetaOptimInput<'_>,
-    min_mu: f64,
     beta: &[f64],
     score: &mut [Wide],
     slopes: &mut [f64],
 ) -> Option<f64> {
-    let floor = Wide::from(min_mu);
+    let scale = if LOG2 { Wide::LN_2 } else { Wide::ONE };
+    let scale_squared = scale * scale;
     let dispersion = Wide::from(input.dispersion);
-    let mut log_floor = None;
     score.fill(Wide::ZERO);
     for (sample, (&count, slope)) in input.counts.iter().zip(slopes).enumerate() {
         let eta = beta
@@ -100,33 +93,23 @@ fn fixed_point_score(
             });
         let weight = input.weights.map_or(1.0, |weights| weights[sample]);
         let offset = Wide::from(input.nf[sample]);
-        let mean = offset * eta.exp()?;
+        let mean = offset * (scale * eta).exp()?;
         if !mean.hi.is_normal() {
             return None;
         }
         let count = Wide::from(f64::from(count));
-        let (residual, curvature) = if mean.rounded() < min_mu {
-            let log_floor = *log_floor.get_or_insert(floor.ln()?);
-            let working_mean = floor / (Wide::ONE + dispersion * floor);
-            let residual =
-                working_mean * (log_floor - offset.ln()? - eta + count / floor - Wide::ONE);
-            (residual, working_mean)
-        } else {
-            let denominator = Wide::ONE + dispersion * mean;
-            let fitted_weight = mean / denominator;
-            (
-                (count - mean) / denominator,
-                fitted_weight * ((Wide::ONE + dispersion * count) / denominator),
-            )
-        };
-        let residual = residual * Wide::from(weight);
+        let denominator = Wide::ONE + dispersion * mean;
+        let residual = scale * (count - mean) / denominator * Wide::from(weight);
+        let curvature =
+            scale_squared * (mean / denominator) * ((Wide::ONE + dispersion * count) / denominator);
         *slope = curvature.rounded() * weight;
         for (col, total) in score.iter_mut().enumerate() {
             *total = *total + Wide::from(input.x[(sample, col)]) * residual;
         }
     }
     for (col, total) in score.iter_mut().enumerate() {
-        *total = *total - Wide::from(input.ridge_lambda[col]) * Wide::from(beta[col]);
+        *total =
+            *total - scale_squared * Wide::from(input.ridge_lambda[col]) * Wide::from(beta[col]);
     }
     score.iter().try_fold(0.0_f64, |norm, total| {
         let value = total.rounded().abs();
@@ -171,12 +154,6 @@ impl Wide {
         }
         let bits = ((exponent as i64 + 1023) as u64) << 52;
         Some(polynomial * Self::from(f64::from_bits(bits)))
-    }
-
-    fn ln(self) -> Option<Self> {
-        let estimate = Self::from(self.hi.ln_p());
-        let fitted = estimate.exp()?;
-        Some(estimate + (self - fitted) / fitted)
     }
 }
 

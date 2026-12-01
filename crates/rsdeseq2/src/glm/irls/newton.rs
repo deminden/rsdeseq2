@@ -7,7 +7,6 @@ use super::*;
 pub(super) fn polish_beta_log2(
     objective: &mut BetaObjective<'_, '_>,
     output: &mut BoundedOptimizationOutput,
-    bounds: (f64, f64),
     max_iterations: usize,
 ) -> Result<(), DeseqError> {
     let input = objective.input;
@@ -16,20 +15,15 @@ pub(super) fn polish_beta_log2(
     let mut rounding_scale = vec![0.0; beta.len()];
     output.converged = false;
     for iteration in 0..=max_iterations {
+        if objective.value(beta)? >= INVALID_BETA_OBJECTIVE {
+            break;
+        }
         let (gradient, hessian) = objective.derivatives(beta)?;
         gradient_roundoff(input, beta, &mut rounding_scale);
-        let projected = |value, gradient| {
-            if active_bound(value, gradient, bounds) {
-                0.0
-            } else {
-                gradient
-            }
-        };
-        if beta
+        if gradient
             .iter()
-            .zip(gradient)
             .zip(&rounding_scale)
-            .all(|((&value, &grad), &scale)| projected(value, grad).abs() <= scale)
+            .all(|(&grad, &scale)| grad.abs() <= scale)
         {
             output.converged = true;
             break;
@@ -37,37 +31,32 @@ pub(super) fn polish_beta_log2(
         if iteration == max_iterations {
             break;
         }
-        let Some(direction) = newton_direction(beta, gradient, hessian, bounds) else {
+        let Some(factor) = Cholesky::new(hessian.clone()) else {
             break;
         };
-        let norm = gradient
-            .iter()
-            .zip(beta.iter())
-            .map(|(&grad, &value)| projected(value, grad).abs())
-            .fold(0.0, f64::max);
+        let mut direction = gradient.iter().map(|&value| -value).collect::<Vec<_>>();
+        factor.solve_in_place(&mut direction);
+        if direction.iter().any(|value| !value.is_finite()) {
+            break;
+        }
+        let norm = finite_abs_max(gradient);
         output.iterations += 1;
         let mut step = 1.0;
         let mut accepted = false;
         for _ in 0..64 {
             for ((target, &value), &change) in trial.iter_mut().zip(beta.iter()).zip(&direction) {
-                *target = change.mul_add(step, value).clamp(bounds.0, bounds.1);
+                *target = change.mul_add(step, value);
             }
             if trial == *beta {
-                // A full, feasible Newton correction below coefficient
-                // resolution means the rounded parameters can no longer move.
+                // A full Newton correction below coefficient resolution
+                // means the rounded parameters can no longer move.
                 output.converged = step == 1.0;
                 break;
             }
             let change = objective_change(input, beta, &trial);
-            if change < 0.0
-                || change == 0.0
-                    && objective
-                        .gradient(&trial)?
-                        .iter()
-                        .zip(&trial)
-                        .map(|(&grad, &value)| projected(value, grad).abs())
-                        .fold(0.0, f64::max)
-                        < norm
+            if change <= 0.0
+                && objective.value(&trial)? < INVALID_BETA_OBJECTIVE
+                && (change < 0.0 || finite_abs_max(objective.gradient(&trial)?) < norm)
             {
                 std::mem::swap(beta, &mut trial);
                 accepted = true;
@@ -79,40 +68,33 @@ pub(super) fn polish_beta_log2(
             break;
         }
     }
+    if output.converged
+        && coefficient_roundoff_matters(objective.derivatives(beta)?.1, &rounding_scale, beta)
+    {
+        refine_coefficients::<true>(input, beta)?;
+    }
     output.value = objective.value(beta)?;
     Ok(())
 }
 
-fn active_bound(value: f64, gradient: f64, (lower, upper): (f64, f64)) -> bool {
-    (value <= lower && gradient > 0.0) || (value >= upper && gradient < 0.0)
-}
-
-fn newton_direction(
-    beta: &[f64],
-    gradient: &[f64],
-    hessian: &DenseMatrix,
-    bounds: (f64, f64),
-) -> Option<Vec<f64>> {
-    let active = beta
-        .iter()
-        .zip(gradient)
-        .map(|(&value, &grad)| active_bound(value, grad, bounds))
-        .collect::<Vec<_>>();
-    let mut system = hessian.clone();
-    let mut rhs = gradient.iter().map(|&value| -value).collect::<Vec<_>>();
-    for (col, &fixed) in active.iter().enumerate() {
-        if fixed {
-            for row in 0..beta.len() {
-                system[(col, row)] = 0.0;
-                system[(row, col)] = 0.0;
+fn coefficient_roundoff_matters(hessian: &DenseMatrix, score_scale: &[f64], beta: &[f64]) -> bool {
+    let Some(factor) = Cholesky::new(hessian.clone()) else {
+        return true;
+    };
+    let mut perturbation = vec![0.0; beta.len()];
+    let mut error = vec![0.0; beta.len()];
+    for (col, &scale) in score_scale.iter().enumerate() {
+        perturbation.fill(0.0);
+        perturbation[col] = scale;
+        factor.solve_in_place(&mut perturbation);
+        for ((bound, change), coefficient) in error.iter_mut().zip(&perturbation).zip(beta) {
+            *bound += change.abs();
+            if *bound > 1e-13 * coefficient.abs() {
+                return true;
             }
-            system[(col, col)] = 1.0;
-            rhs[col] = 0.0;
         }
     }
-    let factor = Cholesky::new(system)?;
-    factor.solve_in_place(&mut rhs);
-    rhs.iter().all(|value| value.is_finite()).then_some(rhs)
+    false
 }
 
 fn gradient_roundoff(input: BetaOptimInput<'_>, beta: &[f64], scale: &mut [f64]) {

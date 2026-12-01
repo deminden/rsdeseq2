@@ -24,7 +24,8 @@ initial estimate for smooth refinement. An IRLS limit or an unusable
 covariance also invokes the existing fallback policy. The matched oracle
 always uses the smooth score for the release precision check.
 
-In Converged mode, after the usual deviance rule first passes, stop when the
+In Converged mode, after the usual deviance rule first passes, transfer
+an active-floor row to the smooth solver. For other rows, stop when the
 updates are at most eight ULPs in all coefficients or the maximum absolute
 update fails to improve over two consecutive iterations. Keep the existing
 iteration budget. Compare binary64 values using the ULP of
@@ -97,3 +98,12 @@ above rounding level, or the budget is exhausted. Validate on matched fixed
 inputs before comparing complete workflows. Include coefficient solutions
 beyond the starting bounds and rows below the working-mean floor in the
 matched check.
+
+The Newton gradient-rounding test controls score error. In a weakly
+identified direction, a small score error can still move a coefficient.
+For each coordinate, propagate the per-column score roundoff bounds
+through the absolute entries of the inverse observed information.
+Use Cholesky solves on scaled unit columns. When the accumulated bound
+could exceed `1e-13` of a coefficient's magnitude, apply the two-word
+residual correction. Restrict each correction to `1e-10` times the
+larger of 1 and that coefficient's magnitude.

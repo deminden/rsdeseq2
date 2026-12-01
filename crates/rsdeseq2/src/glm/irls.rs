@@ -740,7 +740,7 @@ mod newton;
 use newton::polish_beta_log2;
 
 mod refine_coefficients;
-use refine_coefficients::refine_small_coefficients;
+use refine_coefficients::refine_coefficients;
 
 // Projected-gradient convergence and checked arithmetic.
 #[path = "irls/arithmetic.rs"]
