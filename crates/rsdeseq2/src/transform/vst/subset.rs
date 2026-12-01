@@ -51,8 +51,7 @@ impl FastVstSubset {
 
 /// Select rows using the deterministic fast-VST rule.
 ///
-/// With ordinary normalized-count row means, this matches DESeq2 1.52.0: keep
-/// values above 5, order by those means, and take
+/// Keep normalized-count row means above 5, order by those means, and take
 /// `round(seq(1, n, length.out=nsub))` positions on the ordered one-based
 /// index. Callers may supply another finite selection statistic, such as the
 /// weighted `baseMean` used by Rust's weighted builder path. The returned

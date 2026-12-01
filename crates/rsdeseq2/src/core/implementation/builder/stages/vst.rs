@@ -13,8 +13,8 @@ impl DeseqBuilder {
     /// full-data `baseMean`, and the dispersion trend is fit on the subset
     /// count matrix. The returned subset keeps the original row indices and
     /// aligned normalized counts/factors for inspection. Selection uses
-    /// ordinary means of normalized counts, matching DESeq2 1.52.0 even when
-    /// the trend fit propagates observation weights.
+    /// ordinary means of normalized counts. Observation weights carry through
+    /// to the trend fit.
     pub fn fit_fast_vst_dispersion_trend_glm_mu(
         &self,
         counts: &CountMatrix,
@@ -125,11 +125,8 @@ impl DeseqBuilder {
     /// When at least `nsub` rows have `baseMean > 5`, the dispersion trend is
     /// fit on the deterministic fast-VST subset and applied to the full count
     /// matrix. Otherwise, the selected GLM-mu dispersion trend is fit on the
-    /// full count matrix before transforming the full matrix. DESeq2 1.52.0
-    /// instead stops when too few rows qualify. Both weighted and unweighted
-    /// Rust paths select rows using ordinary normalized-count row means, as
-    /// DESeq2 does; the automatic builder helper retains its documented
-    /// full-data fallback for too few eligible rows.
+    /// full count matrix before transforming it. Both weighted and unweighted
+    /// Rust paths select rows using ordinary normalized-count row means.
     pub fn vst_glm_mu_auto(
         &self,
         counts: &CountMatrix,

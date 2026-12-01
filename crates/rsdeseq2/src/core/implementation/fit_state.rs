@@ -420,9 +420,8 @@ impl DeseqFit {
 
     /// Number of rows eligible under this fit's fast-VST selection statistic.
     ///
-    /// This uses the stored `baseMean` vector and the `baseMean > 5` rule. For
-    /// weighted fits the stored values are weighted, unlike DESeq2 1.52.0's
-    /// ordinary normalized-count row means.
+    /// This uses the stored `baseMean` vector and the `baseMean > 5` rule.
+    /// Weighted fits store weighted row means.
     pub fn fast_vst_eligible_count(&self) -> Result<usize, DeseqError> {
         count_fast_vst_eligible_rows(&self.base_mean)
     }
