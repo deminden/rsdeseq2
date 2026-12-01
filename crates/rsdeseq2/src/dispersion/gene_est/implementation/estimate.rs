@@ -161,33 +161,19 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
     sample_factor_column_means: bool,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     validate_gene_est_inputs(&input, options)?;
-    let (rough_disp, linear_means) = if linear_mu {
-        let means = linear_model_mu(input.normalized_counts, input.design)?;
-        let residual_df = rough_dispersion_residual_df(input.design)?;
-        let rough_disp = rough_dispersion_from_means(input.normalized_counts, &means, residual_df)?;
-        let mut values = means.into_values();
-        let samples = input.counts.n_samples();
-        for (gene, row) in values.chunks_exact_mut(samples).enumerate() {
-            let factors = match input.normalization_factors {
-                Some(factors) => factors.row(gene)?,
-                None => input.size_factors,
-            };
-            for (value, factor) in row.iter_mut().zip(factors) {
-                *value *= factor;
-            }
-        }
-        let means = RowMajorMatrix::from_row_major(input.counts.n_genes(), samples, values)?;
-        (rough_disp, Some(means))
-    } else {
-        (
-            rough_dispersion_estimates(input.normalized_counts, input.design)?,
-            None,
-        )
-    };
     let max_disp = max_dispersion(options, input.counts.n_samples());
-    let moments_disp = gene_wise_moments(&input, sample_factor_column_means)?;
-    let initial_disp =
-        initial_dispersion_estimates(&rough_disp, &moments_disp, options.min_disp, max_disp)?;
+    let DispersionMeanPreparation {
+        rough_disp,
+        moments_disp,
+        initial_disp,
+        linear_means,
+    } = prepare_dispersion_means(
+        &input,
+        options,
+        max_disp,
+        linear_mu,
+        sample_factor_column_means,
+    )?;
 
     let mut alpha_hat = initial_disp.clone();
     let mut alpha_hat_new = initial_disp.clone();
@@ -336,6 +322,87 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
         }
     }
 
+    let converged = finalize_gene_wise_dispersions(
+        &input,
+        options,
+        max_disp,
+        &mu_values,
+        &disp_iter,
+        &mut disp_gene_est,
+    )?;
+
+    Ok(GeneWiseDispersionOutput {
+        disp_gene_est,
+        disp_iter,
+        rough_disp,
+        moments_disp,
+        initial_disp,
+        mu: RowMajorMatrix::from_row_major(
+            input.counts.n_genes(),
+            input.counts.n_samples(),
+            mu_values,
+        )?,
+        converged,
+        root_diagnostics,
+    })
+}
+
+struct DispersionMeanPreparation {
+    rough_disp: Vec<f64>,
+    moments_disp: Vec<f64>,
+    initial_disp: Vec<f64>,
+    linear_means: Option<RowMajorMatrix<f64>>,
+}
+
+fn prepare_dispersion_means(
+    input: &GeneWiseDispersionInput<'_>,
+    options: GeneWiseDispersionOptions,
+    max_disp: f64,
+    linear_mu: bool,
+    sample_factor_column_means: bool,
+) -> Result<DispersionMeanPreparation, DeseqError> {
+    let (rough_disp, linear_means) = if linear_mu {
+        let means = linear_model_mu(input.normalized_counts, input.design)?;
+        let residual_df = rough_dispersion_residual_df(input.design)?;
+        let rough_disp = rough_dispersion_from_means(input.normalized_counts, &means, residual_df)?;
+        let mut values = means.into_values();
+        let samples = input.counts.n_samples();
+        for (gene, row) in values.chunks_exact_mut(samples).enumerate() {
+            let factors = match input.normalization_factors {
+                Some(factors) => factors.row(gene)?,
+                None => input.size_factors,
+            };
+            for (value, factor) in row.iter_mut().zip(factors) {
+                *value *= factor;
+            }
+        }
+        let means = RowMajorMatrix::from_row_major(input.counts.n_genes(), samples, values)?;
+        (rough_disp, Some(means))
+    } else {
+        (
+            rough_dispersion_estimates(input.normalized_counts, input.design)?,
+            None,
+        )
+    };
+    let moments_disp = gene_wise_moments(input, sample_factor_column_means)?;
+    let initial_disp =
+        initial_dispersion_estimates(&rough_disp, &moments_disp, options.min_disp, max_disp)?;
+    Ok(DispersionMeanPreparation {
+        rough_disp,
+        moments_disp,
+        initial_disp,
+        linear_means,
+    })
+}
+
+fn finalize_gene_wise_dispersions(
+    input: &GeneWiseDispersionInput<'_>,
+    options: GeneWiseDispersionOptions,
+    max_disp: f64,
+    means: &[f64],
+    iterations: &[usize],
+    dispersions: &mut [f64],
+) -> Result<Vec<bool>, DeseqError> {
     let final_rows = (0..input.counts.n_genes())
         .into_par_iter()
         .map(|gene| -> Result<(usize, f64, bool), DeseqError> {
@@ -343,10 +410,10 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                 return Ok((gene, f64::NAN, false));
             }
             let converged = options.precision == Precision::Converged
-                || (disp_iter[gene] < options.maxit && disp_iter[gene] != 1);
-            let mut estimate = disp_gene_est[gene];
+                || (iterations[gene] < options.maxit && iterations[gene] != 1);
+            let mut estimate = dispersions[gene];
             if !converged && estimate > options.min_disp * 10.0 {
-                let mu = &mu_values[gene * input.counts.n_samples()
+                let mu = &means[gene * input.counts.n_samples()
                     ..gene * input.counts.n_samples() + input.counts.n_samples()];
                 let weight_row = input
                     .observation_weights
@@ -370,24 +437,10 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
     let mut converged = vec![false; input.counts.n_genes()];
     for (gene, estimate, row_converged) in final_rows {
-        disp_gene_est[gene] = estimate;
+        dispersions[gene] = estimate;
         converged[gene] = row_converged;
     }
-
-    Ok(GeneWiseDispersionOutput {
-        disp_gene_est,
-        disp_iter,
-        rough_disp,
-        moments_disp,
-        initial_disp,
-        mu: RowMajorMatrix::from_row_major(
-            input.counts.n_genes(),
-            input.counts.n_samples(),
-            mu_values,
-        )?,
-        converged,
-        root_diagnostics,
-    })
+    Ok(converged)
 }
 
 /// Project normalized counts onto the supplied design matrix.
