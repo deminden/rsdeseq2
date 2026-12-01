@@ -134,3 +134,16 @@ python3 scripts/validation/precision_three_way.py \
 ```
 
 [Stage capture procedure](precision-baseline-0.7.0.md#reproduce-the-baseline)
+
+## Converged significance checks
+
+The eleven Converged stage exports were byte-identical with one and
+four workers on the M5 Mac. Against DESeq2 1.54.0, 9 gene–contrast
+cases crossed the adjusted p-value threshold at 0.05 and 22 crossed
+at 0.1. Seven cases kept dispersion 61 and changed from a successful
+DESeq2 IRLS fit to a Converged fallback. Their log2 fold changes moved
+by 14.47 to 17.26. The other cases changed by at most 0.000836 in log2
+fold change and had different dispersion estimates. The per-gene
+table preserves the raw and adjusted p-values and the fit diagnostics
+for attribution against the oracle.
+[Converged threshold crossings](../data/precision_1.54.0_converged_flips.tsv)
