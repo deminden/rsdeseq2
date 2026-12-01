@@ -1,6 +1,38 @@
 use super::*;
 
 #[test]
+fn curvature_traces_reuse_full_products_without_changing_their_bits() {
+    let values = [5.0e8, -9.4, 0.0, -0.0, 3.42e-5, -1.2345e4];
+    for order in [1, 4, 6, 8] {
+        let matrices = [1, 2, 3].map(|stride| {
+            DenseMatrix::try_from_fn(order, order, "Cox-Reid trace test", |i, j| {
+                values[(i + stride * j) % values.len()]
+            })
+            .unwrap()
+        });
+        let [inverse, derivative, curvature] = &matrices;
+        let (expected, before) = allocations::count(|| {
+            let a = matmul(inverse, derivative).unwrap();
+            let b = matmul(&a, inverse).unwrap();
+            let c = matmul(&b, derivative).unwrap();
+            [
+                matrix_trace(&c, "Cox-Reid second trace product").unwrap(),
+                trace_product(inverse, curvature).unwrap(),
+                trace_product(inverse, derivative).unwrap(),
+            ]
+        });
+        let (actual, after) =
+            allocations::count(|| curvature_traces(inverse, derivative, curvature).unwrap());
+        let (second, curvature, first) = actual;
+        assert_eq!(
+            expected.map(f64::to_bits),
+            [second, curvature, first].map(f64::to_bits)
+        );
+        assert_eq!((before, after), (5, 2));
+    }
+}
+
+#[test]
 fn cox_reid_objective_reuses_crossproduct_storage_for_lu() {
     let mut crossproduct = DenseMatrix::from_row_major(
         4,

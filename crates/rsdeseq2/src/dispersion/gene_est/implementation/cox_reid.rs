@@ -2,6 +2,7 @@ use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::matrix::{try_alloc_matrix, try_zero_matrix};
 use crate::numeric::math::ProfileMath;
+use rcompat_numeric::math::dense::matmul_to;
 use std::cell::RefCell;
 
 #[cfg(test)]
@@ -505,10 +506,13 @@ pub(super) fn cox_reid_column_indices(
 }
 
 pub(super) fn trace_product(left: &DenseMatrix, right: &DenseMatrix) -> Result<f64, DeseqError> {
-    let product = matmul(left, right)?;
+    matrix_trace(&matmul(left, right)?, "Cox-Reid trace product")
+}
+
+fn matrix_trace(product: &DenseMatrix, context: &str) -> Result<f64, DeseqError> {
     checked_sum_indexed(
         (0..product.nrows().min(product.ncols())).map(|i| product[(i, i)]),
-        "Cox-Reid trace product",
+        context,
     )
 }
 
@@ -678,18 +682,26 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
             expected: design.n_coefficients(),
             actual: 0,
         })?;
-    let second_trace_product = matmul(&matmul(&matmul(&inverse, &d_xtwx)?, &inverse)?, &d_xtwx)?;
-    let second_trace = checked_sum_indexed(
-        (0..second_trace_product
-            .nrows()
-            .min(second_trace_product.ncols()))
-            .map(|i| second_trace_product[(i, i)]),
-        "Cox-Reid second trace product",
-    )?;
-    let trace_bi_d2b = trace_product(&inverse, &d2_xtwx)?;
-    let second_alpha = 0.5 * (second_trace - trace_bi_d2b);
-    let first_log_alpha = -0.5 * trace_product(&inverse, &d_xtwx)? * alpha;
+    let (second_trace, curvature_trace, first_trace) =
+        curvature_traces(&inverse, &d_xtwx, &d2_xtwx)?;
+    let second_alpha = 0.5 * (second_trace - curvature_trace);
+    let first_log_alpha = -0.5 * first_trace * alpha;
     checked_cox_reid_log_alpha_second_derivative(second_alpha, alpha, first_log_alpha)
+}
+
+fn curvature_traces(
+    inverse: &DenseMatrix,
+    derivative: &DenseMatrix,
+    curvature: &DenseMatrix,
+) -> Result<(f64, f64, f64), DeseqError> {
+    let mut product = matmul(inverse, derivative)?;
+    let mut intermediate = matmul(&product, inverse)?;
+    let first_trace = matrix_trace(&product, "Cox-Reid trace product");
+    matmul_to(&intermediate, derivative, &mut product)?;
+    let second_trace = matrix_trace(&product, "Cox-Reid second trace product")?;
+    matmul_to(inverse, curvature, &mut intermediate)?;
+    let curvature_trace = matrix_trace(&intermediate, "Cox-Reid trace product")?;
+    Ok((second_trace, curvature_trace, first_trace?))
 }
 
 #[inline(always)]
