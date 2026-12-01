@@ -582,11 +582,9 @@ pub fn ln_gamma(x: f64) -> f64 {
     LN_PI - sin_pi(x).abs().ln_p() - ln_gamma(1.0 - x)
 }
 
-/// The gamma function for `GAMMA_UNDERFLOW <= x < GAMMA_OVERFLOW`, `x` not
-/// a non-positive integer, without R's range limits.
+/// Evaluate gamma by recurrence without applying host range guards.
 fn gamma_in_range(x: f64) -> f64 {
-    // Scale the product of up to 170 factors so it cannot overflow before the
-    // final multiplication.
+    // Scale large positive products before their final division.
     const SCALE: f64 = 1.0 / 4294967296.0;
     let start = if x > 160.0 { SCALE } else { 1.0 };
     let (z, product, divide) = recurrence(x, start);
@@ -601,10 +599,8 @@ fn gamma_in_range(x: f64) -> f64 {
 /// The gamma function.
 ///
 /// NaN at zero, at the negative integers, at `-Inf` and for NaN; `+Inf` at
-/// `+Inf`. As in R, positive arguments below about `2.2e-308` and arguments
-/// from about 171.6145 report overflow (`+Inf`), and non-integer arguments
-/// below about -170.567 give 0. The relative error is a few units in the last
-/// place.
+/// `+Inf`. Portable uses the binary64 range of the function. Host profiles
+/// retain R's positive overflow and negative underflow guards.
 pub fn gamma(x: f64) -> f64 {
     if x.is_nan() {
         return x;
@@ -616,13 +612,25 @@ pub fn gamma(x: f64) -> f64 {
         return f64::NAN;
     }
     if x > 0.0 && x < GAMMA_TINY {
-        return f64::INFINITY;
+        return if super::profile::host_libm() {
+            f64::INFINITY
+        } else {
+            x.recip()
+        };
     }
-    if x >= GAMMA_OVERFLOW {
+    if x >= GAMMA_OVERFLOW && (x >= 172.0 || super::profile::host_libm()) {
         return f64::INFINITY;
     }
     if x < GAMMA_UNDERFLOW {
-        return 0.0;
+        if super::profile::host_libm() {
+            return 0.0;
+        }
+        if x <= -185.0 {
+            return 0.0_f64.copysign(sin_pi(x));
+        }
+        let scale = f64::from_bits((1023 - 128) << 52);
+        let (z, product, _) = recurrence(x, scale);
+        return (ln_gamma_2p(z).exp_p() / product.value()) * scale;
     }
     gamma_in_range(x)
 }

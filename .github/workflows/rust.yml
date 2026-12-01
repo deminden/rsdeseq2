@@ -46,6 +46,15 @@ jobs:
         env:
           RSDESEQ2_NUMERIC_PROFILE: portable
         run: cargo run --release --locked -p rsdeseq2 --example golden -- --check
+      - name: Portable special-function accuracy
+        env:
+          RSDESEQ2_NUMERIC_PROFILE: portable
+        run: |
+          cargo run --locked --profile local -p rcompat-numeric --example probe_special_functions \
+            < docs/data/special_function_accuracy_reduced_inputs.tsv > "$RUNNER_TEMP/special-functions.tsv"
+          python3 scripts/validation/check_special_function_accuracy.py \
+            "$RUNNER_TEMP/special-functions.tsv" "$RUNNER_TEMP/special-function-report.tsv" \
+            --exceptions docs/data/special_function_accuracy_reduced_limits.tsv
       - name: Documentation and release-document checks
         run: python scripts/validation/check_docs.py
       - name: Provenance ledger
