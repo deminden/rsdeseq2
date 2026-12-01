@@ -153,3 +153,20 @@ sufficient to cross the threshold. Compute the adjustment as the
 minimum of `1` and the rank-scaled probabilities at and after the
 tested gene's rank. The fixed precision panel and its inputs stay
 intact. [Benjamini and Hochberg (1995)](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+
+## Starting a replacement refit
+
+The full model in a Converged Cook's replacement refit can start from
+the preceding fit for the same gene and design. Convert its reported
+log2 coefficients to the natural-log units of IRLS. Use the existing
+count-based start when a preceding row is missing, its coefficients
+violate the IRLS bounds, or those coefficients give unusable fitted
+means with the refit offsets. The refit still solves its own likelihood
+with its counts, offsets, weights, dispersions and ridge. The previous
+solution only sets the initial iterate. Compatible and the reduced
+likelihood-ratio model use their original starting rules.
+
+Check changed-count and newly all-zero rows on a replacement fixture.
+Compare fitted coefficients, test probabilities, optimizer routes,
+iterations and paired end-to-end times against the existing start
+before enabling the new start.
