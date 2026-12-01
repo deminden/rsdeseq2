@@ -20,6 +20,7 @@ args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 root <- args[[1]]
 suppressPackageStartupMessages(library(DESeq2))
+stopifnot(packageVersion("DESeq2") == "1.54.0")
 
 read_tsv <- function(path) {
   read.delim(path, check.names = FALSE, stringsAsFactors = FALSE)

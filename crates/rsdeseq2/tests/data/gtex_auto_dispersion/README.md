@@ -16,11 +16,11 @@ weights, which makes DESeq2 select GLM means even with this saturated design.
 estimation, before final Wald fitting. These references distinguish the two
 branches and cover all-zero expansion, dispersion estimates, and normalization.
 
-Regenerate with R 4.6.1 and DESeq2 1.52.0:
+Regenerate with R 4.6.2 and DESeq2 1.54.0:
 
 ```sh
 Rscript scripts/references/generate_gtex_auto_dispersion_reference.R
-cargo test -p rsdeseq2 --test auto_dispersion
+cargo test -p rsdeseq2 --test integration auto_dispersion::
 ```
 
 The full data provenance and GTEx source hash are recorded in the neighboring

@@ -1,5 +1,5 @@
 //! `DESeq(betaPrior = TRUE)` through `run` (hardening 4.3d), against R 4.6.2 /
-//! DESeq2 1.52.0 references from
+//! DESeq2 1.54.0 references from
 //! scripts/references/generate_beta_prior_references.R.
 
 use std::path::PathBuf;

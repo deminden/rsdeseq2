@@ -14,6 +14,7 @@ args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 out_root <- args[[1]]
 suppressPackageStartupMessages(library(DESeq2))
+stopifnot(packageVersion("DESeq2") == "1.54.0")
 
 write_tsv <- function(x, path) {
   write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")

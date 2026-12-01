@@ -5,7 +5,7 @@ samples from the public GTEx v8 gene-read matrix. The numeric design is
 `~ perm_block + condition`, with `conditionB` tested. Original sample IDs,
 condition labels and permutation blocks are retained.
 
-The full DESeq2 references were generated with R 4.6.1 and DESeq2 1.52.0,
+The current full reference was generated with R 4.6.2 and DESeq2 1.54.0,
 with parametric dispersions, no beta prior, no count replacement, Cook's
 cutoff disabled and independent filtering disabled. `source.json` records
 versions, source URLs, the upstream matrix hash and dimensions.
@@ -44,8 +44,9 @@ cargo test -p rsdeseq2 --test integration gtex_real_wald_parity::full_gtex_ \
 ```
 
 These checks fit every original gene and estimate normalization. The
-Parity workflow restores the full count and result tables from a pinned Git
-revision and verifies their SHA-256 hashes against the compact manifest. Run
+Parity workflow restores the count table from a pinned Git revision, expands
+the tracked reference archive and verifies both SHA-256 hashes against the
+compact manifest. Run
 the same staging command before generating the eleven benchmark contrasts.
 Contrast generation is documented in
 `docs/reports/gtex-native-wald-benchmark.md`. The compact fixed-dispersion test does not

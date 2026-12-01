@@ -13,6 +13,7 @@ stopifnot(length(args) == 1L)
 out <- args[[1]]
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 suppressPackageStartupMessages(library(DESeq2))
+stopifnot(packageVersion("DESeq2") == "1.54.0")
 src <- "crates/rsdeseq2/tests/data/gtex_v8_real_wald"
 counts <- as.matrix(read.delim(file.path(src, "counts.tsv"), row.names = 1, check.names = FALSE))
 meta <- read.delim(file.path(src, "sample_metadata.tsv"), row.names = 1, check.names = FALSE)

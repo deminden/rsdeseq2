@@ -1,6 +1,6 @@
 //! Reference breadth (hardening 6.6): `DESeq()` + `results()` defaults on
 //! three simulated shapes the GTEx panels do not cover, from R 4.6.2 /
-//! DESeq2 1.52.0 (scripts/references/generate_breadth_references.R):
+//! DESeq2 1.54.0 (scripts/references/generate_breadth_references.R):
 //!
 //! - `three_vs_three`: 1,999 genes x 6 samples, the smallest common design.
 //! - `sparse`: 983 genes x 48 cells, 40 % extra zeros, `sfType = "poscounts"`.
