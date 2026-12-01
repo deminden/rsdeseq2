@@ -24,6 +24,34 @@ the accepted proposal remain unchanged. The band is a conservative
 roundoff screen for the observed discrepancy. It does not bound every
 error in the likelihood or reproduce the reference's objective bits.
 
+## Fused log-gamma replay at the cutoff
+
+The R 4.6.2 arm64 observation evaluated both trial endpoints for 61
+samples. The uncentered Stirling log-gamma numerator differed from R's
+`lgamma` in 22 of 122 evaluations. The arguments and their natural
+logarithms agreed. At the same rounded logarithm, evaluating the
+leading product `(x - 0.5) ln(x)` and adding `ln(sqrt(2 pi))` with one
+binary64 rounding reproduced all 122 values. Continue to subtract `x`
+and add the correction in their existing order. The Stirling terms and
+the cutoff for the correction are unchanged.
+
+An independent grid from just above 10 to 2³⁰ used geometric spacing
+and count-plus-reciprocal shapes. The ordinary Portable evaluation
+matched 1,187 of 1,591 R observations. It matched 1,577 with the fused
+addition. With R's own logarithms as input, 1,588 matched. The remaining
+three values differed by two ULPs. [R probe](../../../scripts/provenance/probe_map_log_gamma.R)
+· [Observations](../observations/map_log_gamma_r462_arm64.tsv)
+
+For a short accepted MAP step with both endpoints on the uncentered
+branch and its ordinary gain within the existing cutoff band, evaluate
+the two posteriors with this fused addition. Check the original
+stopping rule on the replayed gain. A positive replayed gain below
+`dispTol` supports stopping at the current proposal. Keep the existing
+integrated-score check, and retain ordinary objective and score values
+for proposing and accepting steps. The extra evaluations are restricted
+to the existing roundoff band. Validate the observed routes and the
+near-cutoff panel before using this check in the released fitter.
+
 The DESeq2 1.54.0 stage replay for `unblocked_random_rep02` and
 `ENSG00000167580.7` found rounded gains of `9.990762919e-7` with DESeq2's
 inputs and `1.000240445e-6` with Rust's. The integrated gains were both

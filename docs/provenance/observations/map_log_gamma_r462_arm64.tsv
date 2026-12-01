@@ -1,0 +1,4 @@
+panel	observations	logarithms_equal	plain_portable_gamma_equal	fused_portable_gamma_equal	fused_with_r_log_equal
+blocked_map_trial	122	122	100	122	122
+independent_grid	1591	1574	1187	1577	1588
+independent_grid_at_least_10000	993	982	728	984	993
