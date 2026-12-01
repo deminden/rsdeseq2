@@ -123,7 +123,13 @@ pub(super) fn formula_design_with_column_order<'a>(
                 return Ok(());
             }
             if formula_contains_top_level(term, '^')? {
-                add_power_formula_term(term, &all_factors, &all_numeric_covariates, &mut state)?;
+                apply_power_formula_term(
+                    term,
+                    &all_factors,
+                    &all_numeric_covariates,
+                    &mut state,
+                    FormulaEdit::Add,
+                )?;
                 return Ok(());
             }
             if formula_contains_top_level(term, '(')? || formula_contains_top_level(term, ')')? {
@@ -132,11 +138,23 @@ pub(super) fn formula_design_with_column_order<'a>(
                 )));
             }
             if formula_contains_top_level(term, '/')? {
-                add_nested_formula_term(term, &all_factors, &all_numeric_covariates, &mut state)?;
+                apply_nested_formula_term(
+                    term,
+                    &all_factors,
+                    &all_numeric_covariates,
+                    &mut state,
+                    FormulaEdit::Add,
+                )?;
                 return Ok(());
             }
             if formula_contains_top_level(term, '*')? {
-                add_star_formula_term(term, &all_factors, &all_numeric_covariates, &mut state)?;
+                apply_star_formula_term(
+                    term,
+                    &all_factors,
+                    &all_numeric_covariates,
+                    &mut state,
+                    FormulaEdit::Add,
+                )?;
                 return Ok(());
             }
             if formula_contains_top_level(term, ':')? {

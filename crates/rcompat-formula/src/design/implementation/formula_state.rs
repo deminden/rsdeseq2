@@ -24,7 +24,13 @@ pub(super) fn remove_formula_term<'a>(
         return Ok(());
     }
     if formula_contains_top_level(term, '^')? {
-        remove_power_formula_term(term, factors, numeric_covariates, state)?;
+        apply_power_formula_term(
+            term,
+            factors,
+            numeric_covariates,
+            state,
+            FormulaEdit::Remove,
+        )?;
         return Ok(());
     }
     if formula_contains_top_level(term, '(')? || formula_contains_top_level(term, ')')? {
@@ -33,11 +39,23 @@ pub(super) fn remove_formula_term<'a>(
         )));
     }
     if formula_contains_top_level(term, '/')? {
-        remove_nested_formula_term(term, factors, numeric_covariates, state)?;
+        apply_nested_formula_term(
+            term,
+            factors,
+            numeric_covariates,
+            state,
+            FormulaEdit::Remove,
+        )?;
         return Ok(());
     }
     if formula_contains_top_level(term, '*')? {
-        remove_star_formula_term(term, factors, numeric_covariates, state)?;
+        apply_star_formula_term(
+            term,
+            factors,
+            numeric_covariates,
+            state,
+            FormulaEdit::Remove,
+        )?;
         return Ok(());
     }
     if formula_contains_top_level(term, ':')? {
@@ -47,118 +65,62 @@ pub(super) fn remove_formula_term<'a>(
     remove_main_formula_term(term, factors, numeric_covariates, state)
 }
 
-pub(super) fn add_star_formula_term<'a>(
-    term: &str,
-    factors: &'a [ExpandedFactorSpec<'a>],
-    numeric_covariates: &'a [ExpandedNumericSpec<'a>],
-    state: &mut ExpandedFormulaDesignState<'a>,
-) -> Result<(), Error> {
-    let pieces = split_formula_pieces(term, '*')?;
-    let alternatives = formula_piece_variable_alternatives(&pieces, factors, numeric_covariates)?;
-    for alternative in &alternatives {
-        for variable in alternative {
-            add_main_formula_term(
-                variable,
-                factors,
-                numeric_covariates,
-                &mut state.selected_factors,
-                &mut state.selected_numeric_covariates,
-            )?;
-        }
-    }
-    for left in 0..alternatives.len() {
-        for right in (left + 1)..alternatives.len() {
-            for left_variable in &alternatives[left] {
-                for right_variable in &alternatives[right] {
-                    if left_variable == right_variable {
-                        continue;
-                    }
-                    add_pairwise_formula_interaction(
-                        left_variable,
-                        right_variable,
-                        term,
-                        factors,
-                        numeric_covariates,
-                        state,
-                    )?;
-                }
-            }
-        }
-    }
-    for order in 3..=alternatives.len() {
-        for subset in formula_alternative_combinations(&alternatives, order)? {
-            for product in formula_variable_alternative_products(&subset)? {
-                if formula_variables_are_unique(&product) {
-                    add_higher_order_formula_interaction(
-                        &product,
-                        term,
-                        factors,
-                        numeric_covariates,
-                        state,
-                    )?;
-                }
-            }
-        }
-    }
-    Ok(())
+#[derive(Clone, Copy)]
+pub(super) enum FormulaEdit {
+    Add,
+    Remove,
 }
 
-pub(super) fn add_nested_formula_term<'a>(
+fn apply_formula_edit<'a>(
+    variables: &[&str],
     term: &str,
     factors: &'a [ExpandedFactorSpec<'a>],
     numeric_covariates: &'a [ExpandedNumericSpec<'a>],
     state: &mut ExpandedFormulaDesignState<'a>,
+    edit: FormulaEdit,
 ) -> Result<(), Error> {
-    let pieces = split_formula_pieces(term, '/')?;
-    let alternatives = formula_piece_variable_alternatives(&pieces, factors, numeric_covariates)?;
-    for variable in &alternatives[0] {
-        add_main_formula_term(
+    match (edit, variables) {
+        (FormulaEdit::Add, [variable]) => add_main_formula_term(
             variable,
             factors,
             numeric_covariates,
             &mut state.selected_factors,
             &mut state.selected_numeric_covariates,
-        )?;
-    }
-    for prefix_len in 2..=alternatives.len() {
-        for product in formula_variable_alternative_products(&alternatives[..prefix_len])? {
-            if !formula_variables_are_unique(&product) {
-                continue;
-            }
-            if product.len() == 2 {
-                add_pairwise_formula_interaction(
-                    product[0],
-                    product[1],
-                    term,
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            } else {
-                add_higher_order_formula_interaction(
-                    &product,
-                    term,
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            }
+        ),
+        (FormulaEdit::Remove, [variable]) => {
+            remove_main_formula_term(variable, factors, numeric_covariates, state)
+        }
+        (FormulaEdit::Add, [left, right]) => {
+            add_pairwise_formula_interaction(left, right, term, factors, numeric_covariates, state)
+        }
+        (FormulaEdit::Remove, [left, right]) => {
+            remove_pairwise_formula_interaction(left, right, factors, numeric_covariates, state)
+        }
+        (FormulaEdit::Add, _) => add_higher_order_formula_interaction(
+            variables,
+            term,
+            factors,
+            numeric_covariates,
+            state,
+        ),
+        (FormulaEdit::Remove, _) => {
+            remove_higher_order_formula_interaction(variables, factors, numeric_covariates, state)
         }
     }
-    Ok(())
 }
 
-pub(super) fn remove_star_formula_term<'a>(
+pub(super) fn apply_star_formula_term<'a>(
     term: &str,
     factors: &'a [ExpandedFactorSpec<'a>],
     numeric_covariates: &'a [ExpandedNumericSpec<'a>],
     state: &mut ExpandedFormulaDesignState<'a>,
+    edit: FormulaEdit,
 ) -> Result<(), Error> {
     let pieces = split_formula_pieces(term, '*')?;
     let alternatives = formula_piece_variable_alternatives(&pieces, factors, numeric_covariates)?;
     for alternative in &alternatives {
         for variable in alternative {
-            remove_main_formula_term(variable, factors, numeric_covariates, state)?;
+            apply_formula_edit(&[variable], term, factors, numeric_covariates, state, edit)?;
         }
     }
     for left in 0..alternatives.len() {
@@ -168,12 +130,13 @@ pub(super) fn remove_star_formula_term<'a>(
                     if left_variable == right_variable {
                         continue;
                     }
-                    remove_pairwise_formula_interaction(
-                        left_variable,
-                        right_variable,
+                    apply_formula_edit(
+                        &[left_variable, right_variable],
+                        term,
                         factors,
                         numeric_covariates,
                         state,
+                        edit,
                     )?;
                 }
             }
@@ -183,12 +146,7 @@ pub(super) fn remove_star_formula_term<'a>(
         for subset in formula_alternative_combinations(&alternatives, order)? {
             for product in formula_variable_alternative_products(&subset)? {
                 if formula_variables_are_unique(&product) {
-                    remove_higher_order_formula_interaction(
-                        &product,
-                        factors,
-                        numeric_covariates,
-                        state,
-                    )?;
+                    apply_formula_edit(&product, term, factors, numeric_covariates, state, edit)?;
                 }
             }
         }
@@ -196,59 +154,27 @@ pub(super) fn remove_star_formula_term<'a>(
     Ok(())
 }
 
-pub(super) fn remove_nested_formula_term<'a>(
+pub(super) fn apply_nested_formula_term<'a>(
     term: &str,
     factors: &'a [ExpandedFactorSpec<'a>],
     numeric_covariates: &'a [ExpandedNumericSpec<'a>],
     state: &mut ExpandedFormulaDesignState<'a>,
+    edit: FormulaEdit,
 ) -> Result<(), Error> {
     let pieces = split_formula_pieces(term, '/')?;
     let alternatives = formula_piece_variable_alternatives(&pieces, factors, numeric_covariates)?;
     for variable in &alternatives[0] {
-        remove_main_formula_term(variable, factors, numeric_covariates, state)?;
+        apply_formula_edit(&[variable], term, factors, numeric_covariates, state, edit)?;
     }
     for prefix_len in 2..=alternatives.len() {
         for product in formula_variable_alternative_products(&alternatives[..prefix_len])? {
             if !formula_variables_are_unique(&product) {
                 continue;
             }
-            if product.len() == 2 {
-                remove_pairwise_formula_interaction(
-                    product[0],
-                    product[1],
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            } else {
-                remove_higher_order_formula_interaction(
-                    &product,
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            }
+            apply_formula_edit(&product, term, factors, numeric_covariates, state, edit)?;
         }
     }
     Ok(())
-}
-
-pub(super) fn add_power_formula_term<'a>(
-    term: &str,
-    factors: &'a [ExpandedFactorSpec<'a>],
-    numeric_covariates: &'a [ExpandedNumericSpec<'a>],
-    state: &mut ExpandedFormulaDesignState<'a>,
-) -> Result<(), Error> {
-    apply_power_formula_term(term, factors, numeric_covariates, state, true)
-}
-
-pub(super) fn remove_power_formula_term<'a>(
-    term: &str,
-    factors: &'a [ExpandedFactorSpec<'a>],
-    numeric_covariates: &'a [ExpandedNumericSpec<'a>],
-    state: &mut ExpandedFormulaDesignState<'a>,
-) -> Result<(), Error> {
-    apply_power_formula_term(term, factors, numeric_covariates, state, false)
 }
 
 pub(super) fn apply_power_formula_term<'a>(
@@ -256,7 +182,7 @@ pub(super) fn apply_power_formula_term<'a>(
     factors: &'a [ExpandedFactorSpec<'a>],
     numeric_covariates: &'a [ExpandedNumericSpec<'a>],
     state: &mut ExpandedFormulaDesignState<'a>,
-    add: bool,
+    edit: FormulaEdit,
 ) -> Result<(), Error> {
     let pieces = split_formula_pieces(term, '^')?;
     if pieces.len() != 2 {
@@ -271,53 +197,7 @@ pub(super) fn apply_power_formula_term<'a>(
     check_power_expansion(variables.len(), max_order)?;
     for interaction_order in 1..=max_order {
         for product in formula_variable_combinations(&variables, interaction_order)? {
-            if product.len() == 1 {
-                if add {
-                    add_main_formula_term(
-                        product[0],
-                        factors,
-                        numeric_covariates,
-                        &mut state.selected_factors,
-                        &mut state.selected_numeric_covariates,
-                    )?;
-                } else {
-                    remove_main_formula_term(product[0], factors, numeric_covariates, state)?;
-                }
-            } else if product.len() == 2 {
-                if add {
-                    add_pairwise_formula_interaction(
-                        product[0],
-                        product[1],
-                        term,
-                        factors,
-                        numeric_covariates,
-                        state,
-                    )?;
-                } else {
-                    remove_pairwise_formula_interaction(
-                        product[0],
-                        product[1],
-                        factors,
-                        numeric_covariates,
-                        state,
-                    )?;
-                }
-            } else if add {
-                add_higher_order_formula_interaction(
-                    &product,
-                    term,
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            } else {
-                remove_higher_order_formula_interaction(
-                    &product,
-                    factors,
-                    numeric_covariates,
-                    state,
-                )?;
-            }
+            apply_formula_edit(&product, term, factors, numeric_covariates, state, edit)?;
         }
     }
     Ok(())
