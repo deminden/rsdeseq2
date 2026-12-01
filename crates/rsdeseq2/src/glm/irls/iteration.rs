@@ -11,6 +11,7 @@ pub(super) struct IrlsScratch {
     response: Vec<f64>,
     gamma_terms: Vec<f64>,
     coefficients: Vec<f64>,
+    previous_coefficients: Vec<f64>,
     least_squares: LeastSquaresScratch,
     covariance: CovarianceScratch,
 }
@@ -39,6 +40,7 @@ impl IrlsScratch {
             response: try_alloc_matrix(samples, 1, "IRLS response scratch")?,
             gamma_terms: try_alloc_matrix(samples, 1, "IRLS gamma term scratch")?,
             coefficients: try_zero_vector(coefficients, "IRLS coefficient scratch")?,
+            previous_coefficients: Vec::new(),
             least_squares: LeastSquaresScratch::default(),
             covariance: CovarianceScratch::default(),
         })
@@ -74,6 +76,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         response: z,
         gamma_terms,
         coefficients: beta,
+        previous_coefficients: previous_beta,
         least_squares,
         covariance: covariance_scratch,
     } = scratch;
@@ -99,14 +102,27 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         Some(log_nf),
         mu,
     )?;
-    let likelihood =
-        FixedDispersionLikelihood::new(count_row, dispersion, source_gene, gamma_terms);
+    let refine = input.options.precision == Precision::Converged;
+    let likelihood = FixedDispersionLikelihood::new(
+        count_row,
+        dispersion,
+        source_gene,
+        gamma_terms,
+        input.options.precision,
+    );
+    if refine && previous_beta.len() != beta.len() {
+        *previous_beta = try_zero_vector(beta.len(), "IRLS previous coefficient scratch")?;
+    }
     let mut dev_old = 0.0;
     let mut iter = 0_usize;
     let mut converged = false;
+    let mut refinement = CoefficientRefinement::default();
 
     for t in 0..input.options.maxit {
         iter += 1;
+        if refine {
+            previous_beta.copy_from_slice(beta);
+        }
         working_weights_into(mu, dispersion, weight_row, w)?;
         working_response_into(mu, nf, y, Some(log_nf), z)?;
         if !solve_weighted_least_squares(
@@ -141,13 +157,43 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             iter = input.options.maxit;
             break;
         };
-        if t > 0 && conv_test < input.options.beta_tol {
+        let deviance_passed = t > 0 && conv_test < input.options.beta_tol;
+        let should_stop = if refine {
+            refinement.finished(deviance_passed, previous_beta, beta)
+        } else {
+            deviance_passed
+        };
+        if should_stop {
             converged = true;
             break;
         }
         dev_old = dev;
     }
 
+    if refine
+        && converged
+        && refine_small_coefficients(
+            BetaOptimInput {
+                x: input.x,
+                counts: count_row,
+                nf,
+                dispersion,
+                weights: weight_row,
+                ridge_lambda: input.ridge_lambda,
+            },
+            input.options.min_mu,
+            beta,
+        )?
+    {
+        fitted_mu_into(
+            input.x,
+            beta,
+            nf,
+            Some(input.options.min_mu),
+            Some(log_nf),
+            mu,
+        )?;
+    }
     working_weights_into(mu, dispersion, weight_row, w)?;
     let covariance = covariance_and_hat_diagonal(
         covariance_scratch,
@@ -205,4 +251,33 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             input.options.force_optim,
         ),
     })
+}
+
+#[derive(Default)]
+struct CoefficientRefinement {
+    best_step: Option<f64>,
+    without_improvement: usize,
+}
+
+impl CoefficientRefinement {
+    fn finished(&mut self, deviance_passed: bool, previous: &[f64], next: &[f64]) -> bool {
+        if self.best_step.is_none() && !deviance_passed {
+            return false;
+        }
+        let mut step: f64 = 0.0;
+        let mut within_rounding = true;
+        for (&old, &new) in previous.iter().zip(next) {
+            let change = (new - old).abs();
+            step = step.max(change);
+            let scale = old.abs().max(new.abs());
+            within_rounding &= change <= 8.0 * (scale.next_up() - scale);
+        }
+        if self.best_step.is_none_or(|best| step < best) {
+            self.best_step = Some(step);
+            self.without_improvement = 0;
+        } else {
+            self.without_improvement += 1;
+        }
+        within_rounding || self.without_improvement >= 2
+    }
 }

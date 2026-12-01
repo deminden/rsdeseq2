@@ -1,20 +1,8 @@
 //! Fixed Cook's F quantile from a stable beta-logistic density.
 use super::gamma::{chi_square_quantile, log1pmx, stirling_correction};
 use super::quadrature::integrate_positive_tail;
+use crate::math::elementary::expm1mx;
 use crate::numeric::math::ProfileMath;
-
-fn expm1mx(x: f64) -> f64 {
-    let mut term = 0.5 * x * x;
-    let mut sum = term;
-    for k in 2..128 {
-        term *= x / (f64::from(k) + 1.0);
-        sum += term;
-        if term.abs() <= sum.abs() * f64::EPSILON {
-            break;
-        }
-    }
-    sum
-}
 
 fn logistic_loss(y: f64, p: f64) -> f64 {
     if y.abs() < 0.1 {

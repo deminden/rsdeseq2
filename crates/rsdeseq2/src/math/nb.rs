@@ -3,8 +3,10 @@
 use crate::errors::{DeseqError, NegativeBinomialStage, invalid_dimensions, validate_matrix_shape};
 use crate::matrix::{CountMatrix, RowMajorMatrix, try_alloc_matrix};
 use crate::numeric::checked;
+use crate::numeric::gamma_difference::ln_gamma_diff;
 use crate::numeric::math::ProfileMath;
 use crate::numeric::special::ln_gamma;
+use crate::options::Precision;
 
 /// Negative-binomial log PMF using DESeq2's `mu` and dispersion parameterization.
 ///
@@ -52,6 +54,7 @@ impl<'a> FixedDispersionLikelihood<'a> {
         dispersion: f64,
         gene: usize,
         gamma_terms: &'a mut Vec<f64>,
+        precision: Precision,
     ) -> Self {
         let size = dispersion.recip();
         let gamma_size = ln_gamma(size);
@@ -59,6 +62,9 @@ impl<'a> FixedDispersionLikelihood<'a> {
         gamma_terms.clear();
         gamma_terms.extend(counts.iter().copied().map(|count| {
             let y = f64::from(count);
+            if precision == Precision::Converged {
+                return ln_gamma_diff(size, count) - ln_gamma(y + 1.0);
+            }
             // Preserve both subtractions before the mean-dependent terms.
             let gamma_y_size = if count == 0 {
                 gamma_size

@@ -25,6 +25,7 @@ use crate::matrix::{
     try_alloc_matrix, try_dense_from_row_major, try_filled_vec, try_zero_matrix, try_zero_vector,
 };
 use crate::normalization::Offsets;
+use crate::options::Precision;
 
 /// Internal retention policy for the same fitted model and fallback rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -100,6 +101,8 @@ pub enum IrlsSolver {
 /// Options for the initial fixed-dispersion IRLS implementation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IrlsOptions {
+    /// Convergence policy for the coefficient fit.
+    pub precision: Precision,
     /// Convergence tolerance matching DESeq2's `betaTol` criterion.
     pub beta_tol: f64,
     /// Maximum IRLS iterations.
@@ -133,6 +136,7 @@ impl Default for IrlsOptions {
     fn default() -> Self {
         let inv_ln2 = std::f64::consts::LOG2_E;
         Self {
+            precision: Precision::Compatible,
             beta_tol: 1e-8,
             maxit: 100,
             min_mu: 0.5,
@@ -731,6 +735,12 @@ use fallback::*;
 #[path = "irls/objective.rs"]
 mod objective;
 use objective::*;
+
+mod newton;
+use newton::polish_beta_log2;
+
+mod refine_coefficients;
+use refine_coefficients::refine_small_coefficients;
 
 // Projected-gradient convergence and checked arithmetic.
 #[path = "irls/arithmetic.rs"]

@@ -59,7 +59,7 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
         } else {
             objective.value(&beta_start)?
         };
-        let output = minimize_beta_log2(
+        let mut output = minimize_beta_log2(
             &mut objective,
             &beta_start,
             (lower, upper),
@@ -67,6 +67,17 @@ pub(super) fn refit_optim_fallback_rows<const SELECTED: bool>(
             input.options.r_optim_compat,
             &mut stencil,
         )?;
+        if input.options.precision == Precision::Converged {
+            polish_beta_log2(
+                &mut objective,
+                &mut output,
+                (lower, upper),
+                input.options.optim_maxit,
+            )?;
+            if input.options.r_optim_compat {
+                output.value = beta_log2_r_objective(&beta_input, &output.parameters)?;
+            }
+        }
         let final_gradient = objective.gradient(&output.parameters)?;
         let final_gradient_norm =
             projected_gradient_norm(&output.parameters, final_gradient, lower, upper)

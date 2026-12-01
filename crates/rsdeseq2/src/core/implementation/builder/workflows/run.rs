@@ -97,11 +97,14 @@ impl DeseqBuilder {
     pub fn run(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
         self.in_pool(|| {
             validate_analysis(analysis)?;
-            if self.gene_wise_dispersion_options.precision == analysis.precision {
+            if self.gene_wise_dispersion_options.precision == analysis.precision
+                && self.irls_options.precision == analysis.precision
+            {
                 self.run_validated(analysis)
             } else {
                 let mut builder = self.clone();
                 builder.gene_wise_dispersion_options.precision = analysis.precision;
+                builder.irls_options.precision = analysis.precision;
                 builder.run_validated(analysis)
             }
         })

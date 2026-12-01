@@ -105,3 +105,7 @@ path = "tools/validation/probe_precision_stages.rs"
 [[example]]
 name = "probe_dispersion_roots"
 path = "tools/validation/probe_dispersion_roots.rs"
+
+[[example]]
+name = "probe_glm_precision"
+path = "tools/validation/probe_glm_precision.rs"

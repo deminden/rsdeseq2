@@ -60,6 +60,14 @@ impl BetaObjective<'_, '_> {
         self.value(beta)?;
         Ok(&self.scratch.gradient)
     }
+
+    pub(super) fn derivatives(
+        &mut self,
+        beta: &[f64],
+    ) -> Result<(&[f64], &DenseMatrix), DeseqError> {
+        self.value(beta)?;
+        Ok((&self.scratch.gradient, &self.scratch.hessian))
+    }
 }
 
 #[cfg(test)]
