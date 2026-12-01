@@ -3,7 +3,7 @@
 args <- commandArgs(TRUE)
 if (length(args) != 1L || file.exists(args[[1L]])) stop('usage: FRESH_OUTPUT_JSON')
 stopifnot(as.character(getRversion()) == '4.6.2',
-  as.character(packageVersion('DESeq2')) == '1.52.0',
+  as.character(packageVersion('DESeq2')) == '1.54.0',
   as.character(packageVersion('ashr')) == '2.2.63',
   as.character(packageVersion('mixsqp')) == '0.3.54')
 bits <- function(v) lapply(as.numeric(v), function(x) {

@@ -4,6 +4,10 @@
 # A generator of "-" means the file has no generator; the note says why.
 # Checked by scripts/tests/test_reference_manifest.py.
 pattern	generator	check	note
+crates/rcompat-numeric/tests/data/gamma_differences.tsv	scripts/oracle/gamma_differences.py	cargo test --locked -p rcompat-numeric --test gamma_differences	Arbitrary-precision gamma-family differences.
+crates/rcompat-numeric/tests/data/log_probability_oracle.tsv	scripts/oracle/log_probabilities.py	cargo test --locked -p rcompat-numeric --test log_probabilities	Arbitrary-precision distribution log tails.
+crates/rcompat-shrinkage/tests/data/truncated_normal_moments.tsv	scripts/oracle/truncated_normal_moments.py	cargo test --locked -p rcompat-shrinkage --lib truncated_standard::	Arbitrary-precision truncated Gaussian moments.
+crates/rsdeseq2/tests/data/converged_apeglm_oracle.tsv	scripts/oracle/negative_binomial_posterior.py	cargo test --locked -p rsdeseq2 --test integration converged_negative_binomial_posteriors	Arbitrary-precision posterior modes and Laplace standard deviations.
 crates/rsdeseq2/tests/data/README.md	-	-	index of this directory
 crates/rsdeseq2/tests/data/cli_help/*.txt	crates/rsdeseq2/tests/cli_help.rs	cargo test --locked -p rsdeseq2 --test integration cli_help::	written by the test itself with RSDESEQ2_UPDATE_HELP=1
 crates/rsdeseq2/tests/data/breadth/*/reference_results_beta_prior.tsv	scripts/references/generate_beta_prior_references.R	cargo test --locked -p rsdeseq2 --test integration beta_prior_run::	-

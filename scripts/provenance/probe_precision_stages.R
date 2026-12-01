@@ -6,7 +6,7 @@ if (length(args) != 3L) {
     stop("usage: Rscript probe_precision_stages.R CONTRAST_DIR PANEL_TSV OUTPUT_DIR")
 }
 suppressPackageStartupMessages(library(DESeq2))
-stopifnot(as.character(packageVersion("DESeq2")) == "1.52.0")
+stopifnot(as.character(packageVersion("DESeq2")) == "1.54.0")
 
 input <- normalizePath(args[[1L]], mustWork = TRUE)
 output <- args[[3L]]

@@ -79,11 +79,11 @@ def download_source(row, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', type=Path, default=ROOT/'config/r-reference/r-reference-sources-2026-10-29.tsv')
+    parser.add_argument('--manifest', type=Path, default=ROOT/'config/r-reference/r-reference-sources-2026-12-01.tsv')
     parser.add_argument('--cache', type=Path, default=ROOT/'results/r-reference-sources')
     parser.add_argument('--library', type=Path, default=ROOT/'results/r-reference-library')
     parser.add_argument('--rscript', default=shutil.which('Rscript'))
-    parser.add_argument('--environment', type=Path, default=ROOT/'config/r-reference/r-reference-environment-2026-10-29.json')
+    parser.add_argument('--environment', type=Path, default=ROOT/'config/r-reference/r-reference-environment-2026-12-01.json')
     parser.add_argument('--check-installed', action='store_true')
     args = parser.parse_args()
     if not args.rscript:

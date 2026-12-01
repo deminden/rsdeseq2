@@ -147,7 +147,7 @@ fitting, these are used when normalization factors are absent.}
 \code{counts}; these preempt size factors in high-level fitting.}
 \item{weights}{Optional finite non-negative observation-weight matrix for base
 metadata or high-level fitting.}
-\item{precision}{Compatible targets DESeq2 1.52.0 stopping rules. Converged
+\item{precision}{Compatible targets DESeq2 1.54.0 stopping rules. Converged
 uses tighter numerical convergence for the fitted equations.}
 \item{minReplicatesForReplace}{Minimum replicates per design cell required for
 Cook's count replacement and refitting. Must be at least 3; set to \code{Inf}

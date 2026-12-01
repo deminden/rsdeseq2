@@ -2,7 +2,7 @@
 # Reference-side process benchmark; never used by the Rust runtime.
 args <- commandArgs(TRUE)
 suppressPackageStartupMessages({library(DESeq2); library(S4Vectors)})
-stopifnot(as.character(packageVersion("DESeq2")) == "1.52.0")
+stopifnot(as.character(packageVersion("DESeq2")) == "1.54.0")
 if (identical(args, "--provenance")) {
   writeLines(capture.output(sessionInfo()))
   quit(save="no")

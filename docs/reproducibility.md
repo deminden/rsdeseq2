@@ -2,9 +2,9 @@
 
 ## Reference environment
 
-Use `deseq2-r462-native`: R 4.6.2, DESeq2 1.52.0, apeglm 1.34.0 and ashr
-2.2-63. The [environment lock](../config/r-reference/r-reference-environment-2026-10-29.json)
-records compiler/BLAS settings; the [source lock](../config/r-reference/r-reference-sources-2026-10-29.tsv)
+Use R 4.6.2, DESeq2 1.54.0, apeglm 1.34.0 and ashr
+2.2-63. The [environment lock](../config/r-reference/r-reference-environment-2026-12-01.json)
+records compiler/BLAS settings; the [source lock](../config/r-reference/r-reference-sources-2026-12-01.tsv)
 pins all 82 non-base R packages by version, URL and SHA-256.
 
 ```sh

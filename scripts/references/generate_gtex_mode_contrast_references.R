@@ -3,7 +3,7 @@ args <- commandArgs(TRUE)
 if (length(args) != 1L) stop("usage: Rscript generate_references.R CONTRAST_DIR")
 d <- normalizePath(args[[1]], mustWork=TRUE)
 suppressPackageStartupMessages({library(DESeq2); library(S4Vectors)})
-stopifnot(as.character(packageVersion("DESeq2")) == "1.52.0")
+stopifnot(as.character(packageVersion("DESeq2")) == "1.54.0")
 ct <- read.delim(file.path(d,"counts.tsv"),check.names=FALSE)
 ds <- read.delim(file.path(d,"design_matrix.tsv"),check.names=FALSE)
 cm <- as.matrix(ct[,-1,drop=FALSE]); storage.mode(cm)<-"integer"; rownames(cm)<-ct[[1]]

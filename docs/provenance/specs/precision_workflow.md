@@ -1,6 +1,6 @@
 # Specification for the GTEx stage replay
 
-The three-way scoreboard compares Portable rsdeseq2, DESeq2 1.52.0 and
+The current three-way scoreboard compares Portable rsdeseq2, DESeq2 1.54.0 and
 the independent oracle on the frozen eleven-contrast GTEx panel. It uses
 the data and arithmetic of [the conditional oracle](precision_oracle.md)
 and [the error summaries](precision_metrics.md).

@@ -148,8 +148,8 @@ workflows.
 
 ## Validation and Performance
 
-Compatible mode in 0.8.0 targets DESeq2 1.52.0. The comparison with
-1.54.0 is advisory. [Cook's replacement comparison](docs/reports/cooks-reference-versions-0.8.0.md)
+Compatible mode in 0.8.0 targets the current stable DESeq2 release,
+1.54.0 in Bioconductor 3.24. [DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
 
 The 0.7.0 Portable profile was compared with the frozen DESeq2 1.52.0
 reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The runs

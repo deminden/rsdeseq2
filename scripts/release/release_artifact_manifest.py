@@ -55,8 +55,8 @@ def main():
         data = dict(source_commit=source_identity(), trigger_sha=os.environ.get('GITHUB_SHA', source_identity()),
                     release_tag=os.environ.get('GITHUB_REF_NAME'), files=files,
                     rustc=subprocess.check_output(['rustc','--version'], text=True).strip(),
-                    r_reference_lock_sha256=source_file_sha256('config/r-reference/r-reference-sources-2026-10-29.tsv'),
-                    r_reference_environment_sha256=source_file_sha256('config/r-reference/r-reference-environment-2026-10-29.json'),
+                    r_reference_lock_sha256=source_file_sha256('config/r-reference/r-reference-sources-2026-12-01.tsv'),
+                    r_reference_environment_sha256=source_file_sha256('config/r-reference/r-reference-environment-2026-12-01.json'),
                     required_checks=['rust','r-reference','frozen-parity','msrv'])
         path.write_text(json.dumps(data, indent=2, sort_keys=True)+'\n')
     else:
@@ -65,9 +65,9 @@ def main():
             raise ValueError('Validated artifacts belong to a different source revision')
         if data['release_tag'] != os.environ.get('GITHUB_REF_NAME'):
             raise ValueError('Validated artifacts belong to a different release tag')
-        if data['r_reference_lock_sha256'] != source_file_sha256('config/r-reference/r-reference-sources-2026-10-29.tsv'):
+        if data['r_reference_lock_sha256'] != source_file_sha256('config/r-reference/r-reference-sources-2026-12-01.tsv'):
             raise ValueError('R reference source lock changed')
-        if data['r_reference_environment_sha256'] != source_file_sha256('config/r-reference/r-reference-environment-2026-10-29.json'):
+        if data['r_reference_environment_sha256'] != source_file_sha256('config/r-reference/r-reference-environment-2026-12-01.json'):
             raise ValueError('R reference environment changed')
         check_files(root, data['files'])
     print('Release artifact identities verified.')

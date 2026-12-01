@@ -17,7 +17,7 @@ cpp11	0.5.5	https://cran.r-project.org/src/contrib/cpp11_0.5.5.tar.gz	72486beb06
 crayon	1.5.3	https://cran.r-project.org/src/contrib/crayon_1.5.3.tar.gz	3e74a0685541efb5ea763b92cfd5c859df71c46b0605967a0b5dbb7326e9da69	
 DelayedArray	0.38.2	https://bioconductor.org/packages/3.23/bioc/src/contrib/DelayedArray_0.38.2.tar.gz	d9d3195f8f8e3ddf4aa9a47ac149413dc226761377e34d9320d09cbe8cefe3fd	Matrix;BiocGenerics;MatrixGenerics;S4Vectors;IRanges;S4Arrays;SparseArray
 desc	1.4.3	https://cran.r-project.org/src/contrib/desc_1.4.3.tar.gz	54468da73dd78fc9e7c565c41cfe3331802c2134b2e61a9ad197215317092f26	cli;R6
-DESeq2	1.52.0	https://bioconductor.org/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz	8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984	S4Vectors;IRanges;GenomicRanges;SummarizedExperiment;BiocGenerics;Biobase;BiocParallel;matrixStats;locfit;ggplot2;Rcpp;MatrixGenerics;RcppArmadillo
+DESeq2	1.54.0	https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.0.tar.gz	52d5cb085f4e8d91b6e5c9c1c3abf7962c2d20f804a70f49c78a56ff9c761c1c	S4Vectors;IRanges;GenomicRanges;SummarizedExperiment;BiocGenerics;Biobase;BiocParallel;matrixStats;locfit;ggplot2;Rcpp;MatrixGenerics;RcppArmadillo
 diffobj	0.3.9	https://cran.r-project.org/src/contrib/diffobj_0.3.9.tar.gz	ac5502b9fb37b28dd2cd09061a0a973e7eeea66997b87a7f76f006499e5693bd	crayon
 emdbook	1.3.14	https://cran.r-project.org/src/contrib/emdbook_1.3.14.tar.gz	afca37687ff6ce9d93812ced12b3cd7627635a8654e2ee52ab7082e82cb0a0a2	MASS;lattice;plyr;coda;bbmle
 etrunct	0.1	https://cran.r-project.org/src/contrib/etrunct_0.1.tar.gz	19b36c739e382be2f19bdbe4107337935d52a1ab8eb301326612318afdfbca2b	

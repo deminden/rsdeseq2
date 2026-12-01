@@ -30,6 +30,5 @@ replacement. The specific upstream fitting decision remains undetermined.
 
 The macOS comparison uses the prebuilt DESeq2 1.54.0 arm64 package
 and resolves its runtime library references against the same
-R 4.6.2 and BLAS used for 1.52.0. Compatible targets DESeq2 1.52.0.
-The 1.54.0 lane is advisory.
+R 4.6.2 and BLAS used for 1.52.0. Compatible targets DESeq2 1.54.0.
 [Bioconductor package information](https://bioconductor.org/packages/3.24/bioc/html/DESeq2.html)
