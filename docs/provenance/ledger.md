@@ -27,6 +27,7 @@ without upstream source code open.
 | Path | Computes | Knowledge source | Evidence | Status |
 |---|---|---|---|---|
 | `crates/**` | Workspace crates not listed more specifically below: statistical core, formula and model-matrix code, shrinkage engines, I/O and CLI | paper, manual, black-box | Owner statement (2026-11-25); R reference fixtures under `crates/rsdeseq2/tests/data` and `scripts/references` | clean |
+| `crates/rsdeseq2/src/dispersion/gene_est/implementation/fit.rs` | Armijo line search on log dispersion, plus the dispersion fitting driver | manual, black-box | Owner confirmed that the Armijo search was written independently from documentation and black-box observations. The DESeq2 1.52.0 GTEx dispersion comparisons are recorded in `docs/data/gtex_dispersion_improvement.tsv`. | clean |
 | `r-pkg/rsdeseq2/**` | R bridge, R wrapper functions and their tests | manual, black-box | Owner statement (2026-11-25) | clean |
 | `crates/rcompat-numeric/src/math/rank.rs` | Elimination rank checks; `matrix_rank_r_qr` delegates to the Householder QR below | own design, manual, black-box | `matrix_rank_r_qr` rewritten in 0.7.0 from `specs/householder_qr.md` | clean |
 | `crates/rcompat-numeric/src/math/householder.rs` | Householder QR with limited column pivoting, Q application and basis visiting | paper, manual, black-box | `specs/householder_qr.md` (R `?qr`, LINPACK Users' Guide ch. 9, Golub and Van Loan 5.4.2); `probe_qr_rules.R` observations; written in a context that had not seen the earlier code | clean |

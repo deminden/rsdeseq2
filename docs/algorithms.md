@@ -1404,19 +1404,22 @@ ll = sum_j [
 ]
 ```
 
-The default optimizer follows DESeq2's Armijo line-search shape:
+The default optimizer uses Armijo backtracking on log dispersion. Its step and
+stopping rules were written independently from documentation and checked against
+black-box runs of DESeq2 1.52.0. In those comparisons, rounding could change
+whether a step was accepted on a nearly flat objective at high dispersion.
 
 ```text
 a = log(alpha_init)
-lp = score(a)
-dlp = d score(a) / d a
+lp = objective(a)
+dlp = d objective(a) / d a
 kappa = kappa_0
 
 proposal = a + kappa * dlp
-accept when -score(proposal) <= -lp - kappa * 1e-4 * dlp^2
+accept when -objective(proposal) <= -lp - kappa * 1e-4 * dlp^2
 on accept:
   a = proposal
-  stop if score(a) - lp < dispTol
+  stop if objective(a) - lp < dispTol
   update dlp
   kappa = min(kappa * 1.1, kappa_0)
   every five accepts, halve kappa

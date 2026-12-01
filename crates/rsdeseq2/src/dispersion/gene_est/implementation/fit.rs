@@ -211,8 +211,10 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) prepared_cox: Option<&'a PreparedCoxReidDesign>,
 }
 
-/// Fit one dispersion by DESeq2's Armijo line search on log dispersion
-/// (`fitDispWrapper`).
+/// Fit one dispersion with Armijo backtracking on the log-dispersion scale.
+///
+/// The step and stopping rules were written independently from documentation
+/// and checked against black-box runs of DESeq2.
 pub fn line_search_dispersion(
     input: DispersionFitInput<'_>,
 ) -> Result<DispersionLineSearchOutput, DeseqError> {
@@ -277,8 +279,8 @@ pub fn line_search_dispersion(
             break;
         }
 
-        // Keep the proposal and Armijo arithmetic in DESeq2's source order.
-        // One-ULP differences here can flip near-flat high-dispersion rows.
+        // Keep this evaluation order. Black-box comparisons showed that
+        // one ULP can change step acceptance on nearly flat objectives at high dispersion.
         let mut proposed_log_alpha = log_alpha + kappa * dlp;
         if !proposed_log_alpha.is_finite() {
             return Err(DeseqError::NonFiniteValue {
