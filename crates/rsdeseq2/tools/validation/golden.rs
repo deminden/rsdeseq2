@@ -8,6 +8,7 @@
 //! cargo run --release --locked -p rsdeseq2 --example golden -- --check
 //! cargo run --release --locked -p rsdeseq2 --example golden -- --write
 //! cargo run --release --locked -p rsdeseq2 --example golden -- --check --case pasilla
+//! cargo golden --check --converged
 //! GOLDEN_DUMP=1 cargo golden --write --manifest /tmp/values.tsv
 //! ```
 //!
@@ -54,7 +55,7 @@ use rsdeseq2::independent_filtering::IndependentFilteringOutput;
 use rsdeseq2::io::{read_count_matrix_tsv, read_design_matrix_tsv, read_size_factors_tsv};
 use rsdeseq2::matrix::{MatrixOrder, MatrixView, RowMajorMatrix};
 use rsdeseq2::normalization::Offsets;
-use rsdeseq2::options::{FitType, SizeFactorMethod};
+use rsdeseq2::options::{FitType, Precision, SizeFactorMethod};
 use rsdeseq2::results::{DeseqResultRow, DeseqResults};
 use rsdeseq2::shrinkage::{
     AdaptiveShrinkageQuery, AdaptiveShrinkageResult, LocationShrinkage, LocationShrinkageOptions,
@@ -875,12 +876,54 @@ fn base_builder(threads: usize) -> DeseqBuilder {
     DeseqBuilder::new().threads(threads)
 }
 
-fn run_input(input: &Input, threads: usize, out: &mut CaseResult) -> Result<(), Box<dyn Error>> {
+fn run_input(
+    input: &Input,
+    threads: usize,
+    converged: bool,
+    out: &mut CaseResult,
+) -> Result<(), Box<dyn Error>> {
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    pool.install(|| run_input_in_pool(input, threads, out))
-        .map_err(|error| error.to_string().into())
+    pool.install(|| {
+        if converged {
+            run_converged_input(input, threads, out)
+        } else {
+            run_input_in_pool(input, threads, out)
+        }
+    })
+    .map_err(|error| error.to_string().into())
+}
+
+fn run_converged_input(
+    input: &Input,
+    threads: usize,
+    out: &mut CaseResult,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let builder = || base_builder(threads).fit_type(input.primary_fit_type);
+    let analysis = Analysis::new(&input.counts, &input.design)
+        .precision(Precision::Converged)
+        .log_probabilities(true);
+    let wald = builder().run(&analysis).and_then(results_pair)?;
+    let lrt = builder()
+        .run(&analysis.lrt(&input.reduced))
+        .and_then(results_pair)?;
+    let weighted = builder()
+        .observation_weights(observation_weights(&input.counts)?)
+        .run(&analysis)
+        .and_then(results_pair)?;
+    for (workflow, (fit, results)) in [("wald", wald), ("lrt", lrt), ("wald_weights", weighted)] {
+        let mut fields = Fields::default();
+        put_fit(&mut fields, "fit", &fit);
+        put_results(&mut fields, "results", &results);
+        for (field, hash) in fields.entries {
+            out.insert(
+                format!("{}\t{workflow}\t{threads}\t{field}", input.name),
+                hash,
+            );
+        }
+    }
+    Ok(())
 }
 
 fn run_input_in_pool(
@@ -1088,8 +1131,10 @@ fn profile() -> &'static str {
     rsdeseq2::numeric_profile().name()
 }
 
-fn manifest_path() -> PathBuf {
-    let name = if rsdeseq2::numeric_profile() == rsdeseq2::NumericProfile::Portable {
+fn manifest_path(converged: bool) -> PathBuf {
+    let name = if converged {
+        "portable-converged.tsv".to_owned()
+    } else if rsdeseq2::numeric_profile() == rsdeseq2::NumericProfile::Portable {
         format!("{}.tsv", profile())
     } else {
         format!(
@@ -1136,18 +1181,21 @@ fn parse(text: &str) -> Result<CaseResult, Box<dyn Error>> {
 
 struct Args {
     write: bool,
+    converged: bool,
     only: Option<String>,
     manifest: PathBuf,
 }
 
 fn args() -> Result<Args, Box<dyn Error>> {
     let mut mode = None;
+    let mut converged = false;
     let mut only = None;
     let mut manifest = None;
     let mut profile = rsdeseq2::NumericProfile::Portable;
     let mut iter = std::env::args().skip(1);
     while let Some(arg) = iter.next() {
         match arg.as_str() {
+            "--converged" => converged = true,
             "--check" | "--write" => {
                 if mode.replace(arg.clone()).is_some() {
                     return Err("choose one of --check or --write".into());
@@ -1165,14 +1213,16 @@ fn args() -> Result<Args, Box<dyn Error>> {
             other => return Err(format!("unknown argument {other}").into()),
         }
     }
-    let mode = mode.ok_or(
-        "usage: golden (--check | --write) [--case INPUT] [--manifest PATH] [--profile NAME]",
-    )?;
+    let mode = mode.ok_or("usage: golden (--check | --write) [--converged | --case INPUT] [--manifest PATH] [--profile NAME]")?;
+    if converged && (only.is_some() || profile != rsdeseq2::NumericProfile::Portable) {
+        return Err("the Converged panel uses the compact input and the Portable profile".into());
+    }
     rsdeseq2::set_numeric_profile(profile)?;
     Ok(Args {
         write: mode == "--write",
+        converged,
         only,
-        manifest: manifest.unwrap_or_else(manifest_path),
+        manifest: manifest.unwrap_or_else(|| manifest_path(converged)),
     })
 }
 
@@ -1180,12 +1230,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = args()?;
     let mut actual = CaseResult::new();
     for input in inputs()? {
-        if args.only.as_deref().is_some_and(|only| only != input.name) {
+        if (args.converged && input.name != "gtex_compact")
+            || args.only.as_deref().is_some_and(|only| only != input.name)
+        {
             continue;
         }
         for threads in THREADS {
             let start = std::time::Instant::now();
-            run_input(&input, threads, &mut actual)?;
+            run_input(&input, threads, args.converged, &mut actual)?;
             eprintln!(
                 "golden: {} threads={threads} {:.2}s",
                 input.name,

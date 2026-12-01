@@ -68,6 +68,9 @@ python3 scripts/validation/check_provenance.py   # every provenance statement ha
 Use the default test profile for routine checks. For optimized local
 checks, the `local` profile disables LTO and uses 16 codegen units.
 `cargo golden --check` uses that profile and selects Portable arithmetic.
+`cargo golden --check --converged` also checks the compact GTEx Wald, LRT
+and weighted Wald workflows at one and four workers. The release target
+checks run both Portable panels on each supported platform.
 The optional `--profile r-host` selects the local R-maths profile for
 diagnostic runs. Use `--release` for release
 panels and matched benchmarks. Limit `CARGO_BUILD_JOBS` if parallel

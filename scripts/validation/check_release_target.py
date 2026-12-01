@@ -20,13 +20,6 @@ RELEASE_TESTS = (
     'posterior_rng', 'regression_method_policy', 'regression_posterior',
     'formula_fitting', 'tsv_readers',
 )
-# Host R golden manifests exist only where an R profile reproduces a recorded
-# host R build: macOS arm64. Other targets check the portable manifest.
-HOST_GOLDEN_TARGETS = {
-    'aarch64-apple-darwin',
-}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True)
@@ -54,11 +47,10 @@ def main():
         ['cargo', 'run', *build, '--example', 'golden', '--', '--check'],
         cwd=ROOT, check=True, env=portable_env,
     )
-    if args.target in HOST_GOLDEN_TARGETS:
-        subprocess.run(
-            ['cargo', 'run', *build, '--example', 'golden', '--', '--check'],
-            cwd=ROOT, check=True, env=host_env,
-        )
+    subprocess.run(
+        ['cargo', 'run', *build, '--example', 'golden', '--', '--check', '--converged'],
+        cwd=ROOT, check=True, env=portable_env,
+    )
 
 
 if __name__ == '__main__':
