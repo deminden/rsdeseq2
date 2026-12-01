@@ -100,7 +100,7 @@ include [third-party notices][notices] for their dependencies.
 
 [analysis]: https://github.com/deminden/rsdeseq2/blob/main/docs/design/run-entry-point.md
 [api]: https://docs.rs/rsdeseq2
-[benchmark]: https://github.com/deminden/rsdeseq2/blob/main/README.md#single-worker-benchmark
+[benchmark]: https://github.com/deminden/rsdeseq2/blob/main/README.md#release-build-benchmark
 [cli]: https://github.com/deminden/rsdeseq2/blob/main/docs/cli.md
 [compatibility]: https://github.com/deminden/rsdeseq2/blob/main/docs/compatibility.md
 [issues]: https://github.com/deminden/rsdeseq2/issues

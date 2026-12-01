@@ -161,16 +161,14 @@ absolute differences across the eleven contrasts.
 
 [Per-contrast precision measurements](docs/data/precision_1.54.0_compatible.tsv)
 
-### Single-worker benchmark
+### Release-build benchmark
 
-The paired Portable Compatible benchmark across the eleven full GTEx
-contrasts finished in 39.82 seconds after moving per-sample dispersion
-and IRLS arithmetic checks out of the hot loops. The preceding build
-took 42.00 seconds. The totals sum the median wall time over three
-alternating pairs per contrast, including startup, loading inputs,
-fitting and writing results. All result files matched byte for byte.
-[Timing and memory measurements](docs/reports/0.8.0-hot-loop-checks.md) ·
-[Benchmark procedure](docs/benchmarks.md#full-quantification)
+On the eleven full GTEx contrasts, 0.8.0 Compatible took 47.75 seconds
+with one worker and 16.14 seconds with four. The paired 0.7.0 baseline
+took 47.42 and 16.41 seconds. Peak memory fell by 4.89 MiB with one
+worker and 6.63 MiB with four. The timing totals sum the per-contrast
+medians from three alternating pairs per contrast.
+[Release-build benchmark](docs/benchmarks.md#080-release-build-comparison)
 
 ## Documentation
 

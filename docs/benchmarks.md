@@ -6,6 +6,31 @@ original binary and environment provenance.
 [0.7.0 baseline](reports/precision-baseline-0.7.0.md)
 · [Historical comparison](reports/gtex-native-wald-benchmark.md)
 
+## 0.8.0 release-build comparison
+
+The two Rust binaries used Rust 1.99.0 and Cargo's release profile on
+the same Apple M5. Revision `76eda5b0` ran in its default Compatible
+mode. The baseline was tag `v0.7.0` at `98c8ac95`. Three alternating
+pairs per contrast used the same eleven GTEx inputs under Portable.
+The benchmark covers process startup, input parsing, Wald fitting and
+TSV output. Cook's replacement, masking and independent filtering were
+disabled.
+
+| Workers | 0.7.0 wall time | 0.8.0 wall time | 0.7.0 peak RSS | 0.8.0 peak RSS |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 47.42 s | 47.75 s | 257.55 MiB | 252.66 MiB |
+| 4 | 16.41 s | 16.14 s | 259.66 MiB | 253.03 MiB |
+
+Wall times sum the per-contrast medians. Peak RSS is the largest
+measurement per binary and worker count. The median of the 33
+within-pair time ratios was 0.998 with one worker and 0.982 with
+four. A paired bootstrap within each contrast put the summed-time
+ratio's 95% resampling interval at 0.935–1.053 with one worker
+and 0.966–0.988 with four. All 66 candidate output files matched
+the hashes from the verified DESeq2 1.54.0 comparison.
+[Paired release timings](data/precision_0.8.0_release_timings.tsv)
+· [Numerical comparison](reports/precision-deseq2-1.54.0.md)
+
 ## Full quantification
 
 Use the same counts, design, normalization, test, trend and filtering/replacement
