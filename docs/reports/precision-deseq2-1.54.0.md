@@ -36,8 +36,10 @@ for this field. The largest error comes from `condition_blocked` and
 `ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
 gain between `9.90e-7` and `9.91e-7`. Rust reconstructed a rounded gain of
 `1.0058e-6` at the corresponding trial even with the captured DESeq2
-inputs. Its integrated score gave `1.0002e-6`. DESeq2 stopped at trial ten
-and Rust continued to trial eleven.
+inputs. Its integrated score gave `1.0002e-6`. A 75-digit evaluation of
+the documented objective gave a gain of `1.0002049e-6`. Rounding each
+endpoint to binary64 before subtraction gave `1.0021031e-6`. DESeq2
+stopped at trial ten and Rust continued to trial eleven.
 [DESeq2 tolerance sweep](../provenance/observations/map_tolerance_deseq2_1.54.0_r462.tsv)
 
 The fixed-dispersion Wald check passes on the compact 512-gene panel
@@ -50,7 +52,8 @@ diagnostics.
 
 ## Fixed-dispersion fold-change outlier
 
-The maximum comes from `ENSG00000217228.1` at dispersion `61`.
+The maximum comes from `ENSG00000217228.1` at dispersion `61`. The gene
+has nonzero counts in seven of the 61 samples.
 IRLS reaches its 100-iteration limit and the bounded GLM fallback
 returns the coefficient after 44 evaluations. The next-largest absolute
 error in this check is `8.64e-9`. The median and 99th percentile are
@@ -81,7 +84,7 @@ objective in the finite-difference stencil. It reduced the discrepancy
 with the fixture's rounded factors and increased it with the
 full-precision factors. The production stencil remains in place.
 Using a dedicated binary exponential inside the centered gradient
-reduced the one-row error on DESeq2's full-precision offsets from
+reduced the direct one-row GLM probe's error on DESeq2's full-precision offsets from
 `3.79e-6` to `3.24e-6`. On the offsets calculated by Rust for the full
 cohort, the error stayed at `2.79e-6`. This trial failed the precision
 screen for the full fit.
