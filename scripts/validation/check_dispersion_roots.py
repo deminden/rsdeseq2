@@ -13,7 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.fit_gtex_panel import cases  # noqa: E402
-from scripts.oracle.select_gtex_panel import fixture_directories  # noqa: E402
+from scripts.oracle.select_gtex_panel import FROZEN, fixture_directories  # noqa: E402
 from scripts.validation.parity_metrics import summarize_numeric_errors  # noqa: E402
 from scripts.validation.precision_three_way import load_oracle, write_rows  # noqa: E402
 
@@ -44,13 +44,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--reference-stages", type=Path, required=True)
+    parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--fixture-root", type=Path, default=ROOT / "results/benchmarks/gtex_mode_contrasts")
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    oracle = load_oracle(args.oracle, args.panel, args.reference_stages)
-    expected = input_cases(fixture_directories(args.fixture_root), oracle, args.reference_stages)
+    oracle = load_oracle(args.oracle, args.panel, args.reference_stages, args.reference_hashes)
+    expected = input_cases(fixture_directories(args.fixture_root, args.reference_hashes), oracle, args.reference_stages)
     encoded = json.dumps(expected).encode()
     single = run_probe(args.binary, encoded, 1)
     if run_probe(args.binary, encoded, 4) != single:

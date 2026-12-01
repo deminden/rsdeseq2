@@ -13,7 +13,7 @@ from mpmath import mp
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.fit_gtex_panel import keyed_rows  # noqa: E402
-from scripts.oracle.select_gtex_panel import fixture_directories  # noqa: E402
+from scripts.oracle.select_gtex_panel import FROZEN, fixture_directories  # noqa: E402
 from scripts.oracle.workflow import fit_trend_prior  # noqa: E402
 from scripts.validation.check_dispersion_roots import run_probe  # noqa: E402
 from scripts.validation.check_glm_precision import binary64_bits  # noqa: E402
@@ -67,12 +67,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--fixture-root", type=Path, default=ROOT / "results/benchmarks/gtex_mode_contrasts")
+    parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("jobs must be positive")
-    fixtures = fixture_directories(args.fixture_root)
+    fixtures = fixture_directories(args.fixture_root, args.reference_hashes)
     tasks = [(contrast, directory, args.binary) for contrast, directory in sorted(fixtures.items())]
     report = []
     with ProcessPoolExecutor(max_workers=args.jobs) as executor:

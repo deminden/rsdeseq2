@@ -17,7 +17,7 @@ from mpmath import mp
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.fit_gtex_panel import keyed_rows  # noqa: E402
-from scripts.oracle.select_gtex_panel import fixture_directories, read_rows, sha256  # noqa: E402
+from scripts.oracle.select_gtex_panel import FROZEN, fixture_directories, read_rows, sha256  # noqa: E402
 from scripts.oracle.workflow import fit_trend_prior, median_ratio_size_factors, preliminary_means  # noqa: E402
 from scripts.validation.parity_metrics import summarize_numeric_errors  # noqa: E402
 
@@ -224,12 +224,14 @@ def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
     return contrast, dict(estimates), routes
 
 
-def load_oracle(path, panel, reference_root):
+def load_oracle(path, panel, reference_root, reference_hashes=FROZEN):
     groups = defaultdict(dict)
     with gzip.open(path, "rt") as handle:
         metadata = json.loads(next(handle))
         if metadata["panel_sha256"] != sha256(panel):
             raise ValueError("the oracle uses a different panel manifest")
+        if metadata["reference_manifest_sha256"] != sha256(reference_hashes):
+            raise ValueError("the oracle uses a different reference manifest")
         for contrast, files in metadata["stage_file_sha256"].items():
             for name, digest in files.items():
                 if sha256(reference_root / contrast / name) != digest:
@@ -270,15 +272,16 @@ def main():
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
     parser.add_argument("--reference-stages", type=Path, required=True)
+    parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--portable-stages", type=Path, required=True)
     parser.add_argument("--scoreboard", type=Path, required=True)
     parser.add_argument("--routes", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    fixtures = fixture_directories(args.fixture_root)
+    fixtures = fixture_directories(args.fixture_root, args.reference_hashes)
     if args.jobs < 1:
         parser.error("use at least one worker")
-    oracle = load_oracle(args.oracle, args.panel, args.reference_stages)
+    oracle = load_oracle(args.oracle, args.panel, args.reference_stages, args.reference_hashes)
     tasks = []
     cache = {}
     with mp.workdps(75):

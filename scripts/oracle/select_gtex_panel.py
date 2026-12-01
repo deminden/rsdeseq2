@@ -26,7 +26,7 @@ WORST = ROOT / "docs/data/gtex_dispersion_improvement.tsv"
 FROZEN = ROOT / "docs/data/gtex_dispersion_reference_sha256.tsv"
 
 
-def fixture_directories(fixture_root):
+def fixture_directories(fixture_root, reference_hashes=FROZEN):
     directories = {name: fixture_root / name
                    for name in (BLOCKED, "sex_female_vs_male", "male_age4_vs_age3")}
     directories.update((path.name, path)
@@ -37,7 +37,7 @@ def fixture_directories(fixture_root):
         for name in ("counts.tsv", "design_matrix.tsv", "reference_results.tsv",
                      "reference_fit_diagnostics.tsv")
     ]
-    verify_reference_hashes(FROZEN, manifest)
+    verify_reference_hashes(reference_hashes, manifest)
     return directories
 
 

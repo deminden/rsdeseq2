@@ -19,7 +19,7 @@ from mpmath import mp
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.oracle.negative_binomial import deseq2_default_ridge, evaluate_case
-from scripts.oracle.select_gtex_panel import ROOT, fixture_directories, read_rows, sha256
+from scripts.oracle.select_gtex_panel import FROZEN, ROOT, fixture_directories, read_rows, sha256
 
 LOWER = "1e-8"
 FLOOR = "0.5"
@@ -122,13 +122,13 @@ def fit_row(task):
         raise RuntimeError(f"{identity}: {error}") from error
 
 
-def input_provenance(panel_path, reference_root, contrasts, digits, intervals):
+def input_provenance(panel_path, reference_root, contrasts, digits, intervals, reference_hashes):
     files = ("size_factors.tsv", "preliminary_means.tsv", "map.tsv", "dispersion_prior.tsv", "sessionInfo.txt")
     return dict(
         kind="metadata", schema=2, mpmath=mpmath.__version__, panel_sha256=sha256(panel_path),
         ridge_log2="1e-6",
         digits=digits, grid_intervals=intervals, audit_digits=digits + 16, audit_grid_intervals=2 * intervals,
-        reference_manifest_sha256=sha256(ROOT / "docs/data/gtex_dispersion_reference_sha256.tsv"),
+        reference_manifest_sha256=sha256(reference_hashes),
         stage_file_sha256={contrast: {name: sha256(reference_root / contrast / name) for name in files}
                            for contrast in sorted(contrasts)},
     )
@@ -140,6 +140,7 @@ def main():
                         default=ROOT / "results/benchmarks/gtex_mode_contrasts")
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--reference-stages", type=Path, required=True)
+    parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--output", type=Path, required=True, help="new gzip-compressed JSON Lines file")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--digits", type=int, default=80)
@@ -150,7 +151,7 @@ def main():
     if args.output.exists():
         parser.error(f"output already exists: {args.output}")
 
-    directories = fixture_directories(args.fixture_root)
+    directories = fixture_directories(args.fixture_root, args.reference_hashes)
     panel = defaultdict(list)
     identities = set()
     for row in read_rows(args.panel):
@@ -161,7 +162,9 @@ def main():
         panel[contrast].append(gene)
     if len({gene for _, gene in identities}) != 2000:
         parser.error("the panel must contain exactly 2,000 distinct genes")
-    provenance = input_provenance(args.panel, args.reference_stages, panel, args.digits, args.intervals)
+    provenance = input_provenance(
+        args.panel, args.reference_stages, panel, args.digits, args.intervals, args.reference_hashes,
+    )
     tasks = ((metadata, case, args.digits, args.intervals)
              for metadata, case in cases(directories, panel, args.reference_stages))
     with tempfile.TemporaryFile(dir=args.output.parent) as output:

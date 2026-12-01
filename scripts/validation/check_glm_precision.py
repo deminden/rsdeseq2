@@ -17,7 +17,7 @@ from scripts.oracle.fit_gtex_panel import cases  # noqa: E402
 from scripts.oracle.negative_binomial import (  # noqa: E402
     Gene, coefficient_covariance, deseq2_default_ridge, fit_glm, regularize,
 )
-from scripts.oracle.select_gtex_panel import fixture_directories  # noqa: E402
+from scripts.oracle.select_gtex_panel import FROZEN, fixture_directories  # noqa: E402
 from scripts.validation.check_dispersion_roots import run_probe  # noqa: E402
 from scripts.validation.parity_metrics import summarize_numeric_errors  # noqa: E402
 from scripts.validation.precision_three_way import load_oracle, write_rows  # noqa: E402
@@ -97,14 +97,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--reference-stages", type=Path, required=True)
+    parser.add_argument("--reference-hashes", type=Path, default=FROZEN)
     parser.add_argument("--fixture-root", type=Path, default=ROOT / "results/benchmarks/gtex_mode_contrasts")
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--details", type=Path, required=True)
     args = parser.parse_args()
-    oracle = load_oracle(args.oracle, args.panel, args.reference_stages)
-    expected = input_cases(fixture_directories(args.fixture_root), oracle, args.reference_stages)
+    oracle = load_oracle(args.oracle, args.panel, args.reference_stages, args.reference_hashes)
+    expected = input_cases(fixture_directories(args.fixture_root, args.reference_hashes), oracle, args.reference_stages)
     # Send the input bits so JSON parsers cannot perturb near-zero coefficients.
     encoded = json.dumps([
         dict(case, offsets=list(map(binary64_bits, case["offsets"])),
