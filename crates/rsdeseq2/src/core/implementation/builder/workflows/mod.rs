@@ -1,6 +1,7 @@
 //! Public builder entry point.
 
-mod estimated;
+mod fit;
 mod log_probabilities;
+mod model;
 mod replacement;
 mod run;

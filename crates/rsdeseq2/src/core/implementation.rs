@@ -49,18 +49,6 @@ mod builder_trends;
 #[path = "implementation/builder/stages/vst.rs"]
 mod builder_vst;
 
-// Native Wald/LRT fit-state attachment helpers.
-#[path = "implementation/builder/native_attachments.rs"]
-mod native_attachments;
-
-// Fixed-dispersion Wald builder workflows.
-#[path = "implementation/builder/fixed_wald.rs"]
-mod fixed_wald;
-
-// Fixed-dispersion LRT builder workflows.
-#[path = "implementation/builder/fixed_lrt.rs"]
-mod fixed_lrt;
-
 // Shared normalization and fixed-dispersion pipeline components.
 #[path = "implementation/builder/normalization_components.rs"]
 mod normalization_components;

@@ -7,13 +7,13 @@ use crate::errors::{ErrorKind, RunConflict, invalid_dimensions, missing_prerequi
 use std::borrow::Cow;
 
 use super::super::{
-    Analysis, ContrastSpec, CooksReplacementOptions, CooksReplacementTestOutput, CountMatrix,
-    DeseqBuilder, DeseqError, DeseqFit, DeseqResults, DesignInput, DesignMatrix, DispersionRequest,
-    FactorLevelContrast, FitType, MeanModel, Replacement, ResultColumn, ResultsContrast, RunOutput,
-    Stage, TestRequest, default_results_coefficient, factor_level_contrast_from_model_frame,
+    Analysis, ContrastSpec, CooksReplacementTestOutput, CountMatrix, DeseqBuilder, DeseqError,
+    DeseqFit, DeseqResults, DesignInput, DesignMatrix, DispersionRequest, FactorLevelContrast,
+    FitType, MeanModel, Replacement, ResultColumn, ResultsContrast, RunOutput, Stage, TestRequest,
+    default_results_coefficient, factor_level_contrast_from_model_frame,
     factor_level_contrast_from_sample_levels, resolve_coefficient_index,
 };
-use super::estimated::{EstimatedResultInput, TestData};
+use super::fit::{ResultDispersions, TestData};
 
 /// A result request after names, defaults and `results()` contrasts are resolved.
 pub(super) enum Column<'a> {
@@ -280,32 +280,28 @@ impl DeseqBuilder {
             Replacement::Off => None,
             Replacement::Cooks(options) => Some(options),
         };
-        match (analysis.dispersion, replacement) {
-            (DispersionRequest::Fixed(dispersions), _) => {
-                builder.run_fixed(counts, design, reduced, dispersions, column, replacement)
-            }
-            (DispersionRequest::Estimate, None) => {
-                results(builder.fit_estimated_results(EstimatedResultInput {
-                    counts,
-                    full: design,
-                    reduced,
-                    column,
-                    means: analysis.means,
-                    fit_type: trend.unwrap_or(self.fit_type),
-                    filter_factor_levels: analysis.means != MeanModel::LinearMu
-                        && trend != Some(FitType::Parametric),
-                }))
-            }
-            (DispersionRequest::Estimate, Some(replacement)) => builder.fit_estimated_replacement(
-                TestData {
-                    counts,
-                    full: design,
-                    reduced,
+        let data = TestData {
+            counts,
+            full: design,
+            reduced,
+        };
+        let dispersions = match analysis.dispersion {
+            DispersionRequest::Fixed(dispersions) => ResultDispersions::Supplied(dispersions),
+            DispersionRequest::Estimate => ResultDispersions::Estimated {
+                means: if replacement.is_some() {
+                    MeanModel::GlmMu
+                } else {
+                    analysis.means
                 },
-                column,
-                trend.unwrap_or(self.fit_type),
-                replacement,
-            ),
+                fit_type: trend.unwrap_or(self.fit_type),
+                filter_factor_levels: replacement.is_some()
+                    || (analysis.means != MeanModel::LinearMu
+                        && trend != Some(FitType::Parametric)),
+            },
+        };
+        match replacement {
+            Some(options) => builder.fit_replacement(data, column, dispersions, options),
+            None => results(builder.fit_results(data, column, dispersions)),
         }
     }
 
@@ -397,78 +393,6 @@ impl DeseqBuilder {
             }
         })
     }
-
-    fn run_fixed(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        reduced: Option<&DesignMatrix>,
-        dispersions: &[f64],
-        column: Column<'_>,
-        replacement: Option<&CooksReplacementOptions>,
-    ) -> Result<RunOutput, DeseqError> {
-        use CooksReplacementTestOutput::{Lrt, Wald};
-        let (d, x) = (design, dispersions);
-        Ok(match (reduced, replacement, column) {
-            (None, None, Column::Coefficient(c)) => {
-                results(self.leaf_fixed_dispersion_wald(counts, d, x, c))?
-            }
-            (None, None, Column::Numeric(v)) => {
-                results(self.leaf_fixed_dispersion_wald_contrast(counts, d, x, v))?
-            }
-            (None, None, Column::Spec(s)) => {
-                results(self.leaf_fixed_dispersion_wald_contrast_spec(counts, d, x, &s))?
-            }
-            (None, None, Column::FactorLevel(f)) => {
-                results(self.leaf_fixed_dispersion_wald_factor_level_contrast(counts, d, x, f))?
-            }
-            (None, Some(o), Column::Coefficient(c)) => replaced(Wald(
-                self.leaf_fixed_dispersion_wald_with_cooks_replacement(counts, d, x, c, o)?,
-            )),
-            (None, Some(o), Column::Numeric(v)) => replaced(Wald(
-                self.leaf_fixed_dispersion_wald_contrast_with_cooks_replacement(
-                    counts, d, x, v, o,
-                )?,
-            )),
-            (None, Some(o), Column::Spec(s)) => replaced(Wald(
-                self.leaf_fixed_dispersion_wald_contrast_spec_with_cooks_replacement(
-                    counts, d, x, &s, o,
-                )?,
-            )),
-            (None, Some(o), Column::FactorLevel(f)) => replaced(Wald(
-                self.leaf_fixed_dispersion_wald_factor_level_contrast_with_cooks_replacement(
-                    counts, d, x, f, o,
-                )?,
-            )),
-            (Some(r), None, Column::Coefficient(c)) => {
-                results(self.leaf_fixed_dispersion_lrt(counts, d, r, x, c))?
-            }
-            (Some(r), None, Column::Numeric(v)) => {
-                results(self.leaf_fixed_dispersion_lrt_contrast(counts, d, r, x, v))?
-            }
-            (Some(r), None, Column::Spec(s)) => {
-                results(self.leaf_fixed_dispersion_lrt_contrast_spec(counts, d, r, x, &s))?
-            }
-            (Some(r), None, Column::FactorLevel(f)) => {
-                results(self.leaf_fixed_dispersion_lrt_factor_level_contrast(counts, d, r, x, f))?
-            }
-            (Some(r), Some(o), Column::Coefficient(c)) => replaced(Lrt(
-                self.leaf_fixed_dispersion_lrt_with_cooks_replacement(counts, d, r, x, c, o)?
-            )),
-            (Some(r), Some(o), Column::Numeric(v)) => replaced(Lrt(self
-                .leaf_fixed_dispersion_lrt_contrast_with_cooks_replacement(
-                    counts, d, r, x, v, o,
-                )?)),
-            (Some(r), Some(o), Column::Spec(s)) => replaced(Lrt(self
-                .leaf_fixed_dispersion_lrt_contrast_spec_with_cooks_replacement(
-                    counts, d, r, x, &s, o,
-                )?)),
-            (Some(r), Some(o), Column::FactorLevel(f)) => replaced(Lrt(self
-                .leaf_fixed_dispersion_lrt_factor_level_contrast_with_cooks_replacement(
-                    counts, d, r, x, f, o,
-                )?)),
-        })
-    }
 }
 
 fn shape_error(expected: &str, output: &RunOutput) -> DeseqError {
@@ -491,10 +415,6 @@ impl RunOutput {
             other => Err(shape_error("a fit", &other)),
         }
     }
-}
-
-fn replaced(output: CooksReplacementTestOutput) -> RunOutput {
-    RunOutput::Replacement(output)
 }
 
 fn results(output: Result<(DeseqFit, DeseqResults), DeseqError>) -> Result<RunOutput, DeseqError> {

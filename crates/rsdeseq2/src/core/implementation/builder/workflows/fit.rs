@@ -1,17 +1,35 @@
 use std::borrow::Cow;
 
 use super::super::*;
+use super::model::ModelTest;
 use super::run::Column;
 use crate::errors::{ErrorKind, missing_prerequisite};
 
-pub(super) struct EstimatedResultInput<'a> {
-    pub counts: &'a CountMatrix,
-    pub full: &'a DesignMatrix,
-    pub reduced: Option<&'a DesignMatrix>,
-    pub column: Column<'a>,
-    pub means: MeanModel,
-    pub fit_type: FitType,
-    pub filter_factor_levels: bool,
+#[derive(Clone, Copy)]
+pub(super) enum ResultDispersions<'a> {
+    Estimated {
+        means: MeanModel,
+        fit_type: FitType,
+        filter_factor_levels: bool,
+    },
+    Supplied(&'a [f64]),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum TargetValidation {
+    Estimated,
+    EstimatedReplacement,
+    Supplied,
+}
+
+impl ResultDispersions<'_> {
+    pub(super) fn target_validation(self, replacement: bool) -> TargetValidation {
+        match self {
+            Self::Supplied(_) => TargetValidation::Supplied,
+            Self::Estimated { .. } if replacement => TargetValidation::EstimatedReplacement,
+            Self::Estimated { .. } => TargetValidation::Estimated,
+        }
+    }
 }
 
 pub(super) enum ResolvedTarget<'a> {
@@ -75,26 +93,52 @@ impl<'a> ResolvedTarget<'a> {
 }
 
 impl DeseqBuilder {
-    pub(super) fn fit_estimated_results(
+    pub(super) fn fit_results(
         &self,
-        input: EstimatedResultInput<'_>,
+        data: TestData<'_>,
+        column: Column<'_>,
+        dispersions: ResultDispersions<'_>,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
-        let data = TestData {
-            counts: input.counts,
-            full: input.full,
-            reduced: input.reduced,
-        };
-        let target = resolve_target(data, input.column, false)?;
-        let fit = self.fit_estimated_dispersion(data, input.means, input.fit_type)?;
-        let (fit, mut results) = self.test_estimated_fit(
-            data,
-            &target,
-            target.original_all_zero(),
-            fit,
-            input.filter_factor_levels,
-        )?;
+        let target = resolve_target(data, column, dispersions.target_validation(false))?;
+        let (fit, mut results) =
+            self.fit_and_test(data, &target, target.original_all_zero(), dispersions)?;
         target.set_metadata(&mut results);
         Ok((fit, results))
+    }
+
+    pub(super) fn fit_and_test(
+        &self,
+        data: TestData<'_>,
+        target: &ResolvedTarget<'_>,
+        all_zero: Option<&[bool]>,
+        dispersions: ResultDispersions<'_>,
+    ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
+        match dispersions {
+            ResultDispersions::Estimated {
+                means,
+                fit_type,
+                filter_factor_levels,
+            } => {
+                let fit = self.fit_estimated_dispersion(data, means, fit_type)?;
+                self.test_estimated_fit(data, target, all_zero, fit, filter_factor_levels)
+            }
+            ResultDispersions::Supplied(values) => {
+                let stages = self.normalization_stages_for_design(data.counts, data.full)?;
+                let (base, normalized) = stages.into_base_fit_and_normalized();
+                let fit = self.base_fit(data.counts, Some(data.full.clone()), base);
+                self.test_model(
+                    ModelTest {
+                        data,
+                        target,
+                        all_zero,
+                        cooks_factor: target.factor(),
+                    },
+                    fit,
+                    &normalized,
+                    Some(values),
+                )
+            }
+        }
     }
 
     pub(super) fn fit_estimated_dispersion(
@@ -120,43 +164,32 @@ impl DeseqBuilder {
         fit: DeseqFit,
         filter_factor_levels: bool,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
-        match target {
-            ResolvedTarget::Coefficient(coefficient) => match data.reduced {
-                Some(reduced) => {
-                    self.attach_native_lrt(data.counts, data.full, reduced, *coefficient, fit)
-                }
-                None => self.attach_native_wald(data.counts, data.full, *coefficient, fit),
+        let normalized = match fit.normalization_factors.as_ref() {
+            Some(factors) => normalized_counts_with_factors(data.counts, factors)?,
+            None => normalized_counts(data.counts, &fit.size_factors)?,
+        };
+        let (fit, mut results) = self.test_model(
+            ModelTest {
+                data,
+                target,
+                all_zero,
+                cooks_factor: None,
             },
-            ResolvedTarget::Contrast { values, factor, .. } => {
-                let (fit, mut results) = match data.reduced {
-                    Some(reduced) => self.attach_native_lrt_contrast(
-                        data.counts,
-                        data.full,
-                        reduced,
-                        values,
-                        all_zero,
-                        fit,
-                    )?,
-                    None => self.attach_native_wald_contrast(
-                        data.counts,
-                        data.full,
-                        values,
-                        all_zero,
-                        fit,
-                    )?,
-                };
-                if filter_factor_levels && factor.is_some() {
-                    self.filter_factor_results(
-                        data.counts,
-                        data.full,
-                        &fit,
-                        &mut results,
-                        *factor,
-                    )?;
-                }
-                Ok((fit, results))
-            }
+            fit,
+            &normalized,
+            None,
+        )?;
+        if let ResolvedTarget::Contrast { values, .. } = target {
+            results.set_resolved_contrast_metadata(
+                "contrast",
+                "primitive numeric contrast",
+                values,
+            );
         }
+        if let Some(factor) = target.factor().filter(|_| filter_factor_levels) {
+            self.filter_factor_results(data.counts, data.full, &fit, &mut results, Some(factor))?;
+        }
+        Ok((fit, results))
     }
 
     fn filter_factor_results(
@@ -196,14 +229,17 @@ impl DeseqBuilder {
 pub(super) fn resolve_target<'a>(
     data: TestData<'_>,
     column: Column<'a>,
-    replacement: bool,
+    validation: TargetValidation,
 ) -> Result<ResolvedTarget<'a>, DeseqError> {
     let TestData {
         counts,
         full,
         reduced,
     } = data;
-    let validate_reduced = || reduced.map_or(Ok(()), |reduced| validate_lrt_designs(full, reduced));
+    let validate_reduced = || match (validation, reduced) {
+        (TargetValidation::Supplied, _) | (_, None) => Ok(()),
+        (_, Some(reduced)) => validate_lrt_designs(full, reduced),
+    };
     Ok(match column {
         Column::Spec(spec) => {
             // Named specifications are resolved before LRT design checks.
@@ -218,7 +254,7 @@ pub(super) fn resolve_target<'a>(
         }
         Column::Coefficient(index) => {
             validate_reduced()?;
-            if reduced.is_none() {
+            if reduced.is_none() && validation != TargetValidation::Supplied {
                 validate_pipeline_wald_coefficient(full, index)?;
             }
             ResolvedTarget::Coefficient(index)
@@ -233,7 +269,7 @@ pub(super) fn resolve_target<'a>(
             }
         }
         Column::FactorLevel(factor) => {
-            if !replacement {
+            if validation == TargetValidation::Estimated {
                 validate_reduced()?;
             }
             let spec = match factor.reference {
@@ -248,7 +284,7 @@ pub(super) fn resolve_target<'a>(
                 }
             };
             let values = resolve_contrast(full, &spec)?;
-            if replacement {
+            if validation == TargetValidation::EstimatedReplacement {
                 validate_reduced()?;
             }
             let all_zero = contrast_all_zero_factor_levels(

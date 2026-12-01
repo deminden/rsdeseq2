@@ -13,7 +13,11 @@ pub(super) struct NormalizationStages {
 
 impl NormalizationStages {
     pub(super) fn into_base_fit_input(self) -> BaseFitInput {
-        BaseFitInput {
+        self.into_base_fit_and_normalized().0
+    }
+
+    pub(super) fn into_base_fit_and_normalized(self) -> (BaseFitInput, RowMajorMatrix<f64>) {
+        let input = BaseFitInput {
             size_factors: self.size_factors,
             normalization_factors: self.normalization_factors,
             observation_weights: self.observation_weights,
@@ -22,7 +26,8 @@ impl NormalizationStages {
             base_mean: self.base_mean,
             base_var: self.base_var,
             all_zero: self.all_zero,
-        }
+        };
+        (input, self.normalized)
     }
 }
 

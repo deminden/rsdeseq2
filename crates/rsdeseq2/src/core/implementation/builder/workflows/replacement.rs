@@ -1,29 +1,22 @@
 use super::super::*;
-use super::estimated::{TestData, resolve_target};
+use super::fit::{ResultDispersions, TestData, resolve_target};
 use super::run::Column;
 
 impl DeseqBuilder {
-    pub(super) fn fit_estimated_replacement(
+    pub(super) fn fit_replacement(
         &self,
         data: TestData<'_>,
         column: Column<'_>,
-        fit_type: FitType,
+        dispersions: ResultDispersions<'_>,
         options: &CooksReplacementOptions,
     ) -> Result<RunOutput, DeseqError> {
-        let target = resolve_target(data, column, true)?;
+        let target = resolve_target(data, column, dispersions.target_validation(true))?;
         let raw_builder = self
             .clone()
             .disable_cooks_cutoff()
             .disable_independent_filtering();
-        let original_fit =
-            raw_builder.fit_estimated_dispersion(data, MeanModel::GlmMu, fit_type)?;
-        let (original_fit, mut original_results) = raw_builder.test_estimated_fit(
-            data,
-            &target,
-            target.original_all_zero(),
-            original_fit,
-            true,
-        )?;
+        let (original_fit, mut original_results) =
+            raw_builder.fit_and_test(data, &target, target.original_all_zero(), dispersions)?;
         let refit_plan = replacement_refit_plan_from_original(
             data.counts,
             data.full,
@@ -39,22 +32,32 @@ impl DeseqBuilder {
                 counts: &refit_plan.replacement.replaced_counts,
                 ..data
             };
-            let (trend, prior, residual) = replacement_dispersion_inputs(&original_fit)?;
-            let fit = refit_builder.fit_map_dispersions_glm_mu_with_dispersion_function(
-                refit_data.counts,
-                refit_data.full,
-                trend,
-                prior,
-                residual,
-            )?;
             let all_zero = target.all_zero_for(refit_data.counts)?;
-            let (fit, results) = refit_builder.test_estimated_fit(
-                refit_data,
-                &target,
-                all_zero.as_deref(),
-                fit,
-                false,
-            )?;
+            let (fit, results) = match dispersions {
+                ResultDispersions::Estimated { .. } => {
+                    let (trend, prior, residual) = replacement_dispersion_inputs(&original_fit)?;
+                    let fit = refit_builder.fit_map_dispersions_glm_mu_with_dispersion_function(
+                        refit_data.counts,
+                        refit_data.full,
+                        trend,
+                        prior,
+                        residual,
+                    )?;
+                    refit_builder.test_estimated_fit(
+                        refit_data,
+                        &target,
+                        all_zero.as_deref(),
+                        fit,
+                        false,
+                    )?
+                }
+                ResultDispersions::Supplied(_) => refit_builder.fit_and_test(
+                    refit_data,
+                    &target,
+                    all_zero.as_deref(),
+                    dispersions,
+                )?,
+            };
             (Some(fit), Some(results))
         } else {
             (None, None)

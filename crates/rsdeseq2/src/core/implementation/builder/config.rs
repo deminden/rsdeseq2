@@ -544,7 +544,13 @@ pub(super) mod execution_control_tests {
                 .build()
                 .unwrap();
             let _ = ambient
-                .install(|| builder.leaf_fixed_dispersion_wald(&counts, &design, &[0.1; 3], 1))
+                .install(|| {
+                    builder.run(
+                        &Analysis::new(&counts, &design)
+                            .fixed_dispersion(&[0.1; 3])
+                            .result(ResultColumn::Coefficient(1)),
+                    )
+                })
                 .unwrap();
             assert_eq!(*observed.lock().unwrap(), [workers]);
             let cloned = builder.clone();
@@ -660,22 +666,27 @@ pub(super) mod execution_control_tests {
                 .build()
                 .unwrap();
             ambient.install(|| {
+                let options = CooksReplacementOptions {
+                    trim: 0.2,
+                    cooks_cutoff: 0.0,
+                    min_replicates: 3,
+                    which_samples: Some(vec![
+                        true, false, false, false, false, false, false, false,
+                    ]),
+                };
                 let replacement = builder
-                    .leaf_fixed_dispersion_wald_with_cooks_replacement(
-                        &counts,
-                        &design,
-                        &[0.1; 3],
-                        1,
-                        &CooksReplacementOptions {
-                            trim: 0.2,
-                            cooks_cutoff: 0.0,
-                            min_replicates: 3,
-                            which_samples: Some(vec![
-                                true, false, false, false, false, false, false, false,
-                            ]),
-                        },
+                    .run(
+                        &Analysis::new(&counts, &design)
+                            .fixed_dispersion(&[0.1; 3])
+                            .result(ResultColumn::Coefficient(1))
+                            .cooks_replacement(&options),
                     )
                     .unwrap();
+                let RunOutput::Replacement(CooksReplacementTestOutput::Wald(replacement)) =
+                    replacement
+                else {
+                    panic!("expected Wald replacement output");
+                };
                 assert!(replacement.refit_plan.should_refit);
                 let stages = std::mem::take(&mut *observed.lock().unwrap());
                 assert!(

@@ -239,6 +239,7 @@ impl DeseqBuilder {
         base_mean: &[f64],
         contrast: &[f64],
         contrast_all_zero_override: Option<&[bool]>,
+        factor: Option<FactorLevelContrast<'_>>,
     ) -> Result<WaldContrastPipelineOutput, DeseqError> {
         let FixedDispersionGlmOutput {
             glm_fit,
@@ -299,7 +300,7 @@ impl DeseqBuilder {
             Some(&cooks.cooks),
             input.design,
             self.model_frame.as_ref(),
-            None,
+            factor,
         )?;
         apply_independent_filtering(&mut results, &self.independent_filtering_options)?;
 
