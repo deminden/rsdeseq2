@@ -1,3 +1,4 @@
+use super::compatible::recover_map_step;
 use super::*;
 use crate::numeric::math::ProfileMath;
 use approx::assert_relative_eq;
@@ -82,58 +83,6 @@ fn converged_dispersion_selects_the_oracle_root_and_the_active_bound() {
             stationary_points: 0,
         })
     );
-}
-
-#[test]
-fn bounded_log_alpha_proposal_keeps_unclamped_step() {
-    let (proposal, effective_step) =
-        bounded_log_alpha_proposal(0.0, 2.0, 0.5, -30.0, 10.0).unwrap();
-
-    assert_relative_eq!(proposal, 1.0, epsilon = 1e-12);
-    assert_relative_eq!(effective_step, 0.5, epsilon = 1e-12);
-}
-
-#[test]
-fn bounded_log_alpha_proposal_reports_clamped_step() {
-    let (proposal, effective_step) =
-        bounded_log_alpha_proposal(9.5, 2.0, 1.0, -30.0, 10.0).unwrap();
-
-    assert_relative_eq!(proposal, 10.0, epsilon = 1e-12);
-    assert_relative_eq!(effective_step, 0.25, epsilon = 1e-12);
-}
-
-#[test]
-fn bounded_log_alpha_proposal_rejects_no_movement_at_bound() {
-    assert!(bounded_log_alpha_proposal(10.0, 2.0, 1.0, -30.0, 10.0).is_none());
-}
-
-#[test]
-fn bounded_log_alpha_proposal_rejects_overflowed_step() {
-    assert!(bounded_log_alpha_proposal(0.0, f64::MAX, 2.0, -30.0, 10.0).is_none());
-}
-
-#[test]
-fn bounded_log_alpha_proposal_rejects_overflowed_effective_step() {
-    assert!(bounded_log_alpha_proposal(-f64::MAX, f64::MIN_POSITIVE, 1.0, -30.0, 10.0).is_none());
-}
-
-#[test]
-fn line_search_armijo_bound_rejects_nonfinite_arithmetic() {
-    let err = checked_line_search_armijo_bound(0.0, 1.0, 1.0, f64::MAX).unwrap_err();
-
-    assert!(matches!(
-        err,
-        DeseqError::NonFiniteValue { context, index, .. }
-            if context == "dispersion line-search Armijo scale" && index == Some(0)
-    ));
-}
-
-#[test]
-fn line_search_armijo_bound_matches_finite_formula() {
-    let observed = checked_line_search_armijo_bound(-10.0, 0.5, 1.0e-4, 2.0).unwrap();
-    let expected = 10.0 - 0.5 * 1.0e-4 * 4.0;
-
-    assert_relative_eq!(observed, expected, epsilon = 1e-15);
 }
 
 #[test]

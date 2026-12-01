@@ -1,58 +1,6 @@
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter, validate_matrix_shape};
 use crate::numeric::math::ProfileMath;
-pub(super) fn best_log_alpha(
-    objective: DispersionObjectiveInput<'_>,
-    grid: &[f64],
-) -> Result<(f64, f64), DeseqError> {
-    let mut best_log = grid[0];
-    let mut best_score = dispersion_log_posterior_objective(objective, best_log)?;
-    for log_alpha in grid.iter().copied().skip(1) {
-        let score = dispersion_log_posterior_objective(objective, log_alpha)?;
-        if score > best_score {
-            best_log = log_alpha;
-            best_score = score;
-        }
-    }
-    Ok((best_log, best_score))
-}
-
-pub(super) fn linspace(start: f64, end: f64, len: usize) -> Result<Vec<f64>, DeseqError> {
-    if len == 0 {
-        return Err(DeseqError::InvalidDimensions {
-            context: "dispersion grid points".to_string(),
-            expected: 1,
-            actual: 0,
-        });
-    }
-    if !start.is_finite() || !end.is_finite() {
-        return Err(DeseqError::NonFiniteValue {
-            context: "dispersion grid endpoint".to_string(),
-            index: None,
-            value: if start.is_finite() { end } else { start },
-        });
-    }
-    if len == 1 {
-        return Ok(vec![start]);
-    }
-    let span = checked::try_sub(end, start).nonfinite_at("dispersion grid span", Some(0))?;
-    let step = span / (len as f64 - 1.0);
-    if !step.is_finite() {
-        return Err(DeseqError::NonFiniteValue {
-            context: "dispersion grid step".to_string(),
-            index: None,
-            value: step,
-        });
-    }
-    (0..len)
-        .map(|idx| {
-            let offset = checked::try_mul(step, idx as f64)
-                .nonfinite_at("dispersion grid offset", Some(idx))?;
-            checked::try_add(start, offset).nonfinite_at("dispersion grid value", Some(idx))
-        })
-        .collect()
-}
-
 pub(super) fn validate_gene_est_inputs(
     input: &GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
