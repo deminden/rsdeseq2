@@ -2,7 +2,7 @@
 args <- commandArgs(TRUE)
 if (length(args) != 1L) stop("usage: FIXTURE_DIR")
 suppressPackageStartupMessages(library(DESeq2))
-stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.52.0")
+stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
 root <- args[[1L]]
 ct <- read.delim(file.path(root,"counts.tsv"), check.names=FALSE)
 dm <- read.delim(file.path(root,"design.tsv"), check.names=FALSE)

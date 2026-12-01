@@ -3,7 +3,7 @@
 args <- commandArgs(TRUE)
 fixture <- if (length(args)) args[[1]] else 'crates/rsdeseq2/tests/data/gtex_auto_dispersion'
 suppressPackageStartupMessages(library(DESeq2))
-stopifnot(as.character(packageVersion('DESeq2')) == '1.52.0')
+stopifnot(as.character(packageVersion('DESeq2')) == '1.54.0')
 read_tsv <- function(name) read.delim(file.path(fixture,name),check.names=FALSE)
 ct <- read_tsv('counts.tsv'); dt <- read_tsv('design_matrix.tsv')
 sf <- read_tsv('reference_size_factors.tsv')

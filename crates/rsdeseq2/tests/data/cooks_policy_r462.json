@@ -1,7 +1,7 @@
 {
   "metadata": {
     "R": "4.6.2",
-    "DESeq2": "1.52.0",
+    "DESeq2": "1.54.0",
     "seed": 20261030,
     "diagnostics_supplied": true,
     "purpose": "Cook row policy on original DESeq2 fits/results; no Rust reference path"

@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # Independent oracle: original DESeq2 fits/results, never the rsdeseq2 wrapper.
 suppressPackageStartupMessages(library(DESeq2))
-stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.52.0")
+stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
 arguments <- commandArgs(TRUE)
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE)[[1L]])
 script <- gsub("~+~", " ", script, fixed=TRUE)

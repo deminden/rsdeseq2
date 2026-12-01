@@ -1,7 +1,7 @@
 {
   "metadata": {
     "R": "4.6.2",
-    "DESeq2": "1.52.0",
+    "DESeq2": "1.54.0",
     "purpose": "Independent base R offset products and row selection; original DESeq2 weights exclusion is separately tested"
   },
   "offsets": [

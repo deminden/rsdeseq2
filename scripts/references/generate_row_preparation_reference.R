@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Independent R arithmetic/row decisions; never loads rsdeseq2.
-stopifnot(getRversion()=="4.6.2",packageVersion("DESeq2")=="1.52.0")
+stopifnot(getRversion()=="4.6.2",packageVersion("DESeq2")=="1.54.0")
 args <- commandArgs(TRUE)
 script <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[[1L]])
 script <- gsub("~+~"," ",script,fixed=TRUE)

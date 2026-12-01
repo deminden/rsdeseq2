@@ -3,7 +3,7 @@
 args <- commandArgs(TRUE)
 if (length(args) != 1L) stop("usage: FRESH_OUTPUT_JSON")
 stopifnot(as.character(getRversion()) == "4.6.2",
-  as.character(packageVersion("DESeq2")) == "1.52.0", !file.exists(args[[1L]]))
+  as.character(packageVersion("DESeq2")) == "1.54.0", !file.exists(args[[1L]]))
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE)[[1L]])
 root <- normalizePath(file.path(dirname(gsub("~+~", " ", script, fixed=TRUE)), "..", ".."))
 source(file.path(root, "r-pkg/rsdeseq2/tests/testthat/helper-fit-data.R"))

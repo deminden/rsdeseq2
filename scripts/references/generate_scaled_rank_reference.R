@@ -2,7 +2,7 @@
 # Freeze independent rank decisions; never derive expected ranks from rsdeseq2.
 args <- commandArgs(TRUE)
 stopifnot(length(args) == 1L, getRversion() == "4.6.2",
-          as.character(packageVersion("DESeq2")) == "1.52.0")
+          as.character(packageVersion("DESeq2")) == "1.54.0")
 x <- seq_len(8) - 4.5
 z <- rep(c(-1, 1), 4)
 cases <- list(

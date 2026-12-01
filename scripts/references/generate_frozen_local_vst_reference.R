@@ -4,7 +4,7 @@ args <- commandArgs(TRUE)
 if (length(args) != 1L) stop("usage: generate_frozen_local_vst_reference.R OUTPUT_JSON")
 suppressPackageStartupMessages(library(DESeq2))
 stopifnot(as.character(getRversion()) == "4.6.2",
-          as.character(packageVersion("DESeq2")) == "1.52.0",
+          as.character(packageVersion("DESeq2")) == "1.54.0",
           as.character(packageVersion("locfit")) == "1.5.9.12")
 numbers <- function(x) as.list(sprintf("%.17g", as.numeric(x)))
 cases <- list()
