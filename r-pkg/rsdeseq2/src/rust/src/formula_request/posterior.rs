@@ -249,8 +249,8 @@ pub(super) fn mixture_grid(request: &Value) -> Result<Value, String> {
     let nullweight = get(request, "nullweight")?;
     let options = MixtureGridOptions {
         family: super::text(get(request, "family")?)?
-            .parse()
-            .map_err(|e: rsdeseq2::DeseqError| e.to_string())?,
+            .parse::<rsdeseq2::shrinkage::MixtureFamily>()
+            .map_err(|error| error.to_string())?,
         scales: if matches!(scales.data, Data::Null) {
             None
         } else {

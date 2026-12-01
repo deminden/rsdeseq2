@@ -20,9 +20,9 @@ pub(super) fn formula_variables(formula: &str) -> Result<Vec<String>, Error> {
                 i += 1;
             }
             if i == chars.len() {
-                return Err(Error::InvalidOptions {
-                    reason: "unterminated formula origin string".into(),
-                });
+                return Err(crate::errors::invalid_options(
+                    "unterminated formula origin string",
+                ));
             }
             i += 1;
             continue;
@@ -59,9 +59,9 @@ pub(super) fn formula_variables(formula: &str) -> Result<Vec<String>, Error> {
                     i += 1;
                 }
                 if i == chars.len() {
-                    return Err(Error::InvalidOptions {
-                        reason: "unterminated formula origin identifier".into(),
-                    });
+                    return Err(crate::errors::invalid_options(
+                        "unterminated formula origin identifier",
+                    ));
                 }
             } else {
                 while i < chars.len()

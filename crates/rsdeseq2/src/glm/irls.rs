@@ -434,10 +434,11 @@ impl<'a, const SELECTED: bool> IrlsRows<'a, SELECTED> {
     }
 
     fn weights(self, source_gene: usize) -> Result<Option<&'a [f64]>, DeseqError> {
-        self.input
+        Ok(self
+            .input
             .weights
             .map(|matrix| matrix.row(source_gene))
-            .transpose()
+            .transpose()?)
     }
 }
 

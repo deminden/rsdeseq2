@@ -178,7 +178,11 @@ pub fn align_labeled_assay_matrix_to_counts(
             })?);
         }
     }
-    RowMajorMatrix::from_row_major(gene_names.len(), sample_names.len(), values)
+    Ok(RowMajorMatrix::from_row_major(
+        gene_names.len(),
+        sample_names.len(),
+        values,
+    )?)
 }
 
 /// Align a labeled design matrix to count-matrix sample order.
@@ -211,10 +215,10 @@ pub fn align_design_matrix_to_samples(
             })?;
         values.extend_from_slice(labeled.design.matrix().row(*row)?);
     }
-    DesignMatrix::from_row_major(
+    Ok(DesignMatrix::from_row_major(
         sample_names.len(),
         n_coefficients,
         values,
         labeled.design.coefficient_names().map(<[String]>::to_vec),
-    )
+    )?)
 }

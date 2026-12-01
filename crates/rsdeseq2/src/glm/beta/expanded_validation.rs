@@ -202,8 +202,8 @@ pub(super) fn average_covariance_block(
             expected: usize::MAX,
             actual: 0,
         })?;
-    checked::try_div(sum, denominator as f64)
-        .nonfinite_at("expanded beta covariance average", Some(gene))
+    Ok(checked::try_div(sum, denominator as f64)
+        .nonfinite_at("expanded beta covariance average", Some(gene))?)
 }
 
 pub(super) fn beta_se_from_covariance(
@@ -243,5 +243,9 @@ pub(super) fn beta_se_from_covariance(
             values.push(variance.max(0.0).sqrt());
         }
     }
-    RowMajorMatrix::from_row_major(covariance.n_rows(), n_coefficients, values)
+    Ok(RowMajorMatrix::from_row_major(
+        covariance.n_rows(),
+        n_coefficients,
+        values,
+    )?)
 }

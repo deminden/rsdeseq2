@@ -187,7 +187,10 @@ impl DeseqBuilder {
             let model_frame = self.model_frame.as_ref().ok_or_else(|| {
                 invalid_formula("formula design construction requires builder model-frame metadata")
             })?;
-            expanded_formula_design_from_model_frame(formula, model_frame)
+            Ok(expanded_formula_design_from_model_frame(
+                formula,
+                model_frame,
+            )?)
         })
     }
 
@@ -200,7 +203,10 @@ impl DeseqBuilder {
             let model_frame = self.model_frame.as_ref().ok_or_else(|| {
                 invalid_formula("formula design construction requires builder model-frame metadata")
             })?;
-            expanded_formula_design_with_offsets_from_model_frame(formula, model_frame)
+            Ok(expanded_formula_design_with_offsets_from_model_frame(
+                formula,
+                model_frame,
+            )?)
         })
     }
 
@@ -373,7 +379,9 @@ impl DeseqBuilder {
         let frame = self.model_frame.as_ref().ok_or_else(|| {
             invalid_formula("formula design construction requires builder model-frame metadata")
         })?;
-        crate::design::formula_design_for_fitting_from_model_frame(formula, frame)
+        Ok(crate::design::formula_design_for_fitting_from_model_frame(
+            formula, frame,
+        )?)
     }
 
     pub(super) fn reduced_formula_design(

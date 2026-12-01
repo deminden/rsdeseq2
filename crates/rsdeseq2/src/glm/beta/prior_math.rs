@@ -79,7 +79,7 @@ pub(super) fn checked_mean_dispersion_working_weight(
 ) -> Result<f64, DeseqError> {
     let inv_mean = checked::try_div(1.0, mean).nonfinite_at(context, Some(index))?;
     let denominator = checked::try_add(inv_mean, dispersion).nonfinite_at(context, Some(index))?;
-    checked::try_div(1.0, denominator).nonfinite_at(context, Some(index))
+    Ok(checked::try_div(1.0, denominator).nonfinite_at(context, Some(index))?)
 }
 
 pub(super) fn checked_intercept_beta_se(sigma: f64, gene: usize) -> Result<f64, DeseqError> {

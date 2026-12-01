@@ -280,7 +280,12 @@ pub fn rlog_sample_design(n_samples: usize) -> Result<DesignMatrix, DeseqError> 
     let mut names = Vec::with_capacity(n_coefficients);
     names.push("Intercept".to_string());
     names.extend((0..n_samples).map(|sample| format!("sample_{sample}")));
-    DesignMatrix::from_row_major(n_samples, n_coefficients, values, Some(names))
+    Ok(DesignMatrix::from_row_major(
+        n_samples,
+        n_coefficients,
+        values,
+        Some(names),
+    )?)
 }
 
 /// Build the frozen-rlog sample-effect design: one indicator per sample.
@@ -301,7 +306,12 @@ pub fn rlog_sample_effect_design(n_samples: usize) -> Result<DesignMatrix, Deseq
     let names = (0..n_samples)
         .map(|sample| format!("sample_{sample}"))
         .collect();
-    DesignMatrix::from_row_major(n_samples, n_samples, values, Some(names))
+    Ok(DesignMatrix::from_row_major(
+        n_samples,
+        n_samples,
+        values,
+        Some(names),
+    )?)
 }
 
 /// Build the log2-scale rlog prior vector for one intercept plus sample effects.
@@ -376,7 +386,11 @@ fn rlog_transform_from_fit(
             values.push(transformed);
         }
     }
-    RowMajorMatrix::from_row_major(beta.n_rows(), n_samples, values)
+    Ok(RowMajorMatrix::from_row_major(
+        beta.n_rows(),
+        n_samples,
+        values,
+    )?)
 }
 
 fn rlog_transform_from_sample_effect_fit(
@@ -413,7 +427,11 @@ fn rlog_transform_from_sample_effect_fit(
             values.push(transformed);
         }
     }
-    RowMajorMatrix::from_row_major(beta.n_rows(), n_samples, values)
+    Ok(RowMajorMatrix::from_row_major(
+        beta.n_rows(),
+        n_samples,
+        values,
+    )?)
 }
 
 fn rlog_output_from_fit(fit: NbinomGlmFit, n_samples: usize) -> Result<RlogFitOutput, DeseqError> {

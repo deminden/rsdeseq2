@@ -17,11 +17,11 @@ pub fn norm_transform(
         .enumerate()
         .map(|(idx, count)| norm_transform_value(count, idx))
         .collect::<Result<Vec<_>, _>>()?;
-    RowMajorMatrix::from_row_major(
+    Ok(RowMajorMatrix::from_row_major(
         normalized_counts.n_rows(),
         normalized_counts.n_cols(),
         values,
-    )
+    )?)
 }
 
 /// Apply DESeq2's `normTransform` to one normalized count.

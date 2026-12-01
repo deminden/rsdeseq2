@@ -27,8 +27,8 @@ fn varied(genes: usize, samples: usize) -> CountMatrix {
     })
 }
 
-fn kind<T: std::fmt::Debug>(result: Result<T, DeseqError>) -> ErrorKind {
-    result.unwrap_err().kind()
+fn kind<T: std::fmt::Debug>(result: Result<T, impl Into<DeseqError>>) -> ErrorKind {
+    result.unwrap_err().into().kind()
 }
 
 fn fit(
@@ -68,7 +68,7 @@ fn designs_without_replicates_or_full_rank_are_rejected() {
     let constant = DesignMatrix::from_row_major(6, 2, vec![1.0; 12], None).unwrap();
     std::assert_matches!(
         fit(&counts, &constant).unwrap_err(),
-        DeseqError::DesignRankDeficient { rank: 1, columns: 2, zero_columns, .. }
+        DeseqError::Formula(rcompat_formula::Error::DesignRankDeficient { rank: 1, columns: 2, zero_columns, .. })
             if zero_columns.is_empty()
     );
     assert_eq!(kind(fit(&counts, &design(&[1; 6]))), ErrorKind::Options);
@@ -233,9 +233,12 @@ fn oversized_matrices_fail_with_an_error_instead_of_aborting() {
     let bytes = (1usize << 58) * std::mem::size_of::<f64>();
     let expected_context = format!("row-major matrix allocation failed ({bytes} bytes requested)");
     assert!(
-        matches!(&error, DeseqError::InvalidDimensions { context, .. } if context == &expected_context),
+        matches!(&error, rcompat_numeric::Error::InvalidDimensions { context, .. } if context == &expected_context),
         "{error:?}"
     );
     let error = RowMajorMatrix::from_elem(usize::MAX, 2, 0.0f64).unwrap_err();
-    assert!(matches!(error, DeseqError::InvalidDimensions { .. }));
+    assert!(matches!(
+        error,
+        rcompat_numeric::Error::InvalidDimensions { .. }
+    ));
 }

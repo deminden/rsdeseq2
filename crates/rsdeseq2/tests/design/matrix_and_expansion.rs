@@ -94,7 +94,7 @@ fn design_matrix_sample_rows_accept_legacy_and_new_ranges() {
         design
             .sample_rows(core::range::Range { start: 0, end: 4 })
             .unwrap_err(),
-        DeseqError::InvalidDimensions { .. }
+        rcompat_formula::Error::Numeric(rcompat_numeric::Error::InvalidDimensions { .. })
     );
 }
 
@@ -118,7 +118,7 @@ fn design_matrix_detects_dependent_columns() {
     assert_eq!(error.kind(), rsdeseq2::errors::ErrorKind::Options);
     assert_matches!(
         error,
-        DeseqError::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
+        rcompat_formula::Error::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
             if context == "test" && zero_columns.is_empty()
     );
 }
@@ -144,7 +144,7 @@ fn design_matrix_reports_zero_columns_in_full_rank_error() {
     );
     assert_matches!(
         error,
-        DeseqError::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
+        rcompat_formula::Error::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
             if context == "test" && zero_columns == ["empty_group"]
     );
 }
@@ -166,7 +166,7 @@ fn original_design_full_rank_error_reports_unnamed_zero_column_index() {
     let error = design.validate_full_rank("test").unwrap_err();
     assert_matches!(
         error,
-        DeseqError::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
+        rcompat_formula::Error::DesignRankDeficient { context, rank: 1, columns: 2, zero_columns }
             if context == "test" && zero_columns == ["1"]
     );
 }

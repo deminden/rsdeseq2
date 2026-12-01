@@ -418,7 +418,8 @@ impl RestrictedRegressionLikelihood {
                         &EvaluationOptions {
                             collation: "C".into(),
                         },
-                    ),
+                    )
+                    .map_err(Error::from),
                 }
             }
         }

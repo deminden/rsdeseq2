@@ -232,16 +232,18 @@ fn fit_regression_impl(
         for gene in 0..parameters.n_rows() {
             let concentration = *parameters.at(gene, 0);
             if !concentration.is_finite() || concentration <= 0.0 {
-                return Err(Error::InvalidGeneValue {
-                    domain: ErrorKind::Options,
-                    operation: "beta-binomial concentration",
-                    gene,
-                    sample: None,
-                    value: concentration,
-                    reason: format!(
-                        "{ERROR_SCOPE}: beta-binomial concentration must be positive and finite"
-                    ),
-                });
+                return Err(Error::Numeric(
+                    crate::errors::NumericError::InvalidGeneValue {
+                        domain: ErrorKind::Options,
+                        operation: "beta-binomial concentration",
+                        gene,
+                        sample: None,
+                        value: concentration,
+                        reason: format!(
+                            "{ERROR_SCOPE}: beta-binomial concentration must be positive and finite"
+                        ),
+                    },
+                ));
             }
             for sample in 0..samples {
                 let n = *parameters.at(gene, sample + 1);
@@ -252,16 +254,18 @@ fn fit_regression_impl(
                     } else {
                         ("beta-binomial successes", y)
                     };
-                    return Err(Error::InvalidGeneValue {
-                        domain: ErrorKind::Options,
-                        operation,
-                        gene,
-                        sample: Some(sample),
-                        value,
-                        reason: format!(
-                            "{ERROR_SCOPE}: beta-binomial successes must lie between zero and finite trial counts"
-                        ),
-                    });
+                    return Err(Error::Numeric(
+                        crate::errors::NumericError::InvalidGeneValue {
+                            domain: ErrorKind::Options,
+                            operation,
+                            gene,
+                            sample: Some(sample),
+                            value,
+                            reason: format!(
+                                "{ERROR_SCOPE}: beta-binomial successes must lie between zero and finite trial counts"
+                            ),
+                        },
+                    ));
                 }
             }
         }

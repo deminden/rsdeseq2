@@ -146,7 +146,11 @@ pub fn normalization_factors_from_size_factors(
     for _ in 0..counts.n_genes() {
         values.extend_from_slice(size_factors);
     }
-    RowMajorMatrix::from_row_major(counts.n_genes(), counts.n_samples(), values)
+    Ok(RowMajorMatrix::from_row_major(
+        counts.n_genes(),
+        counts.n_samples(),
+        values,
+    )?)
 }
 
 /// Divide counts by gene/sample normalization factors.
@@ -205,7 +209,7 @@ pub(crate) fn normalized_counts_for_rows(
             )?);
         }
     }
-    RowMajorMatrix::from_row_major(genes, samples, values)
+    Ok(RowMajorMatrix::from_row_major(genes, samples, values)?)
 }
 
 // The starting matrix already contains counts normalized by these offsets.
@@ -574,7 +578,7 @@ pub fn visit_base_metadata(
         };
         match variance {
             Ok(variance) => write(gene, mean, variance, all_zero),
-            Err(error) => variance_error = Some(error),
+            Err(error) => variance_error = Some(error.into()),
         }
     }
     mean_error.or(variance_error).map_or(Ok(()), Err)
@@ -599,7 +603,7 @@ fn base_row_mean(
     } else {
         "baseMean"
     };
-    checked::try_mean(values).nonfinite_at(context, Some(gene))
+    Ok(checked::try_mean(values).nonfinite_at(context, Some(gene))?)
 }
 
 fn checked_weighted_values(
@@ -984,7 +988,7 @@ impl<'a> Offsets<'a> {
     pub(crate) fn row(&self, gene: usize) -> Result<&'a [f64], DeseqError> {
         match *self {
             Self::PerSample(factors) => Ok(factors),
-            Self::PerCell(matrix) => matrix.row(gene),
+            Self::PerCell(matrix) => Ok(matrix.row(gene)?),
         }
     }
 }

@@ -5,7 +5,7 @@ mod input;
 use rsdeseq2::design::{FactorCoding, ModelMatrixPlan, ModelMatrixVariable};
 use rsdeseq2::errors::ModelMatrixResponseProblem;
 use rsdeseq2::matrix::{MatrixOrder, MatrixView};
-use rsdeseq2::{DeseqError, NumericProfile, numeric_profile};
+use rsdeseq2::{NumericProfile, numeric_profile};
 use sha2::{Digest, Sha256};
 use std::assert_matches;
 
@@ -55,7 +55,7 @@ fn model_matrix_materialization_checks_output_capacity() {
     let plan = ModelMatrixPlan::new(max_cells + 1, &[], &[], true).unwrap();
     assert_matches!(
         plan.try_values(),
-        Err(DeseqError::InvalidDimensions { context, expected, actual })
+        Err(rcompat_formula::Error::Numeric(rcompat_numeric::Error::InvalidDimensions { context, expected, actual }))
             if context == "model matrix values allocation overflow"
                 && expected == max_cells
                 && actual == max_cells + 1
@@ -199,7 +199,7 @@ fn model_matrix_rejects_invalid_shapes_codes_names_and_contrasts() {
         ModelMatrixPlan::with_response(3, &[variable], &[vec![1]], true, Some(1))
             .err()
             .unwrap(),
-        DeseqError::InvalidModelMatrixResponse {
+        rcompat_formula::Error::InvalidModelMatrixResponse {
             index: 1,
             variables: 1,
             problem: ModelMatrixResponseProblem::OutOfBounds,
@@ -233,7 +233,7 @@ fn model_matrix_rejects_invalid_shapes_codes_names_and_contrasts() {
         ModelMatrixPlan::with_response(3, &[valid_factor], &[vec![1]], true, Some(0))
             .err()
             .unwrap(),
-        DeseqError::InvalidModelMatrixResponse {
+        rcompat_formula::Error::InvalidModelMatrixResponse {
             index: 0,
             variables: 1,
             problem: ModelMatrixResponseProblem::NonNumeric,

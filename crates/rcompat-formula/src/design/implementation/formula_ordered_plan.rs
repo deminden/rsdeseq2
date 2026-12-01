@@ -346,8 +346,10 @@ impl<'a> OrderedModelLayout<'a> {
                     .iter()
                     .position(|column| *column == pieces)
                     .map(|i| vec![i])
-                    .ok_or_else(|| Error::InvalidOptions {
-                        reason: "standard formula column is absent from the expanded plan".into(),
+                    .ok_or_else(|| {
+                        crate::errors::invalid_options(
+                            "standard formula column is absent from the expanded plan",
+                        )
                     })
             })
             .collect::<Result<Vec<_>, _>>()?;

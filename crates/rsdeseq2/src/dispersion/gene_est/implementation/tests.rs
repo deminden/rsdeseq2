@@ -142,7 +142,7 @@ fn checked_div_rejects_nonfinite_dispersion_summaries() {
         .unwrap_err();
     assert!(matches!(
         zero_err,
-        DeseqError::NonFiniteValue { context, index, .. }
+        rcompat_numeric::Error::NonFiniteValue { context, index, .. }
             if context == "test dispersion division" && index == Some(7)
     ));
 
@@ -151,7 +151,7 @@ fn checked_div_rejects_nonfinite_dispersion_summaries() {
         .unwrap_err();
     assert!(matches!(
         overflow_err,
-        DeseqError::NonFiniteValue { context, index, .. }
+        rcompat_numeric::Error::NonFiniteValue { context, index, .. }
             if context == "test dispersion division" && index == Some(3)
     ));
 }

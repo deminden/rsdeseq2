@@ -61,7 +61,9 @@ pub(crate) fn fit_options(
         Some(primitive(c)?)
     };
     ashr_mixture_fit_options(method, control.as_ref(), fixed_prior).map_err(|error| match error {
-        rsdeseq2::DeseqError::InvalidOptions { reason } => reason.into(),
+        rcompat_shrinkage::Error::Numeric(rcompat_numeric::Error::InvalidOptions { reason }) => {
+            reason.into()
+        }
         error => error.into(),
     })
 }
@@ -103,10 +105,10 @@ fn fixture_error_text(error: &(dyn Error + 'static)) -> String {
     let text = error.to_string();
     // This transport historically emitted parser errors without the domain prefix.
     if matches!(
-        error.downcast_ref::<rsdeseq2::DeseqError>(),
+        error.downcast_ref::<rcompat_shrinkage::Error>(),
         Some(
-            rsdeseq2::DeseqError::CompiledEmNumericMethodRequired { .. }
-                | rsdeseq2::DeseqError::InvalidOptimizerCount { .. }
+            rcompat_shrinkage::Error::CompiledEmNumericMethodRequired { .. }
+                | rcompat_shrinkage::Error::InvalidOptimizerCount { .. }
         )
     ) && let Some(reason) = text.strip_prefix("invalid options: ")
     {

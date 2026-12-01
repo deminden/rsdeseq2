@@ -168,14 +168,16 @@ impl PosteriorAnalysisOptions {
                 .enumerate()
                 .find(|(_, value)| !value.is_finite() || **value < 0.0)
             {
-                return Err(Error::InvalidGeneValue {
-                    domain: ErrorKind::Options,
-                    operation: "posterior parameter standard error",
-                    gene,
-                    sample: None,
-                    value,
-                    reason: format!("{ERROR_SCOPE}: {UNCERTAINTIES}"),
-                });
+                return Err(Error::Numeric(
+                    crate::errors::NumericError::InvalidGeneValue {
+                        domain: ErrorKind::Options,
+                        operation: "posterior parameter standard error",
+                        gene,
+                        sample: None,
+                        value,
+                        reason: format!("{ERROR_SCOPE}: {UNCERTAINTIES}"),
+                    },
+                ));
             }
             if !map_only
                 && coefficient.is_some()
@@ -317,8 +319,8 @@ impl PosteriorAnalysis {
         let contrast = options
             .contrasts
             .as_ref()
-            .map(|c| {
-                RowMajorMatrix::from_row_major(
+            .map(|c| -> Result<_, Error> {
+                Ok(RowMajorMatrix::from_row_major(
                     genes,
                     c.n_cols(),
                     vec![
@@ -330,7 +332,7 @@ impl PosteriorAnalysis {
                                 "posterior contrast dimensions overflow"
                             ))?
                     ],
-                )
+                )?)
             })
             .transpose()?;
         Ok(Self {

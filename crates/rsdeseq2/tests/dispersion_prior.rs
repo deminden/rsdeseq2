@@ -31,7 +31,7 @@ fn trigamma_keeps_large_finite_recurrence_and_rejects_overflow() {
     );
     std::assert_matches!(
         err,
-        DeseqError::InvalidCalculation {
+        rcompat_numeric::Error::InvalidCalculation {
             domain: ErrorKind::Numeric,
             operation: "trigamma recurrence",
             location: None,

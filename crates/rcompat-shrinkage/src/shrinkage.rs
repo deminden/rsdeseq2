@@ -108,5 +108,5 @@ fn try_dense_matrix(
     context: &str,
     mut entry: impl FnMut(usize, usize) -> f64,
 ) -> Result<DenseMatrix, Error> {
-    DenseMatrix::try_from_fn(rows, columns, context, &mut entry)
+    DenseMatrix::try_from_fn(rows, columns, context, &mut entry).map_err(Error::from)
 }

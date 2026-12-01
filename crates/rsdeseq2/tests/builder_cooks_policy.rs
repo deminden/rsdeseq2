@@ -346,7 +346,7 @@ fn invalid_frame_is_rejected_before_normalization_even_when_filtering_is_disable
     );
     std::assert_matches!(
         reject(FormulaModelFrame::default()),
-        DeseqError::MissingPrerequisite { domain: ErrorKind::Formula, operation, prerequisite }
+        DeseqError::Formula(rcompat_formula::Error::Numeric(rcompat_numeric::Error::MissingPrerequisite { domain: ErrorKind::Formula, operation, prerequisite }))
             if operation == "formula model frame" && prerequisite == "at least one column"
     );
 }

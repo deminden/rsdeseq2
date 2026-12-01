@@ -294,9 +294,7 @@ impl FittingTermMemberships {
         let order = state
             .term_order
             .as_ref()
-            .ok_or_else(|| Error::InvalidOptions {
-                reason: "fitting formula term order is absent".into(),
-            })?
+            .ok_or_else(|| crate::errors::invalid_options("fitting formula term order is absent"))?
             .iter()
             .map(|names| resolve(&names.iter().map(String::as_str).collect::<Vec<_>>()))
             .collect::<Result<Vec<_>, _>>()?;
@@ -363,8 +361,10 @@ fn standard_to_expanded_columns(
                 .iter()
                 .position(|p| *p == pieces)
                 .map(|i| vec![i])
-                .ok_or_else(|| Error::InvalidOptions {
-                    reason: "standard formula column is absent from expanded fitting plan".into(),
+                .ok_or_else(|| {
+                    crate::errors::invalid_options(
+                        "standard formula column is absent from expanded fitting plan",
+                    )
                 })
         })
         .collect::<Result<Vec<_>, _>>()

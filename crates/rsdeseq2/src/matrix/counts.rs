@@ -74,8 +74,8 @@ impl<'a> CountView<'a> {
     /// Read a count after checking both logical indices.
     pub fn get(&self, gene: usize, sample: usize) -> Result<u32, DeseqError> {
         match self.0 {
-            Storage::Unsigned(v) => v.get(gene, sample).copied(),
-            Storage::Double(v) => v.get(gene, sample).map(|&v| v as u32),
+            Storage::Unsigned(v) => Ok(v.get(gene, sample).copied()?),
+            Storage::Double(v) => Ok(*v.get(gene, sample)? as u32),
         }
     }
 

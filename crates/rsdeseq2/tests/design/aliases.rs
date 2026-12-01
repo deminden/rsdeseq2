@@ -670,7 +670,7 @@ fn formula_interactions_are_idempotent_before_expansion() {
     for formula in ["~ .^20", "~ . - .^20", "~ .:.:.:.", &explosive] {
         assert_matches!(
             expanded_formula_design(formula, &[], &covariates).unwrap_err(),
-            DeseqError::FormulaLimitExceeded {
+            rcompat_formula::Error::FormulaLimitExceeded {
                 resource: FormulaResource::ExpandedTerms, limit: 16_384, observed: Some(count),
             } if count > 16_384,
             "{formula}"
@@ -679,7 +679,7 @@ fn formula_interactions_are_idempotent_before_expansion() {
     let oversized = " ".repeat(1_048_577);
     assert_matches!(
         expanded_formula_design(&oversized, &[], &numeric).unwrap_err(),
-        DeseqError::FormulaLimitExceeded {
+        rcompat_formula::Error::FormulaLimitExceeded {
             resource: FormulaResource::InputBytes,
             limit: 1_048_576,
             observed: Some(1_048_577),
@@ -688,7 +688,7 @@ fn formula_interactions_are_idempotent_before_expansion() {
     let nested = format!("~ {}x{}", "(".repeat(129), ")".repeat(129));
     assert_matches!(
         expanded_formula_design(&nested, &[], &numeric).unwrap_err(),
-        DeseqError::FormulaLimitExceeded {
+        rcompat_formula::Error::FormulaLimitExceeded {
             resource: FormulaResource::ParenthesisDepth,
             limit: 128,
             observed: Some(129),

@@ -138,7 +138,11 @@ fn normalize_weight_rows(weights: &RowMajorMatrix<f64>) -> Result<RowMajorMatrix
             normalized.extend(row.iter().map(|weight| *weight / max_weight));
         }
     }
-    RowMajorMatrix::from_row_major(weights.n_rows(), weights.n_cols(), normalized)
+    Ok(RowMajorMatrix::from_row_major(
+        weights.n_rows(),
+        weights.n_cols(),
+        normalized,
+    )?)
 }
 
 struct WeightRankScratch {

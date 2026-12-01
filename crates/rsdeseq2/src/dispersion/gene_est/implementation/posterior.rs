@@ -139,8 +139,10 @@ pub(super) fn dispersion_log_posterior_objective(
         .nonfinite_at("dispersion log posterior Cox-Reid sum", Some(0))?;
     }
     if let Some(prior) = input.prior {
-        checked::try_add(posterior, dispersion_prior_log_density(log_alpha, prior)?)
-            .nonfinite_at("dispersion log posterior prior sum", Some(0))
+        Ok(
+            checked::try_add(posterior, dispersion_prior_log_density(log_alpha, prior)?)
+                .nonfinite_at("dispersion log posterior prior sum", Some(0))?,
+        )
     } else {
         Ok(posterior)
     }
@@ -347,11 +349,11 @@ pub(super) fn dispersion_log_posterior_second_derivative_objective(
         likelihood
     };
     if let Some(prior) = input.prior {
-        checked::try_scaled_sum(&[
+        Ok(checked::try_scaled_sum(&[
             second_derivative,
             dispersion_prior_second_derivative(log_alpha, prior)?,
         ])
-        .nonfinite_at("dispersion log posterior second derivative prior sum", None)
+        .nonfinite_at("dispersion log posterior second derivative prior sum", None)?)
     } else {
         Ok(second_derivative)
     }

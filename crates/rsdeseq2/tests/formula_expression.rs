@@ -1,5 +1,4 @@
 use crate::support::{formula_reference, matches_within_ulps};
-use rsdeseq2::DeseqError;
 use rsdeseq2::design::expression::{
     Argument, Data, EvaluationOptions, Expression, Value, evaluate,
 };
@@ -260,7 +259,7 @@ fn primitive_wire_preserves_reference_bits_and_rejects_truncation() {
     oversized[5..13].copy_from_slice(&(usize::MAX as u64).to_le_bytes());
     assert_matches!(
         wire::decode(&oversized).unwrap_err(),
-        DeseqError::InvalidFormulaTransportLength {
+        rcompat_formula::Error::InvalidFormulaTransportLength {
             count: usize::MAX, element_bytes: 8, remaining_bytes,
         } if remaining_bytes == oversized.len() - 13
     );
@@ -270,7 +269,7 @@ fn primitive_wire_preserves_reference_bits_and_rejects_truncation() {
     );
     assert_matches!(
         evaluate(&huge, &[], &EvaluationOptions::default()).unwrap_err(),
-        DeseqError::FormulaLimitExceeded {
+        rcompat_formula::Error::FormulaLimitExceeded {
             resource: FormulaResource::OutputElements, limit, observed: Some(count),
         } if limit == wire::MAX_BYTES / size_of::<f64>() && count == i32::MAX as usize
     );
@@ -306,7 +305,7 @@ fn rejects_custom_calls_even_in_unused_branches_and_validates_owned_inputs() {
     );
     assert_matches!(
         evaluate(&expression, &[], &options).unwrap_err(),
-        DeseqError::UnsupportedFormulaFunction { function, expected_namespace: None }
+        rcompat_formula::Error::UnsupportedFormulaFunction { function, expected_namespace: None }
             if function == "custom_function"
     );
     for (name, namespace) in [
@@ -316,7 +315,7 @@ fn rejects_custom_calls_even_in_unused_branches_and_validates_owned_inputs() {
     ] {
         assert_matches!(
             evaluate(&call(name, vec![]), &[], &options).unwrap_err(),
-            DeseqError::UnsupportedFormulaFunction { function, expected_namespace }
+            rcompat_formula::Error::UnsupportedFormulaFunction { function, expected_namespace }
                 if function == name && expected_namespace == namespace
         );
     }
@@ -392,7 +391,7 @@ fn rejects_custom_calls_even_in_unused_branches_and_validates_owned_inputs() {
     );
     assert_matches!(
         error,
-        DeseqError::FormulaLimitExceeded {
+        rcompat_formula::Error::FormulaLimitExceeded {
             resource: FormulaResource::ExpressionDepth,
             limit: 128,
             observed: Some(129),
@@ -404,7 +403,7 @@ fn rejects_custom_calls_even_in_unused_branches_and_validates_owned_inputs() {
     }
     assert_matches!(
         evaluate(&Expression::Literal(value), &[], &options).unwrap_err(),
-        DeseqError::FormulaLimitExceeded {
+        rcompat_formula::Error::FormulaLimitExceeded {
             resource: FormulaResource::ValueDepth,
             limit: 128,
             observed: Some(129),

@@ -392,7 +392,8 @@ fn histogram_density(values: &[f64]) -> Result<Vec<f64>, DeseqError> {
             checked::try_div(count as f64, density_denominator)
                 .nonfinite_at("low-df dispersion histogram density", None)
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(DeseqError::from)
 }
 
 fn kl_divergence(observed: &[f64], simulated: &[f64]) -> Result<f64, DeseqError> {
@@ -630,12 +631,12 @@ fn local_linear_smoothed_argmin(x: &[f64], y: &[f64], fine_x: &[f64]) -> Result<
 }
 
 fn low_df_simulated_residual(base: f64, variance: f64, normal: f64) -> Result<f64, DeseqError> {
-    checked::try_add(
+    Ok(checked::try_add(
         base,
         checked::try_mul(variance.sqrt(), normal)
             .nonfinite_at("low-df simulated residual scale", None)?,
     )
-    .nonfinite_at("low-df simulated residual", None)
+    .nonfinite_at("low-df simulated residual", None)?)
 }
 
 fn tricube_weight(scaled: f64) -> Result<f64, DeseqError> {
@@ -647,8 +648,8 @@ fn tricube_weight(scaled: f64) -> Result<f64, DeseqError> {
         .nonfinite_at("low-df prior variance smoother tricube complement", None)?;
     let weight_square = checked::try_mul(one_minus_scaled_cubed, one_minus_scaled_cubed)
         .nonfinite_at("low-df prior variance smoother tricube weight", None)?;
-    checked::try_mul(weight_square, one_minus_scaled_cubed)
-        .nonfinite_at("low-df prior variance smoother tricube weight", None)
+    Ok(checked::try_mul(weight_square, one_minus_scaled_cubed)
+        .nonfinite_at("low-df prior variance smoother tricube weight", None)?)
 }
 
 #[cfg(test)]
@@ -718,7 +719,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             zero_err,
-            DeseqError::NonFiniteValue { context, .. } if context == "test low-df division"
+            rcompat_numeric::Error::NonFiniteValue { context, .. } if context == "test low-df division"
         ));
 
         let nonfinite_err = checked::try_div(f64::NAN, 1.0)
@@ -726,7 +727,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             nonfinite_err,
-            DeseqError::NonFiniteValue { context, .. } if context == "test low-df division"
+            rcompat_numeric::Error::NonFiniteValue { context, .. } if context == "test low-df division"
         ));
     }
 

@@ -33,7 +33,12 @@ pub struct Matrix {
 }
 impl Matrix {
     pub fn view<'a>(&self, values: &'a [f64]) -> Result<MatrixView<'a, f64>, DeseqError> {
-        MatrixView::new(self.rows, self.columns, values, MatrixOrder::ColumnMajor)
+        Ok(MatrixView::new(
+            self.rows,
+            self.columns,
+            values,
+            MatrixOrder::ColumnMajor,
+        )?)
     }
 }
 #[derive(Deserialize)]

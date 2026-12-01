@@ -76,12 +76,8 @@ fn beta_binomial_domain_and_parameter_shapes_are_rejected_before_fitting() {
         serde_json::from_str(include_str!("data/beta_binomial_posterior_r462.json")).unwrap();
     let case =
         || serde_json::from_value::<regression::Case>(reference["cases"][0].clone()).unwrap();
-    let reject = |c: &regression::Case| {
-        *regression::run(c)
-            .unwrap_err()
-            .downcast::<DeseqError>()
-            .unwrap()
-    };
+    let reject =
+        |c: &regression::Case| crate::support::analysis_error(regression::run(c).unwrap_err());
     for theta in ["0", "-1", "NaN"] {
         let mut c = case();
         c.parameters.as_mut().unwrap().values[0] = theta.into();
@@ -126,13 +122,13 @@ fn beta_binomial_domain_and_parameter_shapes_are_rejected_before_fitting() {
     m.values.truncate(m.rows * m.columns);
     std::assert_matches!(
         reject(&c),
-        DeseqError::PosteriorShapeMismatch {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::PosteriorShapeMismatch {
             array: PosteriorArray::LikelihoodParameters,
             axis: PosteriorArrayAxis::Columns,
             expected: 9,
             actual: 8,
             ..
-        }
+        })
     );
 }
 

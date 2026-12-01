@@ -19,7 +19,7 @@ pub(crate) fn try_zero_matrix(
     columns: usize,
     context: &str,
 ) -> Result<DenseMatrix, DeseqError> {
-    DenseMatrix::try_zeros(rows, columns, context)
+    Ok(DenseMatrix::try_zeros(rows, columns, context)?)
 }
 
 /// Allocate and fill a vector through the shared matrix allocator.
@@ -43,7 +43,10 @@ pub(crate) fn try_dense_from_row_major(
     context: &str,
 ) -> Result<DenseMatrix, DeseqError> {
     let columns = source.n_cols();
-    DenseMatrix::try_from_fn(source.n_rows(), columns, context, |row, column| {
-        source.as_slice()[row * columns + column]
-    })
+    Ok(DenseMatrix::try_from_fn(
+        source.n_rows(),
+        columns,
+        context,
+        |row, column| source.as_slice()[row * columns + column],
+    )?)
 }

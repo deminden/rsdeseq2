@@ -491,7 +491,7 @@ fn quantile_type7_sorted(sorted: &[f64], probability: f64) -> Result<f64, DeseqE
     if lower_idx + 1 >= sorted.len() {
         Ok(sorted[sorted.len() - 1])
     } else {
-        checked::try_add(
+        Ok(checked::try_add(
             sorted[lower_idx],
             checked::try_mul(
                 gamma,
@@ -500,7 +500,7 @@ fn quantile_type7_sorted(sorted: &[f64], probability: f64) -> Result<f64, DeseqE
             )
             .nonfinite_at("quantile interpolation offset", Some(lower_idx))?,
         )
-        .nonfinite_at("quantile interpolation", Some(lower_idx))
+        .nonfinite_at("quantile interpolation", Some(lower_idx))?)
     }
 }
 
@@ -523,7 +523,8 @@ fn seq(start: f64, end: f64, len: usize) -> Result<Vec<f64>, DeseqError> {
             )
             .nonfinite_at("independent-filter theta value", Some(idx))
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(DeseqError::from)
 }
 
 // Lowess numerical kernel shared by filtering and metadata.
@@ -542,7 +543,7 @@ fn six_mad(residuals: &[f64]) -> Result<f64, DeseqError> {
     } else {
         sorted[sorted.len() / 2]
     };
-    checked::try_mul(6.0, median).nonfinite_at("lowess MAD scale", Some(0))
+    Ok(checked::try_mul(6.0, median).nonfinite_at("lowess MAD scale", Some(0))?)
 }
 
 fn first_index_above(values: &[usize], threshold: f64) -> Option<usize> {
@@ -599,11 +600,11 @@ fn positive_residual_rmse(residuals: &[f64]) -> Result<f64, DeseqError> {
 }
 
 fn checked_midpoint(left: f64, right: f64, index: usize, context: &str) -> Result<f64, DeseqError> {
-    checked::try_add(
+    Ok(checked::try_add(
         checked::try_div_finite_result(left, 2.0).nonfinite_at(context, Some(index))?,
         checked::try_div_finite_result(right, 2.0).nonfinite_at(context, Some(index))?,
     )
-    .nonfinite_at(context, Some(index))
+    .nonfinite_at(context, Some(index))?)
 }
 
 fn finite_value(value: f64, index: Option<usize>, context: &str) -> Result<f64, DeseqError> {

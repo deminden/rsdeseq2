@@ -40,7 +40,7 @@ pub fn normalization_factors_with_offsets(
             }
         }
     }
-    RowMajorMatrix::from_row_major(genes, samples, values)
+    Ok(RowMajorMatrix::from_row_major(genes, samples, values)?)
 }
 
 /// Stream effective factors in column-major order. The caller discards output

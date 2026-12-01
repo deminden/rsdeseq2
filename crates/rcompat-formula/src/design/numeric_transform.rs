@@ -256,7 +256,7 @@ mod tests {
             scale_expression(empty, ScalePolicy::Automatic, ScalePolicy::Automatic).unwrap_err();
         std::assert_matches!(
             error,
-            Error::InvalidDimensions { context, expected: 1, actual: 0 }
+            Error::Numeric(crate::errors::NumericError::InvalidDimensions { context, expected: 1, actual: 0 })
                 if context == "row-major matrix rows"
         );
     }

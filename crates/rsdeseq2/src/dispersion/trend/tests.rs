@@ -76,7 +76,7 @@ fn checked_div2_rejects_zero_and_nonfinite_quotients() {
         .unwrap_err();
 
     for error in [zero_err, overflow_err] {
-        assert_arithmetic_failure(error, "test division", None);
+        assert_arithmetic_failure(error.into(), "test division", None);
     }
 }
 

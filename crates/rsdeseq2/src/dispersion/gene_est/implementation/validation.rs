@@ -375,7 +375,7 @@ pub(super) fn checked_log_alpha_first_derivative(
     derivative_alpha: f64,
     context: &str,
 ) -> Result<f64, DeseqError> {
-    checked::try_mul(inv_alpha, derivative_alpha).nonfinite_at(context, Some(0))
+    Ok(checked::try_mul(inv_alpha, derivative_alpha).nonfinite_at(context, Some(0))?)
 }
 
 pub(super) fn checked_log_alpha_second_derivative(
@@ -388,8 +388,10 @@ pub(super) fn checked_log_alpha_second_derivative(
     let alpha_first_scale = checked::try_mul(2.0, inv_alpha).nonfinite_at(context, Some(0))?;
     let alpha_first_term =
         -checked::try_mul(alpha_first_scale, first_alpha_sum).nonfinite_at(context, Some(0))?;
-    checked::try_scaled_sum(&[second_alpha_sum, alpha_first_term, first_log_alpha])
-        .nonfinite_at(context, None)
+    Ok(
+        checked::try_scaled_sum(&[second_alpha_sum, alpha_first_term, first_log_alpha])
+            .nonfinite_at(context, None)?,
+    )
 }
 
 pub(super) fn checked_cox_reid_log_alpha_second_derivative(
@@ -401,8 +403,8 @@ pub(super) fn checked_cox_reid_log_alpha_second_derivative(
         .nonfinite_at("Cox-Reid log-alpha second derivative alpha square", Some(0))?;
     let alpha_term = checked::try_mul(second_alpha, alpha_squared)
         .nonfinite_at("Cox-Reid log-alpha second derivative alpha term", Some(0))?;
-    checked::try_scaled_sum(&[alpha_term, first_log_alpha])
-        .nonfinite_at("Cox-Reid log-alpha second derivative", None)
+    Ok(checked::try_scaled_sum(&[alpha_term, first_log_alpha])
+        .nonfinite_at("Cox-Reid log-alpha second derivative", None)?)
 }
 
 pub(super) fn validate_observation_weight_slice(

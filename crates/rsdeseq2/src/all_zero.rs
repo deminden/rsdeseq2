@@ -38,7 +38,11 @@ pub(crate) fn expand_matrix_with_nan_rows(
             matrix.n_rows(),
         ));
     }
-    RowMajorMatrix::from_row_major(all_zero.len(), n_cols, values)
+    Ok(RowMajorMatrix::from_row_major(
+        all_zero.len(),
+        n_cols,
+        values,
+    )?)
 }
 
 /// Expand compact per-gene floating-point values, filling all-zero rows with `NaN`.

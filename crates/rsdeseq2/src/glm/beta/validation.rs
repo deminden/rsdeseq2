@@ -68,7 +68,7 @@ fn validate_intercept_finite_rows(
     genes: Option<&[usize]>,
 ) -> Result<(), DeseqError> {
     let Some(genes) = genes else {
-        return matrix.validate_finite(context);
+        return Ok(matrix.validate_finite(context)?);
     };
     for (gene, &source_gene) in genes.iter().enumerate() {
         for (sample, &value) in matrix.row(source_gene)?.iter().enumerate() {

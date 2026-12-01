@@ -473,9 +473,10 @@ pub(super) fn validate_formula_used_factor_specs(
             .iter()
             .any(|previous| previous.factor == factor.factor)
         {
-            return Err(Error::InvalidOptions {
-                reason: format!("factor '{}' appears more than once", factor.factor),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "factor '{}' appears more than once",
+                factor.factor
+            )));
         }
     }
     Ok(())

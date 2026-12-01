@@ -28,7 +28,7 @@ pub(super) fn lowess_sorted(
                     .nonfinite_at("lowess residual", Some(idx))
                     .map(f64::abs)
             })
-            .collect::<Result<Vec<_>, DeseqError>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
         let mean_absolute_residual =
             checked::try_mean(&residuals).nonfinite_at("lowess mean absolute residual", None)?;
         let scale = six_mad(&residuals)?;
@@ -217,7 +217,7 @@ fn lowest_at(
             .map(|(point, weight)| {
                 checked::try_mul(*weight, x[*point]).nonfinite_at("lowess weighted x", Some(*point))
             })
-            .collect::<Result<Vec<_>, DeseqError>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
         let center = checked::try_sum(center).nonfinite("lowess center")?;
         let mut variance = 0.0;
         for (point, weight) in &weights {

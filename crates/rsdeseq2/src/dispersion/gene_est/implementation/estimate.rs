@@ -440,11 +440,11 @@ pub fn linear_model_mu(
             values.push(fitted[(row, col)]);
         }
     }
-    RowMajorMatrix::from_row_major(
+    Ok(RowMajorMatrix::from_row_major(
         normalized_counts.n_rows(),
         normalized_counts.n_cols(),
         values,
-    )
+    )?)
 }
 
 /// DESeq2-style rough dispersion estimates from normalized counts.
@@ -689,8 +689,10 @@ fn normalization_factor_moments_xim(
             "moments dispersion inverse normalization-factor mean sum",
         )?;
     }
-    checked::try_div(inverse_col_mean_sum, samples as f64).nonfinite_at(
-        "moments dispersion inverse normalization-factor mean",
-        Some(0),
+    Ok(
+        checked::try_div(inverse_col_mean_sum, samples as f64).nonfinite_at(
+            "moments dispersion inverse normalization-factor mean",
+            Some(0),
+        )?,
     )
 }

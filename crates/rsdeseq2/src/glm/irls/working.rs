@@ -120,8 +120,8 @@ pub(super) fn working_response_into(
                     .nonfinite_at("IRLS working response residual", Some(sample))?;
                 let scaled_residual = checked::try_div(residual, mu)
                     .nonfinite_at("IRLS working response scaled residual", Some(sample))?;
-                checked::try_add(log_normalized_mu, scaled_residual)
-                    .nonfinite_at("IRLS working response", Some(sample))
+                Ok(checked::try_add(log_normalized_mu, scaled_residual)
+                    .nonfinite_at("IRLS working response", Some(sample))?)
             },
         );
     for value in values {

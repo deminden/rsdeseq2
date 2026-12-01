@@ -566,7 +566,7 @@ fn model_frame_factor_level_contrast_validates_factor_metadata() {
         factor_level_contrast_from_model_frame(
             &ResultsContrast::character("condition", "B", "A"), &bad_numeric_shape,
         ).unwrap_err(),
-        DeseqError::InvalidDimensions { context, expected: 2, actual: 1 }
+        DeseqError::Formula(rcompat_formula::Error::Numeric(rcompat_numeric::Error::InvalidDimensions { context, expected: 2, actual: 1 }))
             if context == "formula numeric covariate values"
     );
 }

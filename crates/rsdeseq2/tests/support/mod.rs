@@ -18,31 +18,41 @@ pub type TsvRow = HashMap<String, String>;
 
 #[track_caller]
 pub(crate) fn assert_ambiguous_name(
-    error: DeseqError,
+    error: impl Into<DeseqError>,
     expected_domain: ErrorKind,
     expected_scope: NameScope,
     expected_name: &str,
     expected_matches: &[&str],
 ) {
+    let error = match error.into() {
+        DeseqError::Formula(rcompat_formula::Error::Numeric(error)) => error.into(),
+        error => error,
+    };
     assert_eq!(error.kind(), expected_domain);
     std::assert_matches!(
         error,
         DeseqError::AmbiguousName { scope, name, matches, .. }
-            if scope == expected_scope && name == expected_name && matches == expected_matches
+          | DeseqError::Formula(rcompat_formula::Error::AmbiguousName { scope, name, matches, .. })
+            if scope == expected_scope && name == expected_name && matches.as_ref() == expected_matches
     );
 }
 
 #[track_caller]
 pub(crate) fn assert_name_not_found(
-    error: DeseqError,
+    error: impl Into<DeseqError>,
     expected_domain: ErrorKind,
     expected_scope: NameScope,
     expected_name: &str,
 ) {
+    let error = match error.into() {
+        DeseqError::Formula(rcompat_formula::Error::Numeric(error)) => error.into(),
+        error => error,
+    };
     assert_eq!(error.kind(), expected_domain);
     std::assert_matches!(
         error,
         DeseqError::NameNotFound { scope, name, .. }
+          | DeseqError::Formula(rcompat_formula::Error::NameNotFound { scope, name, .. })
             if scope == expected_scope && name == expected_name
     );
 }
@@ -503,4 +513,34 @@ pub fn r_numbers(values: &[String]) -> Vec<f64> {
 /// The 16-digit lower-case hex of a float's bits, as the JSON fixtures store it.
 pub fn hex_bits(value: f64) -> String {
     format!("{:016x}", value.to_bits())
+}
+
+#[track_caller]
+pub(crate) fn analysis_error(error: Box<dyn std::error::Error>) -> DeseqError {
+    let error = match error.downcast::<DeseqError>() {
+        Ok(error) => return *error,
+        Err(error) => error,
+    };
+    let error = match error.downcast::<rcompat_shrinkage::Error>() {
+        Ok(error) => {
+            return match *error {
+                rcompat_shrinkage::Error::Numeric(error) => error.into(),
+                error => error.into(),
+            };
+        }
+        Err(error) => error,
+    };
+    let error = match error.downcast::<rcompat_formula::Error>() {
+        Ok(error) => {
+            return match *error {
+                rcompat_formula::Error::Numeric(error) => error.into(),
+                error => error.into(),
+            };
+        }
+        Err(error) => error,
+    };
+    match error.downcast::<rcompat_numeric::Error>() {
+        Ok(error) => (*error).into(),
+        Err(error) => panic!("expected a structured analysis error, received {error}"),
+    }
 }

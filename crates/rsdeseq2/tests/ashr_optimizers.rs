@@ -167,25 +167,24 @@ fn em_validation_does_not_silently_change_optimizer_or_prior_semantics() {
     let reject = |path: &str, value: serde_json::Value| {
         let mut c = base.clone();
         *c.pointer_mut(path).unwrap() = value;
-        *em_fit::run(&serde_json::from_value(c).unwrap())
-            .unwrap_err()
-            .downcast::<DeseqError>()
-            .unwrap()
+        crate::support::analysis_error(
+            em_fit::run(&serde_json::from_value(c).unwrap()).unwrap_err(),
+        )
     };
     assert_matches!(
         reject("/observation_weights", serde_json::json!(["1"])),
-        DeseqError::WeightedEmRequired { weights: 1 }
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::WeightedEmRequired { weights: 1 })
     );
     assert_matches!(
         reject("/control", serde_json::json!({"K":5})),
-        DeseqError::EmPolynomialOrderExceeded {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::EmPolynomialOrderExceeded {
             order: 5,
             components: 4
-        }
+        })
     );
     assert_matches!(
         reject("/control", serde_json::json!({"K":-1})),
-        DeseqError::InvalidOptimizerCount { control, value: -1.0 } if control == "K"
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::InvalidOptimizerCount { control, value: -1.0 }) if control == "K"
     );
     let invalid_tolerance = reject("/control", serde_json::json!({"tol":-1}));
     assert_eq!(
@@ -222,22 +221,21 @@ fn em_validation_does_not_silently_change_optimizer_or_prior_semantics() {
     );
     assert_matches!(
         reject("/dirichlet", serde_json::json!(["1"])),
-        DeseqError::MixtureInputLengthMismatch {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::MixtureInputLengthMismatch {
             input: "EM Dirichlet parameters",
             expected: 4,
             actual: 1,
             ..
-        }
+        })
     );
     let mut c = base.clone();
     c["optimizer"] = serde_json::json!("w_mixEM");
     let mut weights = vec!["1"; 48];
     weights[5] = "-0.5";
     c["observation_weights"] = serde_json::json!(weights);
-    let error = *em_fit::run(&serde_json::from_value(c).unwrap())
-        .unwrap_err()
-        .downcast::<DeseqError>()
-        .unwrap();
+    let error = crate::support::analysis_error(
+        em_fit::run(&serde_json::from_value(c).unwrap()).unwrap_err(),
+    );
     assert_matches!(
         error,
         DeseqError::InvalidCalculation {

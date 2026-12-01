@@ -73,8 +73,11 @@ pub fn expanded_factor_design<S: AsRef<str>>(
             .iter()
             .position(|candidate| candidate == level)
             .map(|idx| idx + 1)
-            .ok_or_else(|| Error::InvalidOptions {
-                reason: format!("factor level '{}' is not present in expanded levels", level),
+            .ok_or_else(|| {
+                crate::errors::invalid_options(format!(
+                    "factor level '{}' is not present in expanded levels",
+                    level
+                ))
             })?;
         coefficient_groups.push(vec![expanded_column]);
     }

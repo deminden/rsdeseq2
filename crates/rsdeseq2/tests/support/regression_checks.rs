@@ -1,14 +1,13 @@
 //! Shared original-package posterior, missingness, state and diagnostic gates.
 use super::posterior::*;
-use rsdeseq2::DeseqError;
 use std::error::Error;
 
 fn matches_rejection(error: &(dyn Error + 'static), expected: &str, optimizer: &str) -> bool {
-    let error = error.downcast_ref::<DeseqError>();
+    let error = error.downcast_ref::<rcompat_shrinkage::Error>();
     match expected {
         "nonconformable likelihood matrix product" => matches!(
             error,
-            Some(DeseqError::LikelihoodProductShapeMismatch {
+            Some(rcompat_shrinkage::Error::LikelihoodProductShapeMismatch {
                 left_dimensions: Some([8, 2]),
                 left_length: 16,
                 right_dimensions: None,
@@ -17,20 +16,23 @@ fn matches_rejection(error: &(dyn Error + 'static), expected: &str, optimizer: &
         ),
         "parameters must be supplied" => matches!(
             error,
-            Some(DeseqError::MissingRegressionLikelihoodParameters)
+            Some(rcompat_shrinkage::Error::MissingRegressionLikelihoodParameters)
         ),
         "unsupported posterior optimizer" => matches!(
             error,
-            Some(DeseqError::PosteriorOptimizerUnsupported {
+            Some(rcompat_shrinkage::Error::PosteriorOptimizerUnsupported {
                 refinement_method: None
             })
         ),
         "unsupported refinement optimizer" => matches!(
             error,
-            Some(DeseqError::PosteriorOptimizerUnsupported { refinement_method: Some(method) })
+            Some(rcompat_shrinkage::Error::PosteriorOptimizerUnsupported { refinement_method: Some(method) })
                 if method == optimizer
         ),
-        "no prefit" => matches!(error, Some(DeseqError::PosteriorMissingPrefit { gene: 0 })),
+        "no prefit" => matches!(
+            error,
+            Some(rcompat_shrinkage::Error::PosteriorMissingPrefit { gene: 0 })
+        ),
         _ => panic!("missing typed rejection for {expected}"),
     }
 }

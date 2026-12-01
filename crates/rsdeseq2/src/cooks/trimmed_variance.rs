@@ -56,11 +56,11 @@ impl TrimmedVariance {
                     .nonfinite_at(self.residual_square, Some(sample))?,
             );
         }
-        checked::try_mul(
+        Ok(checked::try_mul(
             self.scale,
             trimmed_scaled_mean(sorted, self.trim, self.variance_mean)?,
         )
-        .nonfinite_at(self.variance, Some(gene))
+        .nonfinite_at(self.variance, Some(gene))?)
     }
 }
 
@@ -116,5 +116,5 @@ fn trimmed_scaled_mean(values: &mut [f64], trim: f64, context: &str) -> Result<f
     if trim_count >= end {
         return Ok(f64::NAN);
     }
-    checked::try_mean(&values[trim_count..end]).nonfinite_at(context, None)
+    Ok(checked::try_mean(&values[trim_count..end]).nonfinite_at(context, None)?)
 }

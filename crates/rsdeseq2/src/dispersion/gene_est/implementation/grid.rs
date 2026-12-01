@@ -112,5 +112,6 @@ pub(super) fn linspace(start: f64, end: f64, len: usize) -> Result<Vec<f64>, Des
                 .nonfinite_at("dispersion grid offset", Some(idx))?;
             checked::try_add(start, offset).nonfinite_at("dispersion grid value", Some(idx))
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(DeseqError::from)
 }

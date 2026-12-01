@@ -757,7 +757,7 @@ fn drop_last_column(design: &DesignMatrix) -> Result<DesignMatrix, DeseqError> {
     let names = design
         .coefficient_names()
         .map(|names| names[..k - 1].to_vec());
-    DesignMatrix::from_row_major(n, k - 1, values, names)
+    Ok(DesignMatrix::from_row_major(n, k - 1, values, names)?)
 }
 
 fn load(
@@ -838,7 +838,7 @@ fn observation_weights(counts: &CountMatrix) -> Result<RowMajorMatrix<f64>, Dese
     let values = (0..genes)
         .flat_map(|g| (0..samples).map(move |s| 0.5 + ((g * 7 + s * 3) % 5) as f64 * 0.125))
         .collect();
-    RowMajorMatrix::from_row_major(genes, samples, values)
+    Ok(RowMajorMatrix::from_row_major(genes, samples, values)?)
 }
 
 /// Deterministic positive normalization factors with sample and gene structure.
@@ -852,7 +852,7 @@ fn normalization_factors(counts: &CountMatrix) -> Result<RowMajorMatrix<f64>, De
             })
         })
         .collect();
-    RowMajorMatrix::from_row_major(genes, samples, values)
+    Ok(RowMajorMatrix::from_row_major(genes, samples, values)?)
 }
 
 // ---------------------------------------------------------------------------
@@ -1069,7 +1069,10 @@ fn run_input_in_pool(
             svalues: true,
         },
     );
-    add("shrink_ashr", record(ashr, put_ashr));
+    add(
+        "shrink_ashr",
+        record(ashr.map_err(DeseqError::from), put_ashr),
+    );
 
     if let Some(dispersion) = &fit.dispersion {
         add(
@@ -1121,7 +1124,7 @@ fn apeglm(
         weights: None,
         mle: None,
     };
-    fit_negative_binomial_posterior(input, &options)
+    Ok(fit_negative_binomial_posterior(input, &options)?)
 }
 
 // ---------------------------------------------------------------------------

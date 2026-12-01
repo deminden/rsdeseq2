@@ -456,7 +456,7 @@ impl DesignMatrix {
         &self,
         samples: R,
     ) -> Result<&[f64], Error> {
-        self.values.matrix.rows(samples)
+        Ok(self.values.matrix.rows(samples)?)
     }
 
     /// Matrix values.
@@ -490,22 +490,22 @@ impl DesignMatrix {
     /// Numerical rank as R's default `qr(x)$rank` computes it (LINPACK
     /// `dqrdc2`, tolerance 1e-7), the rank DESeq2's `checkFullRank` uses.
     pub fn rank(&self) -> Result<usize, Error> {
-        matrix_rank_r_qr(
+        Ok(matrix_rank_r_qr(
             self.values.matrix.as_slice(),
             self.n_samples(),
             self.n_coefficients(),
             R_QR_TOLERANCE,
-        )
+        )?)
     }
 
     /// Numerical rank using a caller-supplied absolute tolerance.
     pub fn rank_with_tolerance(&self, tolerance: f64) -> Result<usize, Error> {
-        matrix_rank(
+        Ok(matrix_rank(
             self.values.matrix.as_slice(),
             self.n_samples(),
             self.n_coefficients(),
             tolerance,
-        )
+        )?)
     }
 
     /// Whether the design has full column rank using the default tolerance.

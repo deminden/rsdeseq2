@@ -208,8 +208,8 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
     let mut options = LocationShrinkageOptions {
         grid: MixtureGridOptions {
             family: family
-                .parse()
-                .map_err(|e: rsdeseq2::DeseqError| e.to_string())?,
+                .parse::<rsdeseq2::shrinkage::MixtureFamily>()
+                .map_err(|error| error.to_string())?,
             scales: optional_numbers(field(args, "mixsd"))?,
             grid_multiplier: number(args, "gridmult", std::f64::consts::SQRT_2)?,
             mode,

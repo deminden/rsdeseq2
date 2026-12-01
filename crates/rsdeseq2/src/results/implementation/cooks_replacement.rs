@@ -79,7 +79,7 @@ pub(crate) fn formula_normalization_factor_offsets(
             values.push(factor);
         }
     }
-    RowMajorMatrix::from_row_major(counts.n_genes(), counts.n_samples(), values).map(Some)
+    Ok(RowMajorMatrix::from_row_major(counts.n_genes(), counts.n_samples(), values).map(Some)?)
 }
 
 fn formula_offsets_are_active(offsets: &[f64]) -> bool {

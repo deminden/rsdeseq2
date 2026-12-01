@@ -32,9 +32,10 @@ pub(super) fn validate_additive_factor_specs(
             .iter()
             .any(|previous| previous.factor == factor.factor)
         {
-            return Err(Error::InvalidOptions {
-                reason: format!("factor '{}' appears more than once", factor.factor),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "factor '{}' appears more than once",
+                factor.factor
+            )));
         }
     }
     Ok(())
@@ -87,20 +88,16 @@ pub(super) fn validate_numeric_covariate_specs(
             .iter()
             .any(|previous| previous.name == covariate.name)
         {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "numeric covariate '{}' appears more than once",
-                    covariate.name
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "numeric covariate '{}' appears more than once",
+                covariate.name
+            )));
         }
         if !covariate.values.iter().all(|value| value.is_finite()) {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "numeric covariate '{}' contains non-finite values",
-                    covariate.name
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "numeric covariate '{}' contains non-finite values",
+                covariate.name
+            )));
         }
     }
     Ok(())
@@ -120,12 +117,10 @@ pub(super) fn resolve_interaction_indices(
             ));
         }
         if interaction.left_factor == interaction.right_factor {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "interaction {idx} cannot use factor '{}' twice",
-                    interaction.left_factor
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "interaction {idx} cannot use factor '{}' twice",
+                interaction.left_factor
+            )));
         }
         let left = factor_index(factors, interaction.left_factor)?;
         let right = factor_index(factors, interaction.right_factor)?;
@@ -135,12 +130,10 @@ pub(super) fn resolve_interaction_indices(
             (right, left)
         };
         if indices.contains(&ordered) {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "interaction '{}:{}' appears more than once",
-                    interaction.left_factor, interaction.right_factor
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "interaction '{}:{}' appears more than once",
+                interaction.left_factor, interaction.right_factor
+            )));
         }
         indices.push(ordered);
     }
@@ -165,12 +158,10 @@ pub(super) fn resolve_factor_numeric_interaction_indices(
         let numeric_idx = numeric_index(numeric_covariates, interaction.numeric)?;
         let ordered = (factor_idx, numeric_idx);
         if indices.contains(&ordered) {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "factor-numeric interaction '{}:{}' appears more than once",
-                    interaction.factor, interaction.numeric
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "factor-numeric interaction '{}:{}' appears more than once",
+                interaction.factor, interaction.numeric
+            )));
         }
         indices.push(ordered);
     }
@@ -191,12 +182,10 @@ pub(super) fn resolve_numeric_interaction_indices(
             ));
         }
         if interaction.left_numeric == interaction.right_numeric {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "numeric interaction {idx} cannot use covariate '{}' twice",
-                    interaction.left_numeric
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "numeric interaction {idx} cannot use covariate '{}' twice",
+                interaction.left_numeric
+            )));
         }
         let left = numeric_index(numeric_covariates, interaction.left_numeric)?;
         let right = numeric_index(numeric_covariates, interaction.right_numeric)?;
@@ -206,12 +195,10 @@ pub(super) fn resolve_numeric_interaction_indices(
             (right, left)
         };
         if indices.contains(&ordered) {
-            return Err(Error::InvalidOptions {
-                reason: format!(
-                    "numeric interaction '{}:{}' appears more than once",
-                    interaction.left_numeric, interaction.right_numeric
-                ),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "numeric interaction '{}:{}' appears more than once",
+                interaction.left_numeric, interaction.right_numeric
+            )));
         }
         indices.push(ordered);
     }
@@ -225,8 +212,10 @@ pub(super) fn factor_index(
     factors
         .iter()
         .position(|candidate| candidate.factor == factor)
-        .ok_or_else(|| Error::InvalidOptions {
-            reason: format!("interaction factor '{factor}' is not present in additive factors"),
+        .ok_or_else(|| {
+            crate::errors::invalid_options(format!(
+                "interaction factor '{factor}' is not present in additive factors"
+            ))
         })
 }
 
@@ -237,10 +226,10 @@ pub(super) fn numeric_index(
     numeric_covariates
         .iter()
         .position(|candidate| candidate.name == numeric)
-        .ok_or_else(|| Error::InvalidOptions {
-            reason: format!(
+        .ok_or_else(|| {
+            crate::errors::invalid_options(format!(
                 "interaction numeric covariate '{numeric}' is not present in numeric covariates"
-            ),
+            ))
         })
 }
 
@@ -250,9 +239,9 @@ pub(super) fn validate_unique_coefficient_names(
 ) -> Result<(), Error> {
     for (idx, name) in names.iter().enumerate() {
         if names[..idx].iter().any(|previous| previous == name) {
-            return Err(Error::InvalidOptions {
-                reason: format!("{context} has duplicate coefficient name '{name}'"),
-            });
+            return Err(crate::errors::invalid_options(format!(
+                "{context} has duplicate coefficient name '{name}'"
+            )));
         }
     }
     Ok(())
@@ -290,9 +279,9 @@ pub(super) fn validate_factor_design_inputs<S: AsRef<str>>(
         has_reference |= level == reference;
     }
     if !has_reference {
-        return Err(Error::InvalidOptions {
-            reason: format!("reference level '{reference}' is not present in sample levels"),
-        });
+        return Err(crate::errors::invalid_options(format!(
+            "reference level '{reference}' is not present in sample levels"
+        )));
     }
     Ok(())
 }

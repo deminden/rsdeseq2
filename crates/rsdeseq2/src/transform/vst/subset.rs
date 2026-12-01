@@ -223,5 +223,9 @@ fn select_matrix_rows(
     for row in row_indices {
         values.extend_from_slice(matrix.row(*row)?);
     }
-    RowMajorMatrix::from_row_major(row_indices.len(), matrix.n_cols(), values)
+    Ok(RowMajorMatrix::from_row_major(
+        row_indices.len(),
+        matrix.n_cols(),
+        values,
+    )?)
 }

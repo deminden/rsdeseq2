@@ -560,13 +560,13 @@ pub(super) fn parametric_coefficient_change(
     let extra_pois_change = checked::try_div(new.extra_pois, old.extra_pois)
         .invalid_dispersion_at(context, CalculationLocation::Coefficient(1))?
         .ln_p();
-    checked::try_add(
+    Ok(checked::try_add(
         checked::try_mul(asympt_change, asympt_change)
             .invalid_dispersion_at(context, CalculationLocation::Coefficient(0))?,
         checked::try_mul(extra_pois_change, extra_pois_change)
             .invalid_dispersion_at(context, CalculationLocation::Coefficient(1))?,
     )
-    .invalid_dispersion(context)
+    .invalid_dispersion(context)?)
 }
 
 fn validate_parametric_trend_inputs(

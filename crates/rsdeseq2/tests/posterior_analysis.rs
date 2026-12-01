@@ -149,22 +149,21 @@ fn posterior_analysis_controls_fail_early_and_map_only_queries_keep_missing_summ
     let reject = |path: &str, value: serde_json::Value| {
         let mut c = base.clone();
         *c.pointer_mut(path).unwrap() = value;
-        *regression::run(&serde_json::from_value(c).unwrap())
-            .unwrap_err()
-            .downcast::<DeseqError>()
-            .unwrap()
+        crate::support::analysis_error(
+            regression::run(&serde_json::from_value(c).unwrap()).unwrap_err(),
+        )
     };
     assert_matches!(
         reject("/analysis/grid_intervals", serde_json::json!(51)),
-        DeseqError::InvalidPosteriorControl {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::InvalidPosteriorControl {
             control: PosteriorControl::GridIntervals(51)
-        }
+        })
     );
     assert_matches!(
         reject("/analysis/level", serde_json::json!("-0.1")),
-        DeseqError::InvalidPosteriorControl {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::InvalidPosteriorControl {
             control: PosteriorControl::IntervalLevel(-0.1)
-        }
+        })
     );
     assert_matches!(
         reject("/analysis/contrasts/rows", serde_json::json!(3)),
@@ -176,13 +175,13 @@ fn posterior_analysis_controls_fail_early_and_map_only_queries_keep_missing_summ
             "/analysis/contrasts",
             serde_json::json!({ "rows": 3, "columns": 2, "values": vec!["1"; 6] })
         ),
-        DeseqError::PosteriorShapeMismatch {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::PosteriorShapeMismatch {
             array: PosteriorArray::Contrasts,
             axis: PosteriorArrayAxis::Rows,
             expected: 2,
             actual: 3,
             ..
-        }
+        })
     );
     assert_matches!(
         reject("/analysis/contrasts/values/0", serde_json::json!("NaN")),
@@ -191,16 +190,16 @@ fn posterior_analysis_controls_fail_early_and_map_only_queries_keep_missing_summ
     );
     assert_matches!(
         reject("/analysis/nuisance_points", serde_json::json!(0)),
-        DeseqError::InvalidPosteriorControl {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::InvalidPosteriorControl {
             control: PosteriorControl::NuisancePoints(0)
-        }
+        })
     );
     assert_matches!(
         reject("/analysis/grid_intervals", serde_json::json!(usize::MAX - 1)),
-        DeseqError::PosteriorGridOverflow {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::PosteriorGridOverflow {
             operation: "row evaluations", grid_intervals, nuisance_points: 5, coefficients: 2,
             genes: 3, parameter_uncertainty: false, ..
-        } if grid_intervals == usize::MAX - 1
+        }) if grid_intervals == usize::MAX - 1
     );
     assert_matches!(
         reject(
@@ -221,34 +220,30 @@ fn posterior_analysis_controls_fail_early_and_map_only_queries_keep_missing_summ
             "/analysis/parameter_standard_errors",
             serde_json::json!(["0", "0"])
         ),
-        DeseqError::PosteriorShapeMismatch {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::PosteriorShapeMismatch {
             array: PosteriorArray::ParameterStandardErrors,
             axis: PosteriorArrayAxis::Rows,
             expected: 3,
             actual: 2,
             ..
-        }
+        })
     );
     let mut c = base.clone();
     c["analysis"]["parameter_standard_errors"] = serde_json::json!(["0.1", "0.1", "0.1"]);
     c["threshold"] = serde_json::json!("0.2");
-    let error = *regression::run(&serde_json::from_value(c.clone()).unwrap())
-        .unwrap_err()
-        .downcast::<DeseqError>()
-        .unwrap();
+    let error = crate::support::analysis_error(
+        regression::run(&serde_json::from_value(c.clone()).unwrap()).unwrap_err(),
+    );
     assert_matches!(
         error,
-        DeseqError::InvalidPosteriorControl {
+        DeseqError::Shrinkage(rcompat_shrinkage::Error::InvalidPosteriorControl {
             control: PosteriorControl::ThresholdWithUncertainty(0.2)
-        }
+        })
     );
     c["threshold"] = serde_json::Value::Null;
     c["analysis"]["kind"] = serde_json::json!("laplace");
     assert_matches!(
-        *regression::run(&serde_json::from_value(c).unwrap())
-            .unwrap_err()
-            .downcast::<DeseqError>()
-            .unwrap(),
+        crate::support::analysis_error(regression::run(&serde_json::from_value(c).unwrap()).unwrap_err()),
         DeseqError::MissingPrerequisite { domain: ErrorKind::Options, operation, prerequisite }
             if operation == "heavy-tailed shrinkage: parameter uncertainty" && prerequisite == "a grid interval"
     );
@@ -367,7 +362,7 @@ fn posterior_work_preflight_is_batch_wide_and_cancellation_is_cooperative() {
         analysis
             .estimated_grid_evaluations(usize::MAX, 2, Some(1), false)
             .unwrap_err(),
-        DeseqError::PosteriorGridOverflow {
+        rcompat_shrinkage::Error::PosteriorGridOverflow {
             operation: "batch evaluations",
             grid_intervals: 50,
             nuisance_points: 5,
@@ -414,7 +409,7 @@ fn posterior_work_preflight_is_batch_wide_and_cancellation_is_cooperative() {
     );
     assert_matches!(
         error,
-        DeseqError::PosteriorGridBudgetExceeded {
+        rcompat_shrinkage::Error::PosteriorGridBudgetExceeded {
             evaluations: 255,
             limit: 254
         }
@@ -425,7 +420,7 @@ fn posterior_work_preflight_is_batch_wide_and_cancellation_is_cooperative() {
     options.analysis.work.cancellation.cancel();
     assert_matches!(
         fit_negative_binomial_posterior(input, &options).unwrap_err(),
-        DeseqError::PosteriorCancelled
+        rcompat_shrinkage::Error::PosteriorCancelled
     );
     // A frontend callback (such as R's interrupt poll) must remain confined to
     // its originating thread, while explicit cancellation reaches workers.
@@ -450,7 +445,7 @@ fn posterior_work_preflight_is_batch_wide_and_cancellation_is_cooperative() {
         let worker = scope.spawn(|| fit_negative_binomial_posterior(input, &options));
         assert_matches!(
             worker.join().unwrap().unwrap_err(),
-            DeseqError::PosteriorCancelled
+            rcompat_shrinkage::Error::PosteriorCancelled
         );
     });
     assert_eq!(
@@ -467,6 +462,6 @@ fn posterior_work_preflight_is_batch_wide_and_cancellation_is_cooperative() {
         rsdeseq2::shrinkage::PosteriorWorkControl::default().with_interrupt_check(interrupt);
     assert_matches!(
         fit_negative_binomial_posterior(input, &options).unwrap_err(),
-        DeseqError::PosteriorCancelled
+        rcompat_shrinkage::Error::PosteriorCancelled
     );
 }

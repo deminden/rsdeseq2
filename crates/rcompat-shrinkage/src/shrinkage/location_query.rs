@@ -119,9 +119,9 @@ pub fn threshold_svalues(
     cdf_negative: &[f64],
 ) -> Result<Vec<f64>, Error> {
     if means.len() != cdf_positive.len() || means.len() != cdf_negative.len() {
-        return Err(Error::InvalidOptions {
-            reason: "threshold s-value vectors must have matching lengths".into(),
-        });
+        return Err(crate::errors::invalid_options(
+            "threshold s-value vectors must have matching lengths",
+        ));
     }
     let rates = means
         .iter()

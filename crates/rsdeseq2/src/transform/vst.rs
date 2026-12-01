@@ -39,11 +39,11 @@ pub fn vst_mean(
         .enumerate()
         .map(|(idx, count)| vst_mean_value(count, mean_dispersion, idx))
         .collect::<Result<Vec<_>, _>>()?;
-    RowMajorMatrix::from_row_major(
+    Ok(RowMajorMatrix::from_row_major(
         normalized_counts.n_rows(),
         normalized_counts.n_cols(),
         values,
-    )
+    )?)
 }
 
 /// Apply DESeq2's parametric-trend variance-stabilizing transformation.
@@ -62,11 +62,11 @@ pub fn vst_parametric(
         .enumerate()
         .map(|(idx, count)| vst_parametric_value(count, trend, idx))
         .collect::<Result<Vec<_>, _>>()?;
-    RowMajorMatrix::from_row_major(
+    Ok(RowMajorMatrix::from_row_major(
         normalized_counts.n_rows(),
         normalized_counts.n_cols(),
         values,
-    )
+    )?)
 }
 
 /// Apply the local-trend VST numerical-integration branch.
@@ -84,11 +84,11 @@ pub fn vst_local(
     validate_inverse_size_factor_mean(inverse_size_factor_mean)?;
     let max_count = validate_normalized_counts_and_max(normalized_counts)?;
     if max_count <= 0.0 {
-        return RowMajorMatrix::from_elem(
+        return Ok(RowMajorMatrix::from_elem(
             normalized_counts.n_rows(),
             normalized_counts.n_cols(),
             f64::NAN,
-        );
+        )?);
     }
     let row_means = normalized_count_row_means(normalized_counts)?;
     let h1 = quantile_type7_checked(&row_means, 0.95)?;
@@ -116,11 +116,11 @@ pub fn vst_local_from_dispersion_grid(
     validate_inverse_size_factor_mean(inverse_size_factor_mean)?;
     let max_count = validate_normalized_counts_and_max(normalized_counts)?;
     if max_count <= 0.0 {
-        return RowMajorMatrix::from_elem(
+        return Ok(RowMajorMatrix::from_elem(
             normalized_counts.n_rows(),
             normalized_counts.n_cols(),
             f64::NAN,
-        );
+        )?);
     }
     let row_means = normalized_count_row_means(normalized_counts)?;
     let h1 = quantile_type7_checked(&row_means, 0.95)?;
@@ -163,19 +163,19 @@ fn vst_local_with_integral(
         .copied()
         .map(|count| {
             integral.evaluate(count.asinh_p()).and_then(|value| {
-                checked::try_add(
+                Ok(checked::try_add(
                     checked::try_mul(eta, value).nonfinite_at("local VST scaled value", Some(0))?,
                     xi,
                 )
-                .nonfinite_at("local VST scaled value", Some(0))
+                .nonfinite_at("local VST scaled value", Some(0))?)
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    RowMajorMatrix::from_row_major(
+    Ok(RowMajorMatrix::from_row_major(
         normalized_counts.n_rows(),
         normalized_counts.n_cols(),
         values,
-    )
+    )?)
 }
 
 /// Compute the local-VST size-factor summary from sample size factors.
@@ -201,7 +201,7 @@ fn local_vst_inverse_size_factor_mean_impl(size_factors: &[f64]) -> Result<f64, 
         }
         inverse_size_factors.push(size_factor.recip());
     }
-    checked::try_mean(&inverse_size_factors).nonfinite("local VST inverse size-factor mean")
+    Ok(checked::try_mean(&inverse_size_factors).nonfinite("local VST inverse size-factor mean")?)
 }
 
 /// Compute the local-VST size-factor summary from normalization factors.
@@ -250,8 +250,8 @@ fn local_vst_inverse_size_factor_mean_from_normalization_factors_impl(
         }
         inverse_column_means.push(column_geometric_mean.recip());
     }
-    checked::try_mean(&inverse_column_means)
-        .nonfinite("local VST inverse normalization-factor mean")
+    Ok(checked::try_mean(&inverse_column_means)
+        .nonfinite("local VST inverse normalization-factor mean")?)
 }
 
 /// Apply VST using an already-fitted dispersion trend.
@@ -559,11 +559,11 @@ fn checked_interpolate(
     delta: f64,
     context: &str,
 ) -> Result<f64, DeseqError> {
-    checked::try_add(
+    Ok(checked::try_add(
         origin,
         checked::try_mul(scale, delta).nonfinite_at(context, Some(0))?,
     )
-    .nonfinite_at(context, Some(0))
+    .nonfinite_at(context, Some(0))?)
 }
 
 fn finite_value(value: f64, index: Option<usize>, context: &str) -> Result<f64, DeseqError> {
@@ -639,7 +639,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             sub_err,
-            DeseqError::NonFiniteValue { context, index, .. }
+            rcompat_numeric::Error::NonFiniteValue { context, index, .. }
                 if context == "test subtraction" && index == Some(0)
         ));
 
@@ -648,7 +648,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(
             div_err,
-            DeseqError::NonFiniteValue { context, index, .. }
+            rcompat_numeric::Error::NonFiniteValue { context, index, .. }
                 if context == "test division" && index == Some(1)
         ));
     }

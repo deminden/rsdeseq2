@@ -1,7 +1,6 @@
 //! Independent cycling references and certified interior-point optima.
 use crate::support::json_fixture;
 use crate::support::posterior as support;
-use rsdeseq2::DeseqError;
 use rsdeseq2::errors::{CalculationLocation, ErrorKind};
 use std::assert_matches;
 use std::error::Error;
@@ -12,8 +11,8 @@ mod location_shrinkage;
 
 fn assert_invalid_compiled_method(error: Box<dyn Error>) {
     assert_matches!(
-        *error.downcast::<DeseqError>().unwrap(),
-        DeseqError::CompiledEmNumericMethodRequired { values }
+        *error.downcast::<rcompat_shrinkage::Error>().unwrap(),
+        rcompat_shrinkage::Error::CompiledEmNumericMethodRequired { values }
             if values == [Some("mpe".into())]
     );
 }
@@ -253,23 +252,23 @@ fn native_barrier_obeys_simplex_solutions_limits_and_validation() {
             &[1.0, 1.0]
         )
         .unwrap_err(),
-        DeseqError::InvalidCalculation {
+        rcompat_shrinkage::Error::Numeric(rcompat_numeric::Error::InvalidCalculation {
             domain: ErrorKind::Options,
             operation: "interior-point relative tolerance",
             location: None,
             value: 0.0,
             ..
-        }
+        })
     );
     // Priors below one select variational fitting, never a convex barrier fit.
     assert_matches!(
         fit(InteriorPointOptions::default(), None, &[0.2, 0.4]).unwrap_err(),
-        DeseqError::InvalidCalculation {
+        rcompat_shrinkage::Error::Numeric(rcompat_numeric::Error::InvalidCalculation {
             domain: ErrorKind::Options,
             operation: "mixture Dirichlet parameter",
             location: Some(CalculationLocation::Component(0)),
             value: 0.2,
             ..
-        }
+        })
     );
 }

@@ -37,7 +37,11 @@ pub fn average_expanded_model_coefficients(
         }
     }
 
-    RowMajorMatrix::from_row_major(expanded_beta.n_rows(), coefficient_groups.len(), values)
+    Ok(RowMajorMatrix::from_row_major(
+        expanded_beta.n_rows(),
+        coefficient_groups.len(),
+        values,
+    )?)
 }
 
 /// Propagate expanded-model covariance through grouped coefficient averaging.
@@ -82,7 +86,11 @@ pub fn average_expanded_model_covariances(
         }
     }
 
-    RowMajorMatrix::from_row_major(expanded_covariance.n_rows(), n_columns, values)
+    Ok(RowMajorMatrix::from_row_major(
+        expanded_covariance.n_rows(),
+        n_columns,
+        values,
+    )?)
 }
 
 /// Collapse an expanded-model GLM fit to standard-design coefficients.

@@ -1,6 +1,5 @@
 use crate::support as common;
 use common::hex_bits as bits;
-use rsdeseq2::DeseqError;
 use rsdeseq2::errors::{PosteriorArray, PosteriorArrayAxis};
 use std::error::Error;
 #[allow(dead_code)]
@@ -255,7 +254,7 @@ fn posterior_summaries_keep_coefficient_identity_and_reject_inconsistent_state()
     std::assert_matches!(
         fit.coefficient_summary(0, CoefficientScale::Natural)
             .unwrap_err(),
-        DeseqError::PosteriorSummaryCoefficientMismatch {
+        rcompat_shrinkage::Error::PosteriorSummaryCoefficientMismatch {
             requested: 0,
             fitted: Some(1)
         }
@@ -322,7 +321,7 @@ fn posterior_summaries_keep_coefficient_identity_and_reject_inconsistent_state()
         }
         std::assert_matches!(
             error,
-            DeseqError::PosteriorShapeMismatch { array, axis, expected: 2, actual, .. }
+            rcompat_shrinkage::Error::PosteriorShapeMismatch { array, axis, expected: 2, actual, .. }
                 if (array, axis, actual) == (expected_array, expected_axis, expected_actual)
         );
     }

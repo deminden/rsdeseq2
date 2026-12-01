@@ -200,8 +200,8 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
     let options = LocationShrinkageOptions {
         grid: MixtureGridOptions {
             family: text(get(request, "family")?)?
-                .parse()
-                .map_err(|e: rsdeseq2::DeseqError| e.to_string())?,
+                .parse::<rsdeseq2::shrinkage::MixtureFamily>()
+                .map_err(|error| error.to_string())?,
             scales: optional(get(request, "scales")?)?,
             point_mass: flag(get(request, "point_mass")?)?,
             mode: scalar(get(request, "mode")?)?,
