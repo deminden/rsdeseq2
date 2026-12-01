@@ -101,3 +101,22 @@ mismatching rows rather than consulting any source.
 These kernels describe one host BLAS. They are used for every numeric
 profile, so that `poly()` and `contr.poly()` give the same basis everywhere;
 the exact formula references were recorded on this host.
+
+## Cox–Reid matrix traces
+
+For square products of order one through five, the ordinary matrix
+kernel computes each entry by assigning the first rounded product and
+adding the remaining rounded products in inner-column order. When
+only the trace is needed, compute just these diagonal entries with the
+same assignment and addition order. Pass the diagonal entries to the
+existing checked trace reduction in index order. All other shapes use
+the ordinary matrix product.
+
+The second-derivative calculation needs the traces of `B D`, `B E`
+and `B D B D`, where `B` is the inverse crossproduct and `D` and `E`
+its first and second derivative terms. Retain `B D` as the first
+partial product, sum its diagonal for the derivative, and compute
+only the diagonal of the final product for the second-derivative
+trace. Preserve all earlier intermediates and the trace reduction
+order. Compare the full Portable manifests and paired execution before
+using this shortcut in batch fits.
