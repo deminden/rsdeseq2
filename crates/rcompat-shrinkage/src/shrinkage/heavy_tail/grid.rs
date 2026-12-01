@@ -310,7 +310,7 @@ pub(super) fn evaluate(
             scoped_invalid_options(ERROR_SCOPE, "posterior grid quantile exceeds grid mass")
         })?;
         if first == 0 {
-            // The source's zero R index drops the lower endpoint and recycles
+            // A zero R subscript drops the lower endpoint and recycles
             // the upper bound. Invert the already-normalized exponential tail
             // instead; this also handles mass in the first rectangular cell.
             if outside_left > 0.0 && left.slope > 0.0 {
@@ -346,41 +346,7 @@ pub(super) fn evaluate(
     } else if o.kind == PosteriorIntervalKind::EqualTail {
         [quantile(alpha)?, quantile(1.0 - alpha)?]
     } else {
-        let mut sorted = values.clone();
-        sorted.sort_by(|a, b| b.total_cmp(a));
-        let mut mass = 0.0;
-        let mut height = None;
-        for v in sorted {
-            mass += width * v;
-            if mass >= o.level {
-                height = Some(v);
-                break;
-            }
-        }
-        let height = height.ok_or_else(|| {
-            scoped_invalid_options(ERROR_SCOPE, "posterior HPD mass exceeds grid")
-        })?;
-        let indices = values
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| **v >= height)
-            .map(|(i, _)| i)
-            .collect::<Vec<_>>();
-        if indices.len() < 2 || indices.windows(2).any(|v| v[1] != v[0] + 1) {
-            return Err(scoped_invalid_options(
-                ERROR_SCOPE,
-                "posterior HPD region is not one contiguous interval",
-            ));
-        }
-        let a = indices[0];
-        let b = *indices
-            .last()
-            .ok_or_else(|| crate::errors::invariant("value present"))?;
-        let rem = (mass - o.level) / 2.0;
-        [
-            solve_area(betas[a], betas[a + 1], values[a], values[a + 1], rem),
-            solve_area(betas[b - 1], betas[b], values[b - 1], values[b], rem),
-        ]
+        highest_density_interval(&betas, &values, width, o.level)?
     };
     let lower_probability = |x: f64| {
         let last = betas.iter().rposition(|&v| v < x);
@@ -441,6 +407,48 @@ pub(super) fn evaluate(
             evaluations,
         },
     })
+}
+
+fn highest_density_interval(
+    betas: &[f64],
+    values: &[f64],
+    width: f64,
+    level: f64,
+) -> Result<[f64; 2], Error> {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(|a, b| b.total_cmp(a));
+    let mut mass = 0.0;
+    let mut height = None;
+    for v in sorted {
+        mass += width * v;
+        if mass >= level {
+            height = Some(v);
+            break;
+        }
+    }
+    let height = height
+        .ok_or_else(|| scoped_invalid_options(ERROR_SCOPE, "posterior HPD mass exceeds grid"))?;
+    let indices = values
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| **v >= height)
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
+    if indices.len() < 2 || indices.windows(2).any(|v| v[1] != v[0] + 1) {
+        return Err(scoped_invalid_options(
+            ERROR_SCOPE,
+            "posterior HPD region is not one contiguous interval",
+        ));
+    }
+    let a = indices[0];
+    let b = *indices
+        .last()
+        .ok_or_else(|| crate::errors::invariant("value present"))?;
+    let rem = (mass - level) / 2.0;
+    Ok([
+        solve_area(betas[a], betas[a + 1], values[a], values[a + 1], rem),
+        solve_area(betas[b - 1], betas[b], values[b - 1], values[b], rem),
+    ])
 }
 
 #[cfg(test)]
