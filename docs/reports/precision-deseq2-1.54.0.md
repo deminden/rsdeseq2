@@ -213,11 +213,17 @@ python3 scripts/validation/precision_three_way.py \
 
 The stage replay recovers the Compatible–DESeq2 raw p-value difference
 on all 1,868 fitted cases. Final dispersion, including MAP and outlier
-selection, accounts for 96.90% of the sum of absolute contributions.
-Coefficients account for 1.58%, preliminary means for 1.48%, and the
-gene-wise dispersion step for 0.039%. The largest individual
+selection, accounts for 98.58% of the sum of absolute contributions.
+Coefficients account for 1.41%, gene-wise dispersion for 0.0123%, and
+preliminary means for 0.000197%. The largest individual
 contribution was 2.16 × 10⁻⁵ from final dispersion in
 `condition_blocked/ENSG00000198786.2`.
+
+The sum of absolute stage contributions increased from 1.2232 × 10⁻⁴
+in the initial 1.54.0 comparison to 1.3728 × 10⁻⁴ after the preliminary
+mean and MAP stopping changes. Preliminary mean contributions fell from
+1.8127 × 10⁻⁶ to 2.7040 × 10⁻¹⁰. The sum takes absolute values before
+combining the stages.
 [Attribution table](../data/precision_1.54.0_attribution.tsv)
 · [Replay method](../provenance/specs/precision_workflow.md#final-p-value-attribution)
 
