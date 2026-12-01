@@ -48,8 +48,7 @@ Parity workflow restores the count table from a pinned Git revision, expands
 the tracked reference archive and verifies both SHA-256 hashes against the
 compact manifest. Run
 the same staging command before generating the eleven benchmark contrasts.
-Contrast generation is documented in
-`docs/reports/gtex-native-wald-benchmark.md`. The compact fixed-dispersion test does not
+See the [contrast generation procedure](../../../../../docs/reproducibility.md#generate-biological-and-random-gtex-contrasts). The compact fixed-dispersion test does not
 replace native dispersion, optimizer, weighted, local-fit or full-contrast gates.
 
 ## Reproduce the panel and optimizer oracles

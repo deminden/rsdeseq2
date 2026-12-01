@@ -39,18 +39,6 @@ Compatible checks for a small objective change and a grid fallback
 belong to its stopping and recovery policy. Exact and approximate
 score evaluations can remain separate when scanning and refining.
 
-## Starting a MAP refinement
-
-The grid still supplies the bracket and both endpoint scores. For a
-MAP bracket, consider the gene-wise start and the prior's log mean.
-If both lie strictly inside the bracket, start at their midpoint.
-If just one lies inside, start there. Otherwise use the bracket midpoint.
-The chosen point is the first evaluation of the same safeguarded solver.
-When a caller has selected the trend as its initial value, the two
-proposals coincide. Endpoint scores, candidate comparison and stopping
-rules are unchanged. Compare oracle errors, selected routes, evaluation
-counts and paired timings before enabling the start.
-
 ## Estimates and single-gene diagnostics
 
 The batch gene-wise and MAP callers use the selected dispersion,

@@ -8,8 +8,8 @@ The CLI and Rust library run without R or DESeq2.
 
 ## Installation
 
-The steps below build the **0.8.0 development version**. You’ll need
-**Rust 1.96.0 or newer** with Cargo. For published versions, see
+Build rsdeseq2 from this checkout with **Rust 1.96.0 or newer** and Cargo.
+Packages and binary archives are available through
 [crates.io](https://crates.io/crates/rsdeseq2) and
 [GitHub Releases](https://github.com/deminden/rsdeseq2/releases).
 
@@ -134,8 +134,9 @@ For the same workflow from the command line, see the [CLI guide](docs/cli.md).
 - Run variance-stabilizing (VST) and regularized log (rlog) transformations,
   or shrink log fold changes with the normal method.
 
-R-style formula evaluation and `ashr`- and `apeglm`-style shrinkage are
-experimental. The R package supports selected Bioconductor result objects.
+Formula evaluation supports the documented R-style terms. Shrinkage supports
+the documented `ashr`- and `apeglm`-style workflows. The R package accepts
+selected Bioconductor result objects.
 `glmGamPoi`, plotting, and custom formula functions are outside the supported
 workflows.
 [Compatibility guide](docs/compatibility.md) ·
@@ -163,16 +164,15 @@ absolute differences across the eleven contrasts.
 
 ### Release-build benchmark
 
-On the eleven full GTEx contrasts, 0.8.0 Compatible took 47.75 seconds
-with one worker and 16.14 seconds with four. The paired 0.7.0 baseline
-took 47.42 and 16.41 seconds. Peak memory fell by 4.89 MiB with one
-worker and 6.63 MiB with four. The timing totals sum the per-contrast
-medians from three alternating pairs per contrast.
+On the eleven full GTEx contrasts, Compatible took 47.75 seconds with
+one worker and 16.14 seconds with four. Peak memory was 252.66 MiB and
+253.03 MiB, respectively. Timing totals sum the per-contrast medians from
+three alternating pairs per contrast.
 [Release-build benchmark](docs/benchmarks.md#080-release-build-comparison)
 
 ## Documentation
 
-- [0.8.0 development notes](docs/releases/0.8.0.md)
+- [0.8.0 release notes](docs/releases/0.8.0.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

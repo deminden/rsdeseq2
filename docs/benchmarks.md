@@ -1,11 +1,5 @@
 # Benchmark procedure
 
-The 0.7.0 precision baseline records the eleven-contrast GTEx replay and
-paired single-worker timings. The historical comparison preserves its
-original binary and environment provenance.
-[0.7.0 baseline](reports/precision-baseline-0.7.0.md)
-· [Historical comparison](reports/gtex-native-wald-benchmark.md)
-
 ## 0.8.0 release-build comparison
 
 The two Rust binaries used Rust 1.99.0 and Cargo's release profile on

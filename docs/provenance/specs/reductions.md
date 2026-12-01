@@ -102,26 +102,7 @@ These kernels describe one host BLAS. They are used for every numeric
 profile, so that `poly()` and `contr.poly()` give the same basis everywhere;
 the exact formula references were recorded on this host.
 
-## Cox–Reid matrix traces
-
-For square products of order one through five, the ordinary matrix
-kernel computes each entry by assigning the first rounded product and
-adding the remaining rounded products in inner-column order. When
-only the trace is needed, compute just these diagonal entries with the
-same assignment and addition order. Pass the diagonal entries to the
-existing checked trace reduction in index order. All other shapes use
-the ordinary matrix product.
-
-The second-derivative calculation needs the traces of `B D`, `B E`
-and `B D B D`, where `B` is the inverse crossproduct and `D` and `E`
-its first and second derivative terms. Retain `B D` as the first
-partial product, sum its diagonal for the derivative, and compute
-only the diagonal of the final product for the second-derivative
-trace. Preserve all earlier intermediates and the trace reduction
-order. Compare the full Portable manifests and paired execution before
-using this shortcut in batch fits.
-
-### Reuse full products for curvature
+## Cox–Reid curvature products
 
 Keep the full matrix multiplication kernel, including its shape-specific
 arithmetic. Compute `B D` once and keep its trace. Use two temporary
@@ -149,16 +130,6 @@ subset preparation fails, defer to the normal validation and construction
 path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
-
-An allocation trial retained the three selector buffers across genes.
-It cleared the sample and column indices for every weighted row and
-refilled them from that row's weights and design using the same checks.
-The scratch belonged to the parallel producer or the serial fitting loop.
-Only the capacity carried over after an error or between searches.
-A second row with different active samples and columns reused every
-buffer. The trial measurably slowed the unweighted default and was
-discarded.
-[Paired timings](../../reports/0.8.0-fit-reuse-and-result-export.md#cross-gene-selector-buffer-trials)
 
 ## In-place determinant for the Cox–Reid objective
 

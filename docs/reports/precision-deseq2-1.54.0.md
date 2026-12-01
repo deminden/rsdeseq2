@@ -227,7 +227,7 @@ python3 scripts/validation/precision_three_way.py \
   --routes results/local/precision_1.54.0_routes.tsv
 ```
 
-[Stage capture procedure](precision-baseline-0.7.0.md#reproduce-the-baseline)
+[Stage capture procedure](../reproducibility.md#capture-precision-stages)
 
 ## Compatible p-value attribution
 

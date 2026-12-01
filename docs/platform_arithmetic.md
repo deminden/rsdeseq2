@@ -16,11 +16,8 @@ the uniform posterior panel) were recorded with R 4.6.2 on macOS arm64. Tests
 compare them under the `r-macos` and `portable` profiles. Other hosts have no
 recorded reference, and those tests return early there.
 
-Release 0.7.0 removed the Linux x86_64 and Linux arm64 R profiles. Their
-reduction kernels reproduced summation schedules that had been taken from
-OpenBLAS source, so they could not stay in an MIT crate. Linux now uses
-`r-binary64`: results agree with R at the tolerances of the reference tests,
-but Linux R's last bits are no longer reproduced.
+Linux uses `r-binary64`, with comparisons at the tolerances of the
+reference tests. Formal precision comparisons use Portable.
 
 ## Bounded posterior density
 

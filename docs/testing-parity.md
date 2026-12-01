@@ -7,7 +7,7 @@ wrapped runs check interface equality.
 
 ## Validation status
 
-### 0.8.0 development validation
+### 0.8.0 validation
 
 The local package and platform checks used revision `d5eb9b8f`. Each
 Portable golden replay checked results from one and four workers against
@@ -28,30 +28,6 @@ The maximum standard-error discrepancy was effectively unchanged from
 0.7.0. The increase of 4.53 × 10⁻¹² is 0.000016% of the baseline maximum
 and triggers the literal maximum-error gate.
 [DESeq2 1.54.0 measurements](reports/precision-deseq2-1.54.0.md)
-
-### 0.7.0 baseline
-
-The 0.7.0 precision baseline records the Portable comparison across eleven
-frozen GTEx contrasts and the paired single-worker timings.
-[0.7.0 precision baseline](reports/precision-baseline-0.7.0.md)
-
-### Historical 0.6.0 acceptance
-
-The local 0.6.0 acceptance run checked source revision `a0808b2`.
-
-| Check | Result |
-| --- | --- |
-| macOS arm64 release panel | 128 host R tests and 37 portable tests passed |
-| Linux arm64 release panel | 145 host R tests and 37 portable tests passed |
-| Golden outputs | 8,032 fields matched in each profile on both ARM targets |
-| Full GTEx | Both profiles passed the 56,200-gene replay and all 130 eleven-contrast precision gates, with zero significance flips |
-| R source package on macOS arm64 | R 4.5.3 and R 4.6.2 each passed 2,874 expectations with zero skips. Both passed native installation and SIGINT recovery checks |
-| Rust source archives | Four archives reproduced byte for byte and passed 226 offline library tests |
-
-The R 4.6.2 package check reported the Rust runtime's `_abort` import.
-R 4.5.3 reported `Status: OK`. The archived acceptance report records the
-checked artifacts and exact interface comparisons.
-[0.6.0 acceptance report](https://github.com/deminden/rsdeseq2/blob/98c8ac95b1a5bdcdf9154bb09191a9cc921458ad/docs/reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
 
 The [release procedure](release.md#ci-and-artifact-binding) defines the
 hosted gates for publication.
@@ -81,13 +57,14 @@ it does not replace numerical comparisons.
 Refactoring that must not change results is checked with the
 [golden harness](../crates/rsdeseq2/tools/validation/README.md#golden-output-harness):
 one SHA-256 per output field over raw `f64` bits, for four inputs and the main
-workflows at 1 and 4 threads. Rust CI runs both the host R and portable profiles on Linux x86_64.
-Each release target runs the portable hash and bounded-posterior checks
-alongside the host R numerical and CLI panels.
+workflows at one and four workers. Each release target runs the
+Compatible and Converged Portable manifests and the bounded-posterior
+checks alongside the host R numerical and CLI panels.
 
 ```sh
 python3 scripts/references/fetch_pasilla_validation.py
-cargo run --release --locked -p rsdeseq2 --example golden -- --check
+cargo golden --check
+cargo golden --check --converged
 ```
 
 ## Compact and full GTEx checks

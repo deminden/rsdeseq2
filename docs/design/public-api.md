@@ -1,4 +1,4 @@
-# Rust API proposed for 1.0
+# Rust API
 
 Construct a request with `Analysis` and run it with `DeseqBuilder::run`.
 `RunOutput` carries the results or the requested intermediate stage.
@@ -6,7 +6,7 @@ Construct a request with `Analysis` and run it with `DeseqBuilder::run`.
 The prelude contains `Analysis`, `DeseqBuilder`, `DesignMatrix` and
 `ResultColumn`, as used in the standard example. [Standard example](../../README.md#rust)
 
-| Area | Proposed public interface |
+| Area | Public interface |
 | --- | --- |
 | Workflows | `Analysis`, `DeseqBuilder::run`, `DesignInput`, `TestRequest`, `DispersionRequest`, `Replacement`, `Stage` and `RunOutput` |
 | Data and results | Count and design matrices, model frames, offsets, fitted objects, result requests and result tables |
@@ -14,9 +14,8 @@ The prelude contains `Analysis`, `DeseqBuilder`, `DesignMatrix` and
 | I/O | Documented readers and writers for counts, designs, normalization, diagnostics and result tables |
 | Statistical stages | Documented normalization, dispersion, GLM, Wald and LRT entry points, transformations and shrinkage |
 
-Within each stage, expose one input type for each distinct operation and
-keep shared orchestration and arithmetic helpers internal where the crate
-owns every caller. The formula, numeric and shrinkage crates own the API
+Stage entry points use typed inputs for distinct operations. Shared
+orchestration and arithmetic helpers live in their implementing crates. The formula, numeric and shrinkage crates own the API
 of their independently reusable primitives. Shared protocol probes and
 fixture assertions import stages by their module paths.
 

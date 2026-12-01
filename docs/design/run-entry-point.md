@@ -25,8 +25,8 @@ to supply the reduced design as part of the request.
 
 ## Preferred public API
 
-These are the preferred public paths for complete analyses, fitted-model
-queries and individual DESeq2 stages in 0.7.0.
+These public entry points cover complete analyses, fitted-model queries
+and individual statistical stages.
 
 | Area | Public paths |
 | --- | --- |
@@ -36,6 +36,7 @@ queries and individual DESeq2 stages in 0.7.0.
 | Standalone stages | Size-factor options and estimation, gene-wise/trend/MAP dispersion estimation, `DispersionFitInput` for lower-level search, `GlmInput` and the canonical fixed-dispersion fits, `vst_with_dispersion_trend_and_offsets` and the offset-based rlog functions |
 | Configuration | `DeseqError`, `ErrorKind`, runtime `NumericProfile` and `DeseqBuilder::threads` |
 
-The prelude exports the preferred workflow types. Formula evaluation and
-ashr and apeglm shrinkage are experimental. `PosteriorWorkControl` provides
-cooperative cancellation for shrinkage.
+The prelude exports the workflow types used in the standard example.
+Formula evaluation and shrinkage have documented input and method
+boundaries. `PosteriorWorkControl` provides cooperative cancellation.
+[Supported workflows](../native-supported-contract.md)

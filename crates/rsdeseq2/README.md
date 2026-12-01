@@ -68,8 +68,8 @@ log2 fold change means higher expression in the treated group.
   contrasts, offsets, and observation weights.
 - Apply Cook’s outlier diagnostics, replacement and refitting, and independent
   filtering. Reuse fitted models for additional result queries.
-- Run VST and rlog transformations or shrink log fold changes. R-style formulas
-  and `ashr`- and `apeglm`-style shrinkage are experimental.
+- Run VST and rlog transformations or shrink log fold changes with the
+  supported normal, `ashr`-style and `apeglm`-style methods.
 
 The [CLI guide][cli] covers file formats and commands. The [R package guide][r]
 covers running the same Rust engine from R. Check supported options and

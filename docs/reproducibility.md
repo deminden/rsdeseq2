@@ -54,7 +54,7 @@ python3 scripts/benchmarks/benchmark_gtex_native_wald.py --exploration --repeats
 `--counts-only` on the Python generator reproduces inputs/designs without fitting
 new R references. Fresh references can differ in their final bits across recorded
 environments. Exploration mode reports those differences; it does not silently
-replace the accepted frozen reference set. See the [historical DESeq2 timing record](reports/gtex-native-wald-benchmark.md).
+replace the accepted frozen reference set.
 
 ## Eleven-contrast acceptance
 
@@ -66,41 +66,27 @@ checking performance.
 [Current precision report](reports/precision-deseq2-1.54.0.md)
 · [Current reference manifest](data/gtex_deseq2_1.54.0_reference_sha256.tsv)
 
-### Historical dispersion-improvement gate
+### Capture precision stages
 
-Restore the reviewed full contrast/reference bundle under
-`results/benchmarks/gtex_mode_contrasts/`, or pass its location with `--fixture-root`.
-The checker requires all eleven designs, result and diagnostic references, and
-exact hashes from [the reference manifest](data/gtex_dispersion_reference_sha256.tsv).
-A missing or changed reference fails rather than triggering regeneration.
+Set `fixture` to the verified eleven-contrast directory. Capture the
+standard panel inputs and stage outputs in a fresh directory.
 
 ```sh
-cargo build --locked --profile local -p rsdeseq2
-RSDESEQ2_NUMERIC_PROFILE=r-host python3 scripts/validation/check_gtex_dispersion_improvement.py \
-  --binary target/local/rsdeseq2 --workers 1 --output-dir results/checks/gtex
+fixture=results/benchmarks/gtex_mode_contrasts
+panel=docs/data/precision_oracle_panel.tsv
+native=results/local/precision-portable
+mkdir -p "$native"
+cargo build --locked --profile local -p rsdeseq2 --example probe_precision_stages
+for contrast in "$fixture"/{condition_blocked,male_age4_vs_age3,sex_female_vs_male,random_splits/*_random_rep*}; do
+  RSDESEQ2_NUMERIC_PROFILE=portable target/local/examples/probe_precision_stages \
+    "$contrast" "$panel" "$native/${contrast##*/}" || exit
+done
 ```
 
-This runs 121 per-contrast and nine global precision gates, including finite/NA
-patterns and gene coverage. The committed gate baseline is
-[data/gtex_dispersion_improvement.tsv](data/gtex_dispersion_improvement.tsv).
-Keep its values unchanged during candidate validation. The baseline measures
-the host R profile. Keep the profile, binary hash and build revision with the
-results. The source manifest records the workspace observed during validation.
-
-Accepted timing additionally requires the reviewed native result/diagnostic
-exports. Pass their directory explicitly:
-
-```sh
-python3 scripts/benchmarks/benchmark_gtex_native_wald.py --repeats 1 \
-  --rscript "$CONDA_PREFIX/bin/Rscript" \
-  --validated-results-root /path/to/reviewed-native-results \
-  --validated-output-hashes docs/data/release_0.4.0_gtex_output_sha256.tsv \
-  --output-dir results/benchmarks/accepted-comparison
-```
-
-That manifest's filename identifies the reviewed acceptance set; validation
-preserves its hashes. The runner verifies native result and diagnostic exports
-with untimed fits before recording result-only timing. See [benchmark scope](benchmarks.md).
+The [precision report](reports/precision-deseq2-1.54.0.md#three-way-panel)
+gives the frozen stage archive and comparison command. The reference
+probe can capture a different R environment into generated files in
+a separate directory. [Reference probe](../scripts/provenance/probe_precision_stages.R)
 
 ## Compact and full-gene replay
 

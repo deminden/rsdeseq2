@@ -1,8 +1,7 @@
-# rsdeseq2 current state
+# rsdeseq2 overview
 
-The working version is 0.8.0. The current published release is 0.7.0.
-The crate, CLI and R package use the same Rust analysis pipeline.
-[0.8.0 notes](releases/0.8.0.md) · [0.7.0 release record](releases/0.7.0.md)
+The Rust crate, CLI and R package use the same analysis pipeline.
+[0.8.0 release notes](releases/0.8.0.md)
 · [Supported workflows](native-supported-contract.md)
 · [Provenance ledger](provenance/ledger.md)
 
@@ -22,7 +21,6 @@ dispersion, coefficients and trend fitting. [Dispersion](reports/precision-dispe
 · [Mixture weights](reports/precision-mixture-0.8.0.md)
 · [Posterior modes](reports/precision-apeglm-0.8.0.md)
 
-The typed pipeline shares the fit stages between the original analysis
-and Cook's replacement. The 0.8.0 plan records the compatibility and
-validation decisions. [Pipeline design](design/pipeline.md)
-· [0.8.0 plan](plans/0.8.0.md) · [Development guide](development.md)
+The typed pipeline shares fit stages between the original analysis
+and Cook's replacement. [Pipeline design](design/pipeline.md)
+· [Development guide](development.md)

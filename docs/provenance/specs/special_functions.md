@@ -117,21 +117,3 @@ Any other published method is acceptable if it is cited in a comment.
    profiles.
 4. Golden manifests are expected to change (last digits). Do not rewrite
    them; report which fields change.
-
-## Independent normal quantile alternative
-
-An alternative to the published normal quantile coefficients is a
-closed-form initial estimate followed by two Halley steps using the
-crate's normal tail. Let `q` be the smaller tail probability,
-`Q(x) = erfc(x/sqrt(2))/2` be the upper tail, and `phi(x)` the
-standard normal density. For
-`r = (Q(x) - q) / phi(x)`, the step is `x + 2*r/(2 - x*r)`.
-Compute the scaled residual from the log tail and `expm1` near the
-root. A central seed can use the local slope at zero. A tail seed
-can start from `t = sqrt(-2*ln(q))` with the leading correction
-`(ln(t) + ln(sqrt(2*pi))) / t` subtracted.
-
-This proposal needs a full-domain oracle sweep, including subnormal
-probabilities, to establish whether two steps reach one ULP. Its
-replacement gate also includes paired timing against the current
-quantile and the Portable result manifests.

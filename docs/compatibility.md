@@ -1,6 +1,6 @@
 # Compatibility
 
-This guide describes the 0.8.0 development version. The Rust library, CLI and R package share
+The Rust library, CLI and R package share
 one numerical engine. R translates inputs and constructs objects; it does not
 calculate statistics or provide a fallback numerical implementation.
 

@@ -1,10 +1,8 @@
-# Analysis pipeline for 0.8.0
+# Analysis pipeline
 
-The pipeline uses the existing `Analysis`, `DeseqBuilder::run` and
-`RunOutput` entry points. Resolve the design, offsets, observation weights and
-result target once. Then pass each stage's typed output to the next stage.
-The numerical kernels and Compatible golden manifest are the acceptance
-baseline for the migration.
+`DeseqBuilder::run` takes an `Analysis` and returns a `RunOutput`.
+The pipeline resolves the design, offsets, observation weights and result
+target for the fit. Each stage passes its typed output to the next stage.
 
 ## Stages
 
@@ -60,17 +58,3 @@ and prior into the refit where the current replacement path requires them.
 For supplied dispersions, retain the current row-specific refit inputs.
 Merge by the existing original-row indices, then apply filtering and
 adjustment in the same order as the current workflow.
-
-## Migration and checks
-
-1. Establish one request resolution path and route normalization and stage stops
-   through it. Keep the existing kernels.
-2. Move estimated and supplied dispersions, model fitting, and target testing
-   across the stage boundaries. Verify the default target, named and numeric
-   targets, factor-level all-zero handling, Student t, thresholded Wald,
-   LRT and expanded beta-prior results.
-3. Use the same fit stages for original and replaced rows. Compare original
-   and refit diagnostics, counts replacement and result ordering.
-4. Remove the dispatch and unused leaf methods after their callers have moved.
-   Run the workspace, provenance, documentation, R vendor and Portable
-   golden gates. The Compatible golden manifest must remain byte-identical.

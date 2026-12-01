@@ -1,8 +1,8 @@
 # Release preparation
 
-The checkout contains the **0.8.0 development version**. See the [version notes](releases/0.8.0.md)
-and [local acceptance results](testing-parity.md#ci-status). Release workflows
-check the tagged source and bind artifacts to its commit.
+Release workflows check the tagged source and bind artifacts to its
+commit. See the [version notes](releases/0.8.0.md) and
+[validation results](testing-parity.md#ci-status).
 
 ## Local source checks
 
@@ -85,9 +85,8 @@ Only perform these steps after an explicit publication request:
 
 1. Select committed source, confirm an unused version/tag and align all own
    package versions. Complete the source and numerical gates above.
-2. Update the README installation/publication status for the intended release,
-   then verify CI for that final commit, current notes, package contents and
-   artifact identities.
+2. Verify the installation instructions, CI for the selected commit,
+   release notes, package contents and artifact identities.
 3. If the required numeric, formula or shrinkage crate versions are new,
    publish them first with the matching `rcompat-vX.Y.Z` workflow. The
    collation dependency retains version 0.1.0 for the 0.8.0 package.
