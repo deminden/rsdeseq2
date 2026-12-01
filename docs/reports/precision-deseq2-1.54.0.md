@@ -138,7 +138,13 @@ python3 scripts/validation/precision_three_way.py \
 ## Converged significance checks
 
 The eleven Converged stage exports were byte-identical with one and
-four workers on the M5 Mac. Against DESeq2 1.54.0, 9 gene–contrast
+four workers on the M5 Mac. The three-way comparison uses the oracle
+conditioned on the recorded reference inputs, so its workflow gaps can
+include differences introduced at earlier stages.
+[Converged scoreboard](../data/precision_1.54.0_converged_three_way.tsv)
+· [Converged routes](../data/precision_1.54.0_converged_routes.tsv)
+
+Against DESeq2 1.54.0, 9 gene–contrast
 cases crossed the adjusted p-value threshold at 0.05 and 22 crossed
 at 0.1. Seven cases kept dispersion 61 and changed from a successful
 DESeq2 IRLS fit to a Converged fallback. Their log2 fold changes moved
