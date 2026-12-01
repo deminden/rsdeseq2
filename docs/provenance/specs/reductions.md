@@ -137,6 +137,14 @@ path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
 
+Batch fits can retain the three selector buffers across genes. Clear the
+sample and column indices for every weighted row, and refill them from
+that row's weights and design using the same ordered checks. The scratch
+belongs to the current parallel producer or the serial fitting loop.
+Only the capacity carries over after an error or between searches.
+Test a second row with different active samples and columns, and measure
+allocations after warming the buffers to the design size.
+
 ## In-place determinant for the Cox–Reid objective
 
 The objective owns its Cox–Reid crossproduct, so the determinant may use
