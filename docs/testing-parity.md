@@ -9,15 +9,15 @@ wrapped runs check interface equality.
 
 ### 0.8.0 validation
 
-The local package and platform checks used revision `d5eb9b8f`. Each
-Portable golden replay checked results from one and four workers against
-the same manifests.
+The platform replays used revision `c90d49bd`. Each Portable golden
+replay checked one and four workers against the same manifests. The
+package and interface measurements in the table used revision `d5eb9b8f`.
 
 | Check | Result |
 | --- | --- |
 | macOS arm64 and x86-64 under Rosetta | 8,032 Compatible and 458 Converged fields matched on each target |
 | Ubuntu 26.04 arm64 and x86-64 under QEMU user emulation | 8,032 Compatible and 458 Converged fields matched on each target |
-| Windows x86-64 | Rust library cross-check passed. Runtime remains in the hosted matrix |
+| Windows x86-64 | The library, CLI and golden harness passed cross-target type checks. The hosted platform workflow runs both manifests on Windows |
 | Rust and CLI | Workspace tests, Clippy, Rust 1.96.0 check, licence and provenance gates passed |
 | R source package | R 4.6.2 passed 2,909 test expectations, with one package-check warning for the Rust runtime's `_abort` import |
 | Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces |

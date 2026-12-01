@@ -26,7 +26,7 @@ class RProvenanceTests(unittest.TestCase):
             returncode=0,
             stdout=(
                 "r_version\tR version 4.6.1 (2026-06-24)\n"
-                "deseq2_version\t1.52.0\n"
+                "deseq2_version\t1.54.0\n"
                 "r_platform\tx86_64-conda-linux-gnu\n"
                 "blas\t/path/to/libblas.so\n"
                 "lapack\t/path/to/liblapack.so\n"
@@ -38,7 +38,7 @@ class RProvenanceTests(unittest.TestCase):
 
         self.assertEqual(run.call_args.args[0][0], "/chosen/Rscript")
         self.assertEqual(provenance["r_version"], "R version 4.6.1 (2026-06-24)")
-        self.assertEqual(provenance["deseq2_version"], "1.52.0")
+        self.assertEqual(provenance["deseq2_version"], "1.54.0")
         self.assertEqual(provenance["r_platform"], "x86_64-conda-linux-gnu")
         self.assertEqual(provenance["blas"], "/path/to/libblas.so")
         self.assertEqual(provenance["lapack"], "/path/to/liblapack.so")
