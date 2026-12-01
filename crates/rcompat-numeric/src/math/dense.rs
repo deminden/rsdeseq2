@@ -44,7 +44,7 @@ pub mod triangular;
 pub use cholesky::Cholesky;
 pub use eigen::SymmetricEigen;
 pub use householder::ColPivQr;
-pub use inverse::{determinant, try_inverse_in_place};
+pub use inverse::{determinant, determinant_in_place, try_inverse_in_place};
 pub use lu::{Lu, lu_solve_in_place};
 pub use svd::Svd;
 

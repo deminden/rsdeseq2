@@ -44,6 +44,28 @@ fn eliminate(a: &mut DenseMatrix, k: usize, pivot: f64) {
     }
 }
 
+fn factor_column(a: &mut DenseMatrix, k: usize) -> usize {
+    let pivot_row = k + first_largest(&a.column(k)[k..]);
+    let pivot = a[(pivot_row, k)];
+    if pivot != 0.0 {
+        a.swap_rows(k, pivot_row);
+        eliminate(a, k, pivot);
+    }
+    pivot_row
+}
+
+pub(super) fn determinant_in_place(a: &mut DenseMatrix) -> f64 {
+    let mut determinant = 1.0;
+    for k in 0..a.ncols() {
+        let pivot_row = factor_column(a, k);
+        determinant *= a[(k, k)];
+        if pivot_row != k {
+            determinant = -determinant;
+        }
+    }
+    determinant
+}
+
 /// Factorize the square matrix `a` in place and solve `a x = b` for the
 /// right-hand side columns stored column by column in `rhs`.
 ///
@@ -99,14 +121,7 @@ impl Lu {
         }
         let mut swaps = crate::matrix::try_alloc_matrix(n, 1, "LU row interchanges")?;
         for k in 0..n {
-            let pivot_row = k + first_largest(&a.column(k)[k..]);
-            swaps.push(pivot_row);
-            let pivot = a[(pivot_row, k)];
-            if pivot == 0.0 {
-                continue;
-            }
-            a.swap_rows(k, pivot_row);
-            eliminate(&mut a, k, pivot);
+            swaps.push(factor_column(&mut a, k));
         }
         Ok(Self { factors: a, swaps })
     }

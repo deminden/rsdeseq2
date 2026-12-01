@@ -164,7 +164,7 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
             Requirement::FiniteAndPositive,
         ));
     }
-    let matrices = cox_reid_weighted_design_matrices_prepared(
+    let mut matrices = cox_reid_weighted_design_matrices_prepared(
         design,
         mu,
         alpha,
@@ -173,7 +173,7 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
         CoxReidMatrixOrder::Value,
         prepared,
     )?;
-    let determinant = determinant(&matrices.xtwx)?;
+    let determinant = determinant_in_place(&mut matrices.xtwx)?;
     if !determinant.is_finite() || determinant <= 0.0 {
         return Err(DeseqError::InvalidDimensions {
             context: "Cox-Reid weighted design determinant".to_string(),

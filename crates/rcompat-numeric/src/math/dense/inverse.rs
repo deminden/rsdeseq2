@@ -199,11 +199,46 @@ pub fn determinant(m: &DenseMatrix) -> Result<f64, Error> {
     })
 }
 
+/// Compute the determinant using the supplied matrix as LU storage.
+///
+/// For orders up to three this uses the closed form without modifying `m`.
+pub fn determinant_in_place(m: &mut DenseMatrix) -> Result<f64, Error> {
+    if m.nrows() <= 3 || m.ncols() != m.nrows() {
+        return determinant(m);
+    }
+    Ok(super::lu::determinant_in_place(m))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::matmul;
     use super::super::test_support::{Lcg, max_abs_diff};
     use super::*;
+
+    #[test]
+    fn in_place_determinant_preserves_pivot_order_and_singular_results() {
+        let mut rng = Lcg(41);
+        for n in 4..=9 {
+            let mut a = rng.well_conditioned(n);
+            a.swap_rows(0, n - 1);
+            a.swap_rows(1, n - 2);
+            for case in 0..3 {
+                let expected = determinant(&a).unwrap();
+                let mut factors = a.clone();
+                let actual = determinant_in_place(&mut factors).unwrap();
+                assert_eq!(
+                    expected.to_bits(),
+                    actual.to_bits(),
+                    "order {n}, case {case}"
+                );
+                match case {
+                    0 => a.swap_rows(0, 1),
+                    1 => a.column_mut(2).fill(-0.0),
+                    _ => {}
+                }
+            }
+        }
+    }
 
     #[test]
     fn inverses_of_random_matrices_have_small_residuals() {

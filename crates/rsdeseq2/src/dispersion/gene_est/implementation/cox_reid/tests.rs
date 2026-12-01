@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn cox_reid_objective_reuses_crossproduct_storage_for_lu() {
+    let mut crossproduct = DenseMatrix::from_row_major(
+        4,
+        4,
+        &[
+            5.0, 0.1, 0.0, 0.7, 0.1, 3.0, 1.2, 0.3, 0.0, 1.2, 3.4, 0.9, 0.7, 0.3, 0.9, 3.7,
+        ],
+    )
+    .unwrap();
+    let (baseline, before) =
+        allocations::count(|| rcompat_numeric::math::dense::determinant(&crossproduct));
+    let (candidate, after) = allocations::count(|| determinant_in_place(&mut crossproduct));
+    assert_eq!(baseline.unwrap().to_bits(), candidate.unwrap().to_bits());
+    assert_eq!((before, after), (2, 0));
+}
+
+#[test]
 fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
     let design = DesignMatrix::from_row_major(
         5,
