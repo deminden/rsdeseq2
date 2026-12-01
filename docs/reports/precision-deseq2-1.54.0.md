@@ -30,9 +30,10 @@ adjusted p-value cutoffs of 0.05 and 0.1.
 | p-value | 5.27747e-4 | 2.15981e-5 |
 | Adjusted p-value | 6.48398e-4 | 4.14658e-4 |
 
-The maximum standard-error gap exceeds the matched 0.7.0 baseline by
-`4.53e-12`. The strict maximum-error release gate therefore remains open
-for this field. The largest error comes from `condition_blocked` and
+Maximum standard-error accuracy was effectively unchanged. The largest
+error increased from `2.834141476e-5` to `2.834141929e-5`, a relative
+increase of `0.000016%`. The exact increase of `4.53e-12` still triggers
+the literal maximum-error gate. The largest error comes from `condition_blocked` and
 `ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
 gain between `9.90e-7` and `9.91e-7`. Rust reconstructed a rounded gain of
 `1.0058e-6` at the corresponding trial even with the captured DESeq2

@@ -24,8 +24,9 @@ the same manifests.
 | Full fixed-dispersion Wald fit | The 56,200-gene comparison passed with maximum absolute fold-change error of 2.79 × 10⁻⁶ |
 
 The end-to-end Compatible comparisons use the current DESeq2 reference.
-They include a remaining standard-error difference 4.53 × 10⁻¹² above
-the strict 0.7.0 maximum-error gate.
+The maximum standard-error discrepancy was effectively unchanged from
+0.7.0. The increase of 4.53 × 10⁻¹² is 0.000016% of the baseline maximum
+and triggers the literal maximum-error gate.
 [DESeq2 1.54.0 measurements](reports/precision-deseq2-1.54.0.md)
 
 ### 0.7.0 baseline
