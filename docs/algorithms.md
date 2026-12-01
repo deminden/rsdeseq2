@@ -1380,20 +1380,20 @@ the same `minmu` floor, and can consume builder-supplied normalized
 observation weights. It feeds the same parametric/local/mean trend, prior-variance,
 MAP shrinkage, and native Wald stages as the linear-mu branch.
 
-Then each non-all-zero gene is optimized on the log-alpha scale. By default,
-the score includes DESeq2's Cox-Reid adjustment. Observation weights multiply
-the likelihood terms; for the Cox-Reid determinant they define the
-`weightThreshold` sample subset, matching `fitDisp`:
+Each non-all-zero gene is optimized on the log-alpha scale. The default
+objective includes the Cox–Reid adjustment. Observation weights multiply
+the likelihood terms and define the `weightThreshold` sample subset for
+the Cox–Reid determinant.
 
 ```text
-score(alpha) = ll_alpha_dependent(counts_i, mu_i, alpha)
-               - 0.5 * log(det(X_i' W_i X_i))
+objective(alpha) = ll_alpha_dependent(counts_i, mu_i, alpha)
+                   - 0.5 * log(det(X_i' W_i X_i))
 X_i = X[obs_weight_i > weightThreshold, nonzero_columns]
 W_ij = (1 / mu_ij + alpha)^-1 for selected samples
 ```
 
-The alpha-dependent likelihood kernel follows DESeq2's `log_posterior`
-objective and omits constants independent of alpha:
+The likelihood kernel keeps the terms that depend on alpha. The other
+terms cancel when comparing proposals.
 
 ```text
 ll = sum_j [
