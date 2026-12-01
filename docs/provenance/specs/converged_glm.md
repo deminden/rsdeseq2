@@ -107,3 +107,23 @@ Use Cholesky solves on scaled unit columns. When the accumulated bound
 could exceed `1e-13` of a coefficient's magnitude, apply the two-word
 residual correction. Restrict each correction to `1e-10` times the
 larger of 1 and that coefficient's magnitude.
+
+## Significance attribution
+
+For each adjusted p-value threshold crossing, evaluate the same smooth
+GLM oracle twice on fixed dispersion and offsets. The first replay uses
+the recorded DESeq2 inputs and the second uses the reported Rust inputs.
+The first replay isolates the contribution of the GLM solver at DESeq2's
+inputs. The difference between the two replay values measures inherited
+changes in dispersion and offsets. The second replay also tests actual
+Rust coefficients, covariance and the raw Wald probability at its own
+inputs.
+
+In the full cohort, recompute the tested gene's Benjamini–Hochberg
+adjustment after substituting its Rust p-value into the DESeq2
+population. Also substitute its DESeq2 p-value into the Rust
+population. These two substitutions test whether either change is
+sufficient to cross the threshold. Compute the adjustment as the
+minimum of `1` and the rank-scaled probabilities at and after the
+tested gene's rank. The fixed precision panel and its inputs stay
+intact. [Benjamini and Hochberg (1995)](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)

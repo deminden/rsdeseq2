@@ -153,3 +153,12 @@ fold change and had different dispersion estimates. The per-gene
 table preserves the raw and adjusted p-values and the fit diagnostics
 for attribution against the oracle.
 [Converged threshold crossings](../data/precision_1.54.0_converged_flips.tsv)
+
+In that replay, 21 crossings could be reproduced by changing the
+tested gene's raw p-value alone, and five by changing its peers alone.
+Either change was sufficient for two crossings. Both changes were
+needed for three. The attribution table compares each crossing
+with independent smooth GLM probabilities at both sets of fixed
+inputs. These are the archived fits from before the later
+smooth-score update.
+[Threshold attribution](../data/precision_1.54.0_converged_flip_attribution.tsv)
