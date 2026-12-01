@@ -174,6 +174,8 @@ contribution was 2.16 × 10⁻⁵ from final dispersion in
 ## Converged significance checks
 
 The eleven contrasts use the Converged covariance at the fitted means.
+The full stage exports were byte-identical with one and four workers
+on the M5 Mac.
 The three-way scoreboard evaluates the oracle's covariance at its exact
 means, along with the recorded DESeq2 inputs for each model fit. The
 workflow gaps can include differences introduced at earlier stages.
