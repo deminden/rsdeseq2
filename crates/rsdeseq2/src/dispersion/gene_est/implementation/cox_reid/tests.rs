@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_allocations;
 
 #[test]
 fn curvature_traces_reuse_full_products_without_changing_their_bits() {
@@ -11,7 +12,7 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
             .unwrap()
         });
         let [inverse, derivative, curvature] = &matrices;
-        let (expected, before) = allocations::count(|| {
+        let (expected, before) = test_allocations::count(|| {
             let a = matmul(inverse, derivative).unwrap();
             let b = matmul(&a, inverse).unwrap();
             let c = matmul(&b, derivative).unwrap();
@@ -22,7 +23,7 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
             ]
         });
         let (actual, after) =
-            allocations::count(|| curvature_traces(inverse, derivative, curvature).unwrap());
+            test_allocations::count(|| curvature_traces(inverse, derivative, curvature).unwrap());
         let (second, curvature, first) = actual;
         assert_eq!(
             expected.map(f64::to_bits),
@@ -43,8 +44,8 @@ fn cox_reid_objective_reuses_crossproduct_storage_for_lu() {
     )
     .unwrap();
     let (baseline, before) =
-        allocations::count(|| rcompat_numeric::math::dense::determinant(&crossproduct));
-    let (candidate, after) = allocations::count(|| determinant_in_place(&mut crossproduct));
+        test_allocations::count(|| rcompat_numeric::math::dense::determinant(&crossproduct));
+    let (candidate, after) = test_allocations::count(|| determinant_in_place(&mut crossproduct));
     assert_eq!(baseline.unwrap().to_bits(), candidate.unwrap().to_bits());
     assert_eq!((before, after), (2, 0));
 }
@@ -86,8 +87,8 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
     };
     for alpha in [0.125, 3.5] {
         let (baseline, before) =
-            allocations::count(|| assemble(alpha, CoxReidPreparation::default()));
-        let (candidate, after) = allocations::count(|| assemble(alpha, prepared));
+            test_allocations::count(|| assemble(alpha, CoxReidPreparation::default()));
+        let (candidate, after) = test_allocations::count(|| assemble(alpha, prepared));
         assert_eq!((before, after), (6, 3));
         for (left, right) in [
             (baseline.xtwx, candidate.xtwx),
@@ -101,46 +102,5 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
                     .all(|(a, b)| a.to_bits() == b.to_bits())
             );
         }
-    }
-}
-
-#[allow(unsafe_code)]
-mod allocations {
-    use std::alloc::{GlobalAlloc, Layout, System};
-    use std::cell::Cell;
-
-    thread_local! {
-        static ACTIVE_COUNT: Cell<Option<usize>> = const { Cell::new(None) };
-    }
-
-    struct CountingAllocator;
-
-    // SAFETY: the allocator forwards the input pointer and layout to System.
-    unsafe impl GlobalAlloc for CountingAllocator {
-        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-            let _ = ACTIVE_COUNT.try_with(|count| {
-                if let Some(value) = count.get() {
-                    count.set(Some(value + 1));
-                }
-            });
-            // SAFETY: the caller satisfies the layout contract of GlobalAlloc.
-            unsafe { System.alloc(layout) }
-        }
-
-        unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-            // SAFETY: the caller passes the pointer and layout returned by System.
-            unsafe { System.dealloc(pointer, layout) }
-        }
-    }
-
-    #[global_allocator]
-    static ALLOCATOR: CountingAllocator = CountingAllocator;
-
-    pub(super) fn count<T>(operation: impl FnOnce() -> T) -> (T, usize) {
-        ACTIVE_COUNT.with(|count| {
-            count.set(Some(0));
-            let result = operation();
-            (result, count.replace(None).unwrap())
-        })
     }
 }

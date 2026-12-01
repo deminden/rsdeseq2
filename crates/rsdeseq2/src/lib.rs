@@ -38,6 +38,9 @@ pub mod matrix;
 pub mod multiple_testing;
 /// Size factors, normalization factors, offsets and base means.
 pub mod normalization;
+#[cfg(test)]
+#[allow(unsafe_code)]
+mod test_allocations;
 pub use numeric::{NumericProfile, numeric_profile, set_numeric_profile};
 pub(crate) use rcompat_numeric::numeric;
 /// Shared option enums (dispersion trend type, test type, size-factor method).

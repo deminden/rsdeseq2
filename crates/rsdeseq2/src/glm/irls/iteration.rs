@@ -310,3 +310,40 @@ impl CoefficientRefinement {
         within_rounding || self.without_improvement >= 2
     }
 }
+
+#[cfg(test)]
+#[test]
+fn irls_working_vectors_reuse_the_worker_capacity() {
+    let _ = crate::numeric_profile();
+    let mut scratch = IrlsScratch::new(4, 2, false, false).unwrap();
+    let factors = [1.0, 0.6, 1.25, 1.5];
+    let counts = [2.0, 0.0, 3.0, 41.0];
+    let weights = [0.0, 1.0, 0.33, 1.0];
+    for (means, weights) in [
+        ([3.0, 0.5, 1.25, 39.0], None),
+        ([1.5, 2.0, 2.75, 29.0], Some(weights.as_slice())),
+    ] {
+        let ((expected_weights, expected_response), fresh) = crate::test_allocations::count(|| {
+            (
+                working_weights(&means, 0.25, weights).unwrap(),
+                working_response(&means, &factors, &counts).unwrap(),
+            )
+        });
+        let ((), reused) = crate::test_allocations::count(|| {
+            working_weights_into(&means, 0.25, weights, &mut scratch.weights).unwrap();
+            working_response_into(&means, &factors, &counts, None, &mut scratch.response).unwrap();
+        });
+        assert_eq!((fresh, reused), (2, 0));
+        for (expected, actual) in [
+            (&expected_weights, &scratch.weights),
+            (&expected_response, &scratch.response),
+        ] {
+            assert!(
+                expected
+                    .iter()
+                    .map(|x| x.to_bits())
+                    .eq(actual.iter().map(|x| x.to_bits()))
+            );
+        }
+    }
+}
