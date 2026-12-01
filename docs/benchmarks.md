@@ -55,12 +55,14 @@ the sums over the same contrasts; it does not average per-contrast ratios.
 Group ratios divide group medians. RSS ratios similarly divide DESeq2 peak RSS
 by Rust peak RSS. Keep units and scopes explicit.
 
-For optimisation acceptance, use one paired pass across the full panel, alternate
-execution order and keep all observations. Count a round only at 2% higher summed
-throughput with unchanged numerical/output gates and acceptable memory. Combine
-partial gains and record attempts in the ignored local optimisation journal.
-Small changes observed under uncontrolled external load are not established
-performance gains. Report diagnostic-export timing separately from result-only timing.
+For routine optimisation, run paired timings on the compact GTEx fixture or
+the smallest representative workload. Alternate execution order and keep all
+observations. Use the full panel only at the end of a major development phase
+or during release validation. Count a full-panel speed improvement at 2%
+higher summed throughput with passing numerical gates and acceptable peak
+memory. Record attempts in the ignored local optimisation journal. Report
+diagnostic-export timing separately from result-only timing.
+[Repository instructions](../AGENTS.md)
 
 For Rust-only candidate/baseline pairs, `scripts/benchmarks/paired_gtex_rust_timing.py`
 runs the same result-only command for both binaries in alternating order, records

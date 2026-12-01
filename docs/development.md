@@ -131,12 +131,14 @@ Consume each owned result before the next request when scratch-memory bounds
 matter. Local worker pools are reusable. Frontend polling callbacks stay on
 their originating thread; cancellation returns an error, not partial results.
 
-For quantification optimisations, use one paired pass across the eleven full
-GTEx contrasts. Count a round only at 2% higher summed throughput, with unchanged
-precision/output gates and an independent memory check. Combine partial gains;
-record attempts in ignored `results/local/OPTIMISATION_LOG.md`. Keep every
-observation and distinguish result-only timing from diagnostic exports.
-See [benchmarks](benchmarks.md).
+Develop and compare quantification optimisations on the compact GTEx panel
+or the smallest representative workload. Run the eleven full GTEx contrasts
+only at the end of a major development phase or during release validation.
+At that checkpoint, count a full-panel speed improvement at 2% higher
+summed throughput with passing precision gates and acceptable peak memory.
+Record attempts in ignored `results/local/OPTIMISATION_LOG.md`. Keep every
+observation and report result-only timing and diagnostic export separately.
+See [repository instructions](../AGENTS.md) and [benchmarks](benchmarks.md).
 
 Run the large synthetic Wald benchmarks with
 `RSDESEQ2_NUMERIC_PROFILE=portable cargo bench --locked -p rsdeseq2 --bench deseq_pipeline_bench -- large_wald_mean`.
