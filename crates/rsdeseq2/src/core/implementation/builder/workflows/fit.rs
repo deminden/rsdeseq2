@@ -119,41 +119,26 @@ impl DeseqBuilder {
                 fit_type,
                 filter_factor_levels,
             } => {
-                let fit = self.fit_estimated_dispersion(data, means, fit_type)?;
+                let fit = self.estimate_dispersions_through(
+                    data.counts,
+                    data.full,
+                    means,
+                    fit_type,
+                    Stage::Map,
+                )?;
                 self.test_estimated_fit(data, target, all_zero, fit, filter_factor_levels)
             }
-            ResultDispersions::Supplied(values) => {
-                let stages = self.normalization_stages_for_design(data.counts, data.full)?;
-                let (base, normalized) = stages.into_base_fit_and_normalized();
-                let fit = self.base_fit(data.counts, Some(data.full.clone()), base);
-                self.test_model(
-                    ModelTest {
-                        data,
-                        target,
-                        all_zero,
-                        cooks_factor: target.factor(),
-                    },
-                    fit,
-                    &normalized,
-                    Some(values),
-                )
-            }
+            ResultDispersions::Supplied(values) => self.test_model(
+                ModelTest {
+                    data,
+                    target,
+                    all_zero,
+                    cooks_factor: target.factor(),
+                },
+                self.normalize_for_fit(data.counts, Some(data.full))?,
+                Some(values),
+            ),
         }
-    }
-
-    pub(super) fn fit_estimated_dispersion(
-        &self,
-        data: TestData<'_>,
-        means: MeanModel,
-        fit_type: FitType,
-    ) -> Result<DeseqFit, DeseqError> {
-        let fit = if means == MeanModel::LinearMu {
-            self.leaf_gene_wise_dispersions_linear_mu(data.counts, data.full)?
-        } else {
-            self.leaf_gene_wise_dispersions_glm_mu(data.counts, data.full)?
-        };
-        let fit = self.attach_estimated_dispersion_trend(fit, fit_type)?;
-        self.attach_map_dispersions(data.counts, data.full, fit)
     }
 
     pub(super) fn test_estimated_fit(
@@ -161,13 +146,9 @@ impl DeseqBuilder {
         data: TestData<'_>,
         target: &ResolvedTarget<'_>,
         all_zero: Option<&[bool]>,
-        fit: DeseqFit,
+        fit: FitWithNormalizedCounts,
         filter_factor_levels: bool,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
-        let normalized = match fit.normalization_factors.as_ref() {
-            Some(factors) => normalized_counts_with_factors(data.counts, factors)?,
-            None => normalized_counts(data.counts, &fit.size_factors)?,
-        };
         let (fit, mut results) = self.test_model(
             ModelTest {
                 data,
@@ -176,7 +157,6 @@ impl DeseqBuilder {
                 cooks_factor: None,
             },
             fit,
-            &normalized,
             None,
         )?;
         if let ResolvedTarget::Contrast { values, .. } = target {

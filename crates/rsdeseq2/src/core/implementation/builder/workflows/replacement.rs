@@ -36,7 +36,7 @@ impl DeseqBuilder {
             let (fit, results) = match dispersions {
                 ResultDispersions::Estimated { .. } => {
                     let (trend, prior, residual) = replacement_dispersion_inputs(&original_fit)?;
-                    let fit = refit_builder.fit_map_dispersions_glm_mu_with_dispersion_function(
+                    let fit = refit_builder.refit_estimated_dispersions(
                         refit_data.counts,
                         refit_data.full,
                         trend,

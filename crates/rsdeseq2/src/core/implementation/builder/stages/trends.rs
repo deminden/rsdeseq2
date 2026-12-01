@@ -3,60 +3,6 @@ use super::*;
 use crate::errors::{ErrorKind, missing_prerequisite};
 
 impl DeseqBuilder {
-    pub(super) fn leaf_parametric_dispersion_trend_glm_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_gene_wise_dispersions_glm_mu(counts, design)?;
-            self.attach_parametric_dispersion_trend(fit)
-        })
-    }
-
-    pub(super) fn leaf_mean_dispersion_trend_glm_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_gene_wise_dispersions_glm_mu(counts, design)?;
-            self.attach_mean_dispersion_trend(fit)
-        })
-    }
-
-    pub(super) fn leaf_local_dispersion_trend_glm_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_gene_wise_dispersions_glm_mu(counts, design)?;
-            self.attach_local_dispersion_trend(fit)
-        })
-    }
-
-    pub(super) fn attach_parametric_dispersion_trend(
-        &self,
-        fit: DeseqFit,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.attach_estimated_dispersion_trend(fit, FitType::Parametric)
-    }
-
-    pub(super) fn attach_mean_dispersion_trend(
-        &self,
-        fit: DeseqFit,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.attach_estimated_dispersion_trend(fit, FitType::Mean)
-    }
-
-    pub(super) fn attach_local_dispersion_trend(
-        &self,
-        fit: DeseqFit,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.attach_estimated_dispersion_trend(fit, FitType::Local)
-    }
-
     /// DESeq2 `estimateDispersionsFit`: shared row rule, parametric-to-local
     /// fallback and local fit on `useForFit` rows only.
     pub(super) fn attach_estimated_dispersion_trend(
@@ -101,15 +47,42 @@ impl DeseqBuilder {
         Ok(fit)
     }
 
-    pub(super) fn leaf_dispersion_trend_glm_mu(
+    pub(super) fn estimate_dispersions_through(
+        &self,
+        counts: &CountMatrix,
+        design: &DesignMatrix,
+        means: MeanModel,
+        fit_type: FitType,
+        stop_after: Stage,
+    ) -> Result<FitWithNormalizedCounts, DeseqError> {
+        if stop_after == Stage::SizeFactors {
+            return self.normalize_for_fit(counts, Some(design));
+        }
+        let FitWithNormalizedCounts {
+            mut fit,
+            normalized,
+        } = self.fit_gene_wise_dispersions(counts, design, means)?;
+        if stop_after != Stage::GeneWise {
+            fit = self.attach_estimated_dispersion_trend(fit, fit_type)?;
+        }
+        if matches!(stop_after, Stage::Map | Stage::Results) {
+            fit = self.attach_map_dispersions(counts, design, fit)?;
+        }
+        Ok(FitWithNormalizedCounts { fit, normalized })
+    }
+
+    pub(super) fn fit_dispersion_trend(
         &self,
         counts: &CountMatrix,
         design: &DesignMatrix,
     ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| match self.fit_type {
-            FitType::Parametric => self.leaf_parametric_dispersion_trend_glm_mu(counts, design),
-            FitType::Mean => self.leaf_mean_dispersion_trend_glm_mu(counts, design),
-            FitType::Local => self.leaf_local_dispersion_trend_glm_mu(counts, design),
-        })
+        self.estimate_dispersions_through(
+            counts,
+            design,
+            MeanModel::GlmMu,
+            self.fit_type,
+            Stage::Trend,
+        )
+        .map(|stage| stage.fit)
     }
 }

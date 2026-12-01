@@ -122,8 +122,8 @@ impl DeseqBuilder {
         let counts = analysis.counts;
         match analysis.design {
             DesignInput::None => self
-                .leaf_size_factors_and_base_means(counts)
-                .map(RunOutput::Fit),
+                .normalize_for_fit(counts, None)
+                .map(|stage| RunOutput::Fit(stage.fit)),
             DesignInput::Matrix(design) => {
                 let reduced = match analysis.test {
                     TestRequest::Wald => None,
@@ -266,13 +266,15 @@ impl DeseqBuilder {
             .filter(|_| matches!(analysis.dispersion, DispersionRequest::Estimate))
             .filter(|_| !matches!(analysis.stop_after, Stage::SizeFactors | Stage::GeneWise));
         if analysis.stop_after != Stage::Results {
-            return builder.run_stage(
-                counts,
-                design,
-                analysis.stop_after,
-                analysis.means,
-                trend.unwrap_or(self.fit_type),
-            );
+            return builder
+                .estimate_dispersions_through(
+                    counts,
+                    design,
+                    analysis.means,
+                    trend.unwrap_or(self.fit_type),
+                    analysis.stop_after,
+                )
+                .map(|stage| RunOutput::Fit(stage.fit));
         }
         let mut levels = Vec::new();
         let column = self.resolve_column(analysis.result, design, &mut levels)?;
@@ -303,33 +305,6 @@ impl DeseqBuilder {
             Some(options) => builder.fit_replacement(data, column, dispersions, options),
             None => results(builder.fit_results(data, column, dispersions)),
         }
-    }
-
-    fn run_stage(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        stage: Stage,
-        means: MeanModel,
-        fit_type: FitType,
-    ) -> Result<RunOutput, DeseqError> {
-        if stage == Stage::SizeFactors {
-            return self
-                .leaf_size_factors_and_base_means_with_design(counts, design)
-                .map(RunOutput::Fit);
-        }
-        let mut fit = if means == MeanModel::LinearMu {
-            self.leaf_gene_wise_dispersions_linear_mu(counts, design)?
-        } else {
-            self.leaf_gene_wise_dispersions_glm_mu(counts, design)?
-        };
-        if stage != Stage::GeneWise {
-            fit = self.attach_estimated_dispersion_trend(fit, fit_type)?;
-        }
-        if stage == Stage::Map {
-            fit = self.attach_map_dispersions(counts, design, fit)?;
-        }
-        Ok(RunOutput::Fit(fit))
     }
 
     fn resolve_column<'a>(

@@ -3,23 +3,25 @@ use super::*;
 use crate::errors::{ErrorKind, missing_prerequisite};
 
 impl DeseqBuilder {
-    pub(super) fn fit_map_dispersions_glm_mu_with_dispersion_function(
+    pub(super) fn refit_estimated_dispersions(
         &self,
         counts: &CountMatrix,
         design: &DesignMatrix,
         trend: &DispersionTrendFit,
         disp_prior_var: f64,
         var_log_disp_estimates: f64,
-    ) -> Result<DeseqFit, DeseqError> {
-        let fit = self.leaf_gene_wise_dispersions_glm_mu(counts, design)?;
+    ) -> Result<FitWithNormalizedCounts, DeseqError> {
+        let FitWithNormalizedCounts { fit, normalized } =
+            self.fit_gene_wise_dispersions(counts, design, MeanModel::GlmMu)?;
         let fit = self.attach_existing_dispersion_trend(fit, trend)?;
-        self.attach_map_dispersions_with_prior_values(
+        let fit = self.attach_map_dispersions_with_prior_values(
             counts,
             design,
             fit,
             Some(disp_prior_var),
             Some(var_log_disp_estimates),
-        )
+        )?;
+        Ok(FitWithNormalizedCounts { fit, normalized })
     }
 
     pub(super) fn attach_map_dispersions(

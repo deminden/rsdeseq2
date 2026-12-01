@@ -15,8 +15,10 @@ impl DeseqBuilder {
     pub(super) fn test_model(
         &self,
         tests: ModelTest<'_>,
-        mut fit: DeseqFit,
-        normalized: &RowMajorMatrix<f64>,
+        FitWithNormalizedCounts {
+            mut fit,
+            normalized,
+        }: FitWithNormalizedCounts,
         supplied_dispersions: Option<&[f64]>,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
         let TestData {
@@ -49,7 +51,7 @@ impl DeseqBuilder {
         let results = match reduced {
             Some(reduced_design) => {
                 let output =
-                    self.test_lrt(model, reduced_design, normalized, &fit.base_mean, tests)?;
+                    self.test_lrt(model, reduced_design, &normalized, &fit.base_mean, tests)?;
                 fit.reduced_design = Some(reduced_design.clone());
                 fit.dispersion = Some(output.expanded_dispersions);
                 fit.cooks = Some(output.cooks.cooks);
@@ -64,7 +66,7 @@ impl DeseqBuilder {
                 output.results
             }
             None => {
-                let output = self.test_wald(model, normalized, &fit.base_mean, tests)?;
+                let output = self.test_wald(model, &normalized, &fit.base_mean, tests)?;
                 fit.dispersion = Some(output.expanded_dispersions);
                 fit.cooks = Some(output.cooks.cooks);
                 fit.max_cooks = Some(output.cooks.max_cooks);

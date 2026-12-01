@@ -621,12 +621,12 @@ pub(super) mod execution_control_tests {
                             // A normal analysis error must not poison or strand the pool.
                             let invalid =
                                 CountMatrix::from_row_major_u32(1, 2, vec![1, 2]).unwrap();
-                            assert!(builder.leaf_size_factors_and_base_means(&invalid).is_err());
+                            assert!(builder.run(&Analysis::without_design(&invalid)).is_err());
                             assert_eq!(rayon::current_num_threads(), workers);
                         })
                         .unwrap();
                     let counts = CountMatrix::from_row_major_u32(1, 8, vec![10; 8]).unwrap();
-                    assert!(builder.leaf_size_factors_and_base_means(&counts).is_ok());
+                    assert!(builder.run(&Analysis::without_design(&counts)).is_ok());
                     drop(builder);
                     assert!(weak.upgrade().is_none());
                 });

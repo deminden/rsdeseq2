@@ -12,10 +12,6 @@ pub(super) struct NormalizationStages {
 }
 
 impl NormalizationStages {
-    pub(super) fn into_base_fit_input(self) -> BaseFitInput {
-        self.into_base_fit_and_normalized().0
-    }
-
     pub(super) fn into_base_fit_and_normalized(self) -> (BaseFitInput, RowMajorMatrix<f64>) {
         let input = BaseFitInput {
             size_factors: self.size_factors,
@@ -40,6 +36,11 @@ pub(super) struct BaseFitInput {
     pub(super) base_mean: Vec<f64>,
     pub(super) base_var: Vec<f64>,
     pub(super) all_zero: Vec<bool>,
+}
+
+pub(super) struct FitWithNormalizedCounts {
+    pub(super) fit: DeseqFit,
+    pub(super) normalized: RowMajorMatrix<f64>,
 }
 
 pub(super) struct WeightedBaseMetadata {
