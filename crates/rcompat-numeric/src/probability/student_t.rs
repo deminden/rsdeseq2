@@ -41,15 +41,24 @@ fn beta_fraction(a: f64, b: f64, x: f64, y: f64) -> Option<f64> {
 /// `P(T > q)` for Student's t with `df` degrees of freedom; `None` for
 /// non-finite or non-positive inputs.
 pub fn student_t_upper_tail(q: f64, df: f64) -> Option<f64> {
+    student_t_tail::<false>(q, df)
+}
+
+/// Log of the upper Student t tail, including probabilities that underflow.
+pub fn student_t_log_upper_tail(q: f64, df: f64) -> Option<f64> {
+    student_t_tail::<true>(q, df)
+}
+
+fn student_t_tail<const LOG: bool>(q: f64, df: f64) -> Option<f64> {
     if !q.is_finite() || !df.is_finite() || df <= 0.0 {
         return None;
     }
     if q == 0.0 {
-        return Some(0.5);
+        return Some(half::<LOG>());
     }
     let a = 0.5 * df;
     if a == 0.0 {
-        return Some(0.5);
+        return Some(half::<LOG>());
     }
     let square = q * q;
     let ratio = square / df;
@@ -68,8 +77,8 @@ pub fn student_t_upper_tail(q: f64, df: f64) -> Option<f64> {
         log_ratio.exp_p().ln_1p_p()
     };
     if df >= 64.0 {
-        let tail = large_df_t_positive_tail(q.abs(), df, log_one_plus_ratio);
-        return Some(if q < 0.0 { 1.0 - tail } else { tail }.clamp(0.0, 1.0));
+        let tail = large_df_t_positive_tail::<LOG>(q.abs(), df, log_one_plus_ratio);
+        return Some(upper_tail::<LOG>(q, tail));
     }
     let x = (-log_one_plus_ratio).exp_p();
     let y = if ratio.is_finite() && ratio > 0.0 {
@@ -108,45 +117,93 @@ pub fn student_t_upper_tail(q: f64, df: f64) -> Option<f64> {
             compensation = (next - sum) - delta;
             sum = next;
             if term <= sum * (0.25 * f64::EPSILON) {
-                let tail = 0.5 * ((-a * log_one_plus_ratio - log_beta).exp_p() / a) * sum;
-                return Some(if q < 0.0 { 1.0 - tail } else { tail }.clamp(0.0, 1.0));
+                let log_front = -a * log_one_plus_ratio - log_beta;
+                let tail = if LOG {
+                    half::<true>() + log_front - a.ln_p() + sum.ln_p()
+                } else {
+                    0.5 * (log_front.exp_p() / a) * sum
+                };
+                return Some(upper_tail::<LOG>(q, tail));
             }
         }
         return None;
     }
-    let front = (-a * log_one_plus_ratio + 0.5 * y.ln_p() - log_beta).exp_p();
+    let log_front = -a * log_one_plus_ratio + 0.5 * y.ln_p() - log_beta;
     let tail = if x < (a + 1.0) / (a + 2.5) {
-        0.5 * front * beta_fraction(a, 0.5, x, y)? / a
+        let fraction = beta_fraction(a, 0.5, x, y)?;
+        if LOG {
+            half::<true>() + log_front + fraction.ln_p() - a.ln_p()
+        } else {
+            0.5 * log_front.exp_p() * fraction / a
+        }
     } else {
-        0.5 * (1.0 - front * beta_fraction(0.5, a, y, x)? / 0.5)
+        let small = log_front.exp_p() * beta_fraction(0.5, a, y, x)? / 0.5;
+        if LOG {
+            half::<true>() + (-small).ln_1p_p()
+        } else {
+            0.5 * (1.0 - small)
+        }
     };
-    Some(if q < 0.0 { 1.0 - tail } else { tail }.clamp(0.0, 1.0))
+    Some(upper_tail::<LOG>(q, tail))
+}
+
+fn half<const LOG: bool>() -> f64 {
+    if LOG { -std::f64::consts::LN_2 } else { 0.5 }
+}
+
+fn upper_tail<const LOG: bool>(q: f64, tail: f64) -> f64 {
+    if LOG {
+        if q < 0.0 {
+            (-tail.exp_p()).ln_1p_p()
+        } else {
+            tail.min(0.0)
+        }
+    } else {
+        (if q < 0.0 { 1.0 - tail } else { tail }).clamp(0.0, 1.0)
+    }
 }
 
 // For df>=64, integrate the positive tail after scaling by its log-density
 // slope. This avoids cancellation of gamma logs and near-one beta arguments
 // as df grows. The density ratio stays near unity in the important region.
 // Gauss quadrature: https://dlmf.nist.gov/3.5.v .
-fn large_df_t_positive_tail(q: f64, df: f64, log_one_plus_ratio: f64) -> f64 {
+fn large_df_t_positive_tail<const LOG: bool>(q: f64, df: f64, log_one_plus_ratio: f64) -> f64 {
     let ratio = (q / df) * q;
     let rate = if q <= 1.0 {
         1.0
+    } else if LOG && ratio.is_infinite() {
+        (df + 1.0) / q
     } else {
         ((1.0 + 1.0 / df) * q) / (1.0 + ratio)
     };
     let exponent = log_half_gamma_ratio_correction(0.5 * df)
         - (0.5 * df + 0.5) * log_one_plus_ratio
         - rate.ln_p();
-    if exponent < -760.0 || !exponent.is_finite() {
+    if !LOG && (exponent < -760.0 || !exponent.is_finite()) {
         return 0.0;
     }
     let density_ratio = |s: f64| {
         let u = s / rate;
-        let shift = ((u / df) * (2.0 * q + u)) / (1.0 + ratio);
+        let shift = if LOG && q > 1.0 {
+            let relative = s / (rate * q);
+            let odds = if ratio.is_infinite() {
+                1.0
+            } else {
+                ratio / (1.0 + ratio)
+            };
+            odds * relative * (2.0 + relative)
+        } else {
+            ((u / df) * (2.0 * q + u)) / (1.0 + ratio)
+        };
         (-(0.5 * df + 0.5) * shift.ln_1p_p()).exp_p()
     };
     let integral = integrate_positive_tail(density_ratio);
     // For df>=64 the omitted relative tail beyond s=128 is below 1e-29
     // even in the limiting power-law regime; no large gamma values are formed.
-    (0.3989422804014327 * integral) * exponent.exp_p()
+    let factor = 0.3989422804014327 * integral;
+    if LOG {
+        factor.ln_p() + exponent
+    } else {
+        factor * exponent.exp_p()
+    }
 }

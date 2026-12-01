@@ -750,6 +750,10 @@ fn lower_series(a: f64, x: f64) -> f64 {
     } else {
         ln_power_exp_over_gamma(a, x) - a.ln_p()
     };
+    log_front.exp_p() * lower_series_factor(a, x)
+}
+
+fn lower_series_factor(a: f64, x: f64) -> f64 {
     let mut term = 1.0;
     let mut sum = 1.0;
     let mut k = 1.0;
@@ -761,7 +765,7 @@ fn lower_series(a: f64, x: f64) -> f64 {
         }
         k += 1.0;
     }
-    log_front.exp_p() * sum
+    sum
 }
 
 /// `Q(a, x)` for `a < 1` and `x < 2` from the series of DLMF 8.7.1 for
@@ -790,6 +794,10 @@ fn upper_small_shape(a: f64, x: f64) -> f64 {
 /// `Q = x^a e^-x / Gamma(a) / (x + 1 - a - 1 (1 - a) / (x + 3 - a - 2 (2 - a) / ...))`,
 /// evaluated with the modified Lentz method.
 fn upper_fraction(a: f64, x: f64) -> f64 {
+    ln_power_exp_over_gamma(a, x).exp_p() / upper_fraction_denominator(a, x)
+}
+
+fn upper_fraction_denominator(a: f64, x: f64) -> f64 {
     const TINY: f64 = 1e-300;
     let mut value = x + 1.0 - a;
     if value.abs() < TINY {
@@ -817,7 +825,7 @@ fn upper_fraction(a: f64, x: f64) -> f64 {
         }
         k += 1.0;
     }
-    ln_power_exp_over_gamma(a, x).exp_p() / value
+    value
 }
 
 /// `(P, Q)` from Temme's uniform expansion (DLMF section 8.12) for
@@ -833,15 +841,19 @@ fn upper_fraction(a: f64, x: f64) -> f64 {
 fn temme(a: f64, u: f64, log_ratio: f64) -> (f64, f64) {
     let eta = (-2.0 * log_ratio).sqrt().copysign(u);
     let z = (-2.0 * a * log_ratio).sqrt().copysign(u);
-    let inverse = 1.0 / a;
-    let series = TEMME.iter().rev().fold(0.0, |acc, coefficients| {
-        acc * inverse + polynomial(eta, coefficients)
-    });
+    let series = temme_series(a, eta);
     let remainder = (a * log_ratio).exp_p() / (2.0 * PI * a).sqrt() * series;
     (
         normal_upper_tail(-z) - remainder,
         normal_upper_tail(z) + remainder,
     )
+}
+
+fn temme_series(a: f64, eta: f64) -> f64 {
+    let inverse = 1.0 / a;
+    TEMME.iter().rev().fold(0.0, |acc, coefficients| {
+        acc * inverse + polynomial(eta, coefficients)
+    })
 }
 
 /// `(P(a, x), Q(a, x))` for finite `a > 0` and finite `x >= 0`. The smaller
@@ -895,6 +907,49 @@ pub fn gamma_ur(a: f64, x: f64) -> f64 {
     }
     check_incomplete_gamma_arguments(a, x);
     gamma_tails(a, x).1
+}
+
+/// Log of the upper regularized incomplete gamma function.
+///
+/// The argument contract is the same as for `gamma_ur`.
+pub fn gamma_log_ur(a: f64, x: f64) -> f64 {
+    if a.is_nan() || x.is_nan() {
+        return f64::NAN;
+    }
+    check_incomplete_gamma_arguments(a, x);
+    if (1.0..=170.0).contains(&a) && x > 0.0 && x < 0.125 {
+        let power = x.powf_p(a);
+        if power.is_normal() {
+            // Form the lower tail directly when the power and gamma factor
+            // are representable. Logging and then exponentiating the power
+            // would magnify log-rounding error in this near-one upper tail.
+            let lower = power / gamma(a + 1.0) * (-x).exp_p() * lower_series_factor(a, x);
+            return (-lower).ln_1p_p();
+        }
+    }
+    if a >= 20.0 {
+        let u = (x - a) / a;
+        if (0.0..=1.2).contains(&u) {
+            let log_ratio = log1pmx(u);
+            if log_ratio >= -0.5 {
+                let exponent = a * log_ratio;
+                let z = (-2.0 * exponent).sqrt();
+                let normal_log = crate::probability::normal_log_upper_tail(z);
+                let eta = (-2.0 * log_ratio).sqrt();
+                let scale = (exponent - normal_log - 0.5 * ((2.0 * PI).ln_p() + a.ln_p())).exp_p();
+                return normal_log + (scale * temme_series(a, eta)).ln_1p_p();
+            }
+        }
+    }
+    if x >= a + 1.0 {
+        return ln_power_exp_over_gamma(a, x) - upper_fraction_denominator(a, x).ln_p();
+    }
+    let (lower, upper) = gamma_tails(a, x);
+    if lower < 0.5 {
+        (-lower.max(0.0)).ln_1p_p()
+    } else {
+        upper.ln_p()
+    }
 }
 
 /// Lower regularized incomplete gamma function `P(a, x) = gamma(a, x) /
