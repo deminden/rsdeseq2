@@ -152,35 +152,30 @@ Compatible mode in 0.8.0 targets the current stable DESeq2 release,
 1.54.0 in Bioconductor 3.24. [DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
 · [0.8.0 compatibility measurements](docs/reports/precision-deseq2-1.54.0.md)
 
-The 0.7.0 Portable profile was compared with the frozen DESeq2 1.52.0
-reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The runs
+Portable Compatible fits were compared with an independent DESeq2 1.54.0
+reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The fits
 estimated normalization and dispersions with Cook’s masking, count
-replacement and independent filtering disabled. All four fields matched
-the reference missingness pattern, and no gene changed significance at
-adjusted p-value cutoffs of 0.05 or 0.1. The table shows the largest
+replacement and independent filtering disabled. The result fields matched
+the reference missingness pattern. There were zero significance changes
+at adjusted p-value cutoffs of 0.05 and 0.1. These are the maximum
 absolute differences across the eleven contrasts.
 
 | Log2 fold change | Standard error | p-value | Adjusted p-value |
 | ---: | ---: | ---: | ---: |
-| `3.65e-6` | `6.18e-5` | `7.25e-5` | `3.57e-5` |
+| `8.45e-5` | `6.18e-5` | `7.25e-5` | `4.15e-4` |
 
-[Per-contrast precision measurements](docs/data/release_0.7.0_gtex_precision.tsv)
+[Per-contrast precision measurements](docs/data/precision_1.54.0_compatible.tsv)
 
 ### Single-worker benchmark
 
-On Apple M5 with macOS 27.2.1, the Portable 0.7.0 release build had a median
-wall time of 4.42 seconds and a maximum peak resident memory of 260 MiB.
-DESeq2 1.52.0 on R 4.6.2 took a median of 19.57 seconds and peaked at
-1,764 MiB. The two pairs ran in alternating order with one worker per
-tool. Timings include startup, loading inputs, fitting and writing results.
-
-Both tools fit the same blocked Wald contrast with parametric dispersions
-and with Cook’s masking, outlier replacement, and independent filtering
-disabled. They agreed on significant genes at adjusted p-value cutoffs of
-0.05 and 0.1.
-[GTEx fixture](crates/rsdeseq2/tests/data/gtex_v8_real_wald/README.md) ·
-[Benchmark procedure](docs/benchmarks.md#full-quantification) ·
-[Individual runs](docs/data/release_0.7.0_gtex_benchmark.tsv)
+The paired Portable Compatible benchmark across the eleven full GTEx
+contrasts finished in 39.82 seconds after moving per-sample dispersion
+and IRLS arithmetic checks out of the hot loops. The preceding build
+took 42.00 seconds. The totals sum the median wall time over three
+alternating pairs per contrast, including startup, loading inputs,
+fitting and writing results. All result files matched byte for byte.
+[Timing and memory measurements](docs/reports/0.8.0-hot-loop-checks.md) ·
+[Benchmark procedure](docs/benchmarks.md#full-quantification)
 
 ## Documentation
 
