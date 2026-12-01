@@ -25,3 +25,13 @@ pub mod probability;
 
 pub use errors::{Error, ErrorKind, Requirement};
 pub use numeric::{NumericProfile, numeric_profile, set_numeric_profile};
+
+/// Numerical target shared by analysis and shrinkage.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Precision {
+    /// Follow the reference implementation's convergence behavior.
+    #[default]
+    Compatible,
+    /// Solve the documented estimating equations to near rounding precision.
+    Converged,
+}

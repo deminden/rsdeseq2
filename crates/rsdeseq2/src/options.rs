@@ -2,15 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::errors::{DeseqError, invalid_dimensions};
 
-/// Numerical target for an analysis.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-pub enum Precision {
-    /// Reproduce the DESeq2 1.52.0 stopping rules and compatible arithmetic.
-    #[default]
-    Compatible,
-    /// Solve the analysis estimating equations to near rounding precision.
-    Converged,
-}
+pub use rcompat_numeric::Precision;
 
 /// Size-factor estimation method.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]

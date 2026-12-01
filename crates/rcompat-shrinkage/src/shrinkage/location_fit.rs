@@ -131,6 +131,7 @@ pub(super) fn fit_location(
     let mut warnings = grid.warnings.clone();
     let initial_prior = grid
         .prior_with_likelihood(&grid.initial_weights, &options.likelihood)?
+        .with_precision(options.precision)
         .orient_for(&x, &se, included.iter().copied())?;
     if let Some(f) = super::likelihood_diagnostics::WarningLikelihood::new(&options.likelihood) {
         warnings.extend(super::likelihood_diagnostics::likelihood(

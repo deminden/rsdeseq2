@@ -8,12 +8,14 @@ use super::{
     AdaptiveOutputSelection, LocationLikelihood, MixtureComponents, MixtureFit, MixtureFitOptions,
     MixtureGrid, MixtureGridOptions,
 };
-use crate::Error;
+use crate::{Error, Precision};
 
 /// Batch controls. The default matches the wrapper's normal-mixture shrink
 /// configuration; it is distinct from the original ashr function's defaults.
 #[derive(Clone, Debug)]
 pub struct LocationShrinkageOptions {
+    /// Numerical target for the shrinkage fit and posterior moments.
+    pub precision: Precision,
     /// Prior grid controls.
     pub grid: MixtureGridOptions,
     /// A supplied prior (ashr's `g`), used instead of generating a grid.
@@ -36,6 +38,7 @@ pub struct LocationShrinkageOptions {
 impl Default for LocationShrinkageOptions {
     fn default() -> Self {
         Self {
+            precision: Precision::Compatible,
             grid: MixtureGridOptions::default(),
             supplied_grid: None,
             fixed_prior: false,
@@ -175,6 +178,7 @@ pub(super) fn shrink_location_batch_with_outputs(
     let rows = 0..n;
     let raw_prior = grid
         .prior_with_likelihood(&fitted_weights, &options.likelihood)?
+        .with_precision(options.precision)
         .orient_for(&x, &se, rows.clone())?;
     if let MixtureComponents::TruncatedNormal { lower, upper, .. } = &grid.components
         && options.thresholds.iter().any(|&cutoff| {
@@ -214,6 +218,7 @@ pub(super) fn shrink_location_batch_with_outputs(
     };
     let summary_prior = summary_grid
         .prior_with_likelihood(&weights, &options.likelihood)?
+        .with_precision(options.precision)
         .orient_for(&x, &se, rows.clone())?;
     let (prior_mean, prior_sd, zero) = summary_grid.components.moments(&weights);
     let prior_negative = summary_grid.components.prior_cdf(&weights, 0.0)?;

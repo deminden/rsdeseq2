@@ -2,9 +2,12 @@
 use crate::errors::scoped_invalid_options;
 use crate::numeric::math::ProfileMath;
 const ERROR_SCOPE: &str = "truncated-normal mixture";
-use super::truncated_standard::{log_phi, scaled_mean, scaled_sd};
+use super::truncated_standard::{
+    GaussianMixtureMoments, converged_log_interval_mass, converged_mean_variance, log_phi,
+    scaled_mean, scaled_sd,
+};
 use crate::probability::normal_upper_tail;
-use crate::{Error, errors::invalid_dimensions, math::elementary::language_exp};
+use crate::{Error, Precision, errors::invalid_dimensions, math::elementary::language_exp};
 
 /// Fixed truncated-normal components, including half normals and point masses.
 ///
@@ -15,6 +18,7 @@ use crate::{Error, errors::invalid_dimensions, math::elementary::language_exp};
 #[derive(Clone, Debug)]
 pub struct TruncatedNormalMixture {
     log_weights: Vec<f64>,
+    precision: Precision,
     means: Vec<f64>,
     sds: Vec<f64>,
     lower: Vec<f64>,
@@ -88,11 +92,18 @@ impl TruncatedNormalMixture {
         }
         Ok(Self {
             log_weights: weights.into_iter().map(f64::ln_p).collect(),
+            precision: Precision::Compatible,
             means,
             sds,
             lower,
             upper,
         })
+    }
+
+    /// Select how the truncated Gaussian component moments are evaluated.
+    pub fn with_precision(mut self, precision: Precision) -> Self {
+        self.precision = precision;
+        self
     }
 
     /// Established component log convolution densities in prior input order.
@@ -120,7 +131,15 @@ impl TruncatedNormalMixture {
             } else {
                 let precision = (1.0 / (sd * sd) + 1.0 / variance).sqrt();
                 let shift = ((1.0 / marginal_sd) * (sd / standard_error)) * estimate;
-                if a == b {
+                if self.precision == Precision::Converged && precision.is_finite() {
+                    if a == b {
+                        log_phi(precision * b - shift) - log_phi(b / sd) + density - v.ln_p()
+                    } else {
+                        converged_log_interval_mass(a, b, shift / precision, 1.0 / precision)
+                            + density
+                            - converged_log_interval_mass(a, b, 0.0, sd)
+                    }
+                } else if a == b {
                     // Match the established point-boundary limit, rather than
                     // replacing the supplied component by a different prior.
                     (log_phi(precision * b - shift).exp_p() / log_phi(b / sd).exp_p()).ln_p()
@@ -202,6 +221,7 @@ impl TruncatedNormalMixture {
         let mut sds = Vec::with_capacity(weights.len());
         let mut mean = 0.0;
         let mut second = 0.0;
+        let mut converged = GaussianMixtureMoments::default();
         let v = standard_error * standard_error;
         for (component, ((((&prior_mean, &sd), &a), &b), &w)) in self
             .means
@@ -212,22 +232,38 @@ impl TruncatedNormalMixture {
             .zip(&weights)
             .enumerate()
         {
-            // Moment and CDF paths deliberately retain their respective source
-            // arithmetic order: algebraic rearrangement changes narrow tails.
+            // The Compatible moments and CDF keep the arithmetic observed in
+            // the reference fixtures. Rearrangement changes narrow tails.
             let prior_fraction = 1.0 / ((sd * sd) / v + 1.0);
             let location = prior_fraction * prior_mean + (1.0 - prior_fraction) * estimate;
             let scale = (1.0 / (1.0 / (sd * sd) + 1.0 / v)).sqrt();
-            let component_mean = scaled_mean(a, b, location, scale);
-            let bounds = (component * observations + row) % self.sds.len();
-            let component_sd = scaled_sd(self.lower[bounds], self.upper[bounds], location, scale);
-            mean += w * component_mean;
-            second += w * (component_sd * component_sd + component_mean * component_mean);
+            match self.precision {
+                Precision::Compatible => {
+                    let component_mean = scaled_mean(a, b, location, scale);
+                    let bounds = (component * observations + row) % self.sds.len();
+                    let component_sd =
+                        scaled_sd(self.lower[bounds], self.upper[bounds], location, scale);
+                    mean += w * component_mean;
+                    second += w * (component_sd * component_sd + component_mean * component_mean);
+                }
+                Precision::Converged if w > 0.0 => {
+                    let (component_mean, variance) = converged_mean_variance(a, b, location, scale);
+                    converged.add(w, component_mean, variance);
+                }
+                Precision::Converged => {}
+            }
             let fraction = 1.0 / (v / (sd * sd) + 1.0);
             means.push(fraction * estimate + (1.0 - fraction) * prior_mean);
             sds.push(scale);
         }
-        let second = if second < 0.0 { 0.0 } else { second };
-        let var = second - mean * mean;
+        let (mean, var) = match self.precision {
+            Precision::Compatible => {
+                let second = if second < 0.0 { 0.0 } else { second };
+                (mean, second - mean * mean)
+            }
+            Precision::Converged if undefined => (f64::NAN, f64::NAN),
+            Precision::Converged => converged.finish(),
+        };
         Ok(TruncatedNormalMixturePosterior {
             weights,
             lower: self.lower.clone(),

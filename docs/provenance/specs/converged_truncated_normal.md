@@ -34,7 +34,10 @@ zero to the signed first moment. The excess span on one side supplies
 the signed first moment. Divide by the total mass and form the variance
 in the anchored coordinate before multiplying by `h²`. The two terms
 of this variance stay comparable to the true variance even in a remote
-tail.
+tail. For an interval containing the location, a first moment over the
+Gaussian part beyond the panel cutoff has the analytic density
+difference. Factor the density at the nearer endpoint and evaluate
+the residual with `expm1` so small asymmetries can still be resolved.
 
 Integrate using the existing 16-point Gauss–Legendre nodes and weights
 on panels of length at most four. Stop each side at 12 Gaussian scale
@@ -46,10 +49,15 @@ integrals below `4e-18` relative to the retained ones. The pure normal
 case and a zero-width interval can return their analytic results
 directly. The arithmetic order is fixed.
 
-Use the existing mixture weights and preserve the Compatible moment
-paths. In Converged summarize mixture variance from within-component
-variances and the squares of the component means' deviations, as required
-by the law of total variance.
+Preserve the Compatible mixture moment and likelihood paths. In
+Converged summarize mixture variance from within-component variances
+and the squares of the component means' deviations, as required by the
+law of total variance. Use the bounds of the component being summarized.
+For truncated-normal prior components, evaluate the interval log
+probabilities in the existing convolution as the scaled integral's
+logarithm plus the log density at the mode and `log(h/s)`. The support,
+weights supplied by the prior and the convolution's zero-centred
+parameterization are unchanged.
 
 Generate independent 100-digit moments from the standard normal density
 and CDF identities. Evaluate normal mass with complementary tails when
@@ -57,8 +65,9 @@ both limits have the same sign. The acceptance gate is `1e-10` relative
 for the mean and variance when the expected result is nonzero and
 representable, with exact symmetry checked at zero. Cover both tails,
 one-sided intervals, narrow intervals under `1e-8` standard errors,
-and observation `-40`, standard error `0.15`, on a positive
-half-uniform component.
+and observation `-40`, standard error `0.15`. The latter includes both
+the committed half-uniform reference mixture (its dominant component
+has bounds `[-3,0]`) and a positive `[2,100]` interval.
 
 Sources for the scaled error function, Gaussian tail integral and
 quadrature are the NIST Digital Library of Mathematical Functions.

@@ -231,6 +231,7 @@ pub fn estimate_location_mode(
             let prior = fitted
                 .grid
                 .prior_with_likelihood(&fitted.fitted_weights, &trial_options.likelihood)?
+                .with_precision(trial_options.precision)
                 .orient_for(&fitted.x, &fitted.se, 0..estimates.len())?;
             if let Some(f) =
                 super::likelihood_diagnostics::WarningLikelihood::new(&trial_options.likelihood)

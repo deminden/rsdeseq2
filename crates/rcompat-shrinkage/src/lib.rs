@@ -9,7 +9,7 @@
 
 pub mod shrinkage;
 
-pub use rcompat_numeric::Error;
+pub use rcompat_numeric::{Error, Precision};
 
 // The shrinkage sources use `crate::<module>` paths for these modules.
 pub(crate) use rcompat_formula::design;

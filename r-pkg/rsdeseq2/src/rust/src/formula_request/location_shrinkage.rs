@@ -241,6 +241,7 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
         prune_threshold: scalar(get(request, "prune_threshold")?)?,
         observation_weights: optional(get(request, "observation_weights")?)?,
         thresholds: numbers(get(request, "thresholds")?)?.to_vec(),
+        precision: rsdeseq2::Precision::Compatible,
     };
     shrink_location_batch(
         numbers(get(request, "estimates")?)?,

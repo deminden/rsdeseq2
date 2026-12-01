@@ -3,7 +3,7 @@ use super::{
     NormalMixture, NormalMixturePosterior, TruncatedNormalMixture, TruncatedNormalMixturePosterior,
     UniformMixture, UniformMixturePosterior,
 };
-use crate::Error;
+use crate::{Error, Precision};
 
 /// Fixed-mixture families with a normal observation likelihood by default.
 /// Uniform components may explicitly select a Student-t likelihood.
@@ -27,6 +27,14 @@ pub enum FixedMixturePosterior {
     TruncatedNormal(TruncatedNormalMixturePosterior),
 }
 impl FixedMixture {
+    pub(super) fn with_precision(self, precision: Precision) -> Self {
+        match self {
+            Self::Normal(_) => self,
+            Self::Uniform(prior) => Self::Uniform(prior.with_precision(precision)),
+            Self::TruncatedNormal(prior) => Self::TruncatedNormal(prior.with_precision(precision)),
+        }
+    }
+
     pub(super) fn orient_for(
         mut self,
         x: &[f64],

@@ -3,7 +3,7 @@ use crate::numeric::{NumericProfile, math::ProfileMath, numeric_profile};
 const ERROR_SCOPE: &str = "uniform-mixture posterior";
 use super::{LocationLikelihood, student_t, truncated_standard, uniform_interval::NarrowInterval};
 use crate::math::elementary::language_exp;
-use crate::{Error, errors::invalid_dimensions};
+use crate::{Error, Precision, errors::invalid_dimensions};
 
 /// Fixed finite uniform-mixture prior, including zero-width point masses.
 ///
@@ -16,6 +16,7 @@ pub struct UniformMixture {
     log_weights: Vec<f64>,
     cdf_reversed: Option<bool>,
     likelihood: LocationLikelihood,
+    precision: Precision,
     lower: Vec<f64>,
     upper: Vec<f64>,
 }
@@ -155,6 +156,7 @@ impl UniformMixture {
         }
         Ok(Self {
             likelihood: LocationLikelihood::Normal,
+            precision: Precision::Compatible,
             cdf_reversed: None,
             log_weights: weights.into_iter().map(f64::ln_p).collect(),
             lower,
@@ -171,6 +173,11 @@ impl UniformMixture {
     pub fn with_likelihood(mut self, likelihood: LocationLikelihood) -> Result<Self, Error> {
         self.likelihood = likelihood.validated()?;
         Ok(self)
+    }
+    /// Select how the Gaussian component moments are evaluated.
+    pub fn with_precision(mut self, precision: Precision) -> Self {
+        self.precision = precision;
+        self
     }
     pub(super) fn has_count_likelihood(&self) -> bool {
         matches!(&self.likelihood,LocationLikelihood::Builtin(b) if b.is_count())
@@ -375,11 +382,14 @@ impl UniformMixture {
                 standard_deviation: f64::NAN,
             });
         }
-        let (mean, variance) = if matches!(
-            PortableLocation::for_likelihood(likelihood),
-            Some(PortableLocation::Normal)
-        ) {
-            self.portable_gaussian_moments(&weights, estimate, standard_error)
+        let converged_normal = self.precision == Precision::Converged
+            && matches!(likelihood, LocationLikelihood::Normal);
+        let (mean, variance) = if converged_normal
+            || matches!(
+                PortableLocation::for_likelihood(likelihood),
+                Some(PortableLocation::Normal)
+            ) {
+            self.gaussian_moments(&weights, estimate, standard_error)
         } else {
             let (mean, second) = self.raw_moments(&weights, estimate, standard_error, likelihood);
             let second = if second < 0.0 { 0.0 } else { second };
@@ -446,45 +456,20 @@ impl UniformMixture {
         (mean, second)
     }
 
-    fn portable_gaussian_moments(
-        &self,
-        weights: &[f64],
-        estimate: f64,
-        standard_error: f64,
-    ) -> (f64, f64) {
-        let mut total = 0.0;
-        let mut mean = 0.0;
-        let mut variance_sum = 0.0;
+    fn gaussian_moments(&self, weights: &[f64], estimate: f64, standard_error: f64) -> (f64, f64) {
+        let mut mixture = truncated_standard::GaussianMixtureMoments::default();
+        let component_moments = match self.precision {
+            Precision::Compatible => truncated_standard::portable_mean_variance,
+            Precision::Converged => truncated_standard::converged_mean_variance,
+        };
         for ((&a, &b), &weight) in self.lower.iter().zip(&self.upper).zip(weights) {
             if weight == 0.0 {
                 continue;
             }
-            let (component_mean, variance) =
-                truncated_standard::portable_mean_variance(a, b, estimate, standard_error);
-            variance_sum += weight * variance;
-            if total == 0.0 {
-                mean = component_mean;
-                total = weight;
-                continue;
-            }
-            // Combine within-component variance with the between-component
-            // separation around the current mean.
-            let next_total = total + weight;
-            let fraction = weight / next_total;
-            let spread_scale = (total * fraction).sqrt();
-            let difference = component_mean - mean;
-            let spread = if difference.is_finite() {
-                mean += fraction * difference;
-                spread_scale * difference
-            } else {
-                let separation = spread_scale * component_mean - spread_scale * mean;
-                mean = (total / next_total) * mean + fraction * component_mean;
-                separation
-            };
-            variance_sum += spread * spread;
-            total = next_total;
+            let (component_mean, variance) = component_moments(a, b, estimate, standard_error);
+            mixture.add(weight, component_mean, variance);
         }
-        (mean, variance_sum / total)
+        mixture.finish()
     }
 }
 impl UniformMixturePosterior {

@@ -169,6 +169,7 @@ pub fn options(c: &Case) -> Result<LocationShrinkageOptions, Box<dyn Error>> {
             .map(|v| numbers(v))
             .transpose()?,
         thresholds: numbers(&c.thresholds)?,
+        precision: rsdeseq2::Precision::Compatible,
     };
     Ok(result)
 }
