@@ -37,3 +37,22 @@ the retained Cook's distance. Validate the successful result using the
 original fit as well as the replacement output. Compare the eleven
 frozen GTEx contrasts and the independent full fixed-dispersion panel
 before accepting the change.
+
+## Preliminary means
+
+The negative-binomial mean refit used by the dispersion workflow keeps
+the caller's bounded fallback policy. The preliminary and final fits
+both accept the finite-difference result when the default bounded search
+succeeds. The preliminary fit still sets its own minimum mean from the
+dispersion options. A caller that requests analytic optimizer callbacks
+retains that choice. Converged can further refine the returned fit under
+its own stopping rule.
+
+For `blocked_random_rep02` and `ENSG00000217228.1`, capture the preliminary
+means through `estimateDispersionsGeneEst()` in DESeq2 1.54.0. On identical
+captured means, both implementations produce a MAP dispersion of about
+32.174971. Forcing analytic callbacks in the preliminary Rust fit yielded
+32.174503 instead, while preserving the upper-bound gene-wise dispersion
+and the MAP outlier decision. Replay all eleven contrasts for downstream
+trend and Wald effects and measure the result-only workflows in paired
+passes. [Stage capture](../../../scripts/provenance/probe_precision_stages.R)

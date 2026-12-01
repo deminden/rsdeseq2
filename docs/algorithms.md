@@ -230,7 +230,7 @@ matrix without reconstructing the dispatch inputs by hand. A fit-level
 fitted trend, which is the reusable primitive for applying a fast-subset trend
 to the full normalized count matrix.
 
-The fast `vst()` wrapper in DESeq2 1.52.0 estimates the dispersion trend on a
+The fast `vst()` wrapper estimates the dispersion trend on a
 deterministic subset before applying the fitted transform to all rows. The
 Rust dataset and builder paths use the same selection rule: compute ordinary
 row means of normalized counts, retain values
@@ -247,12 +247,12 @@ Observation-weighted fast-VST trend fitting reuses the design-preprocessed
 weight matrix and subsets those rows alongside counts and normalization data.
 Both the Rust builder and R dataset wrapper select rows using ordinary means
 of normalized counts, without applying observation weights to the selection
-statistic, matching DESeq2 1.52.0. Observation weights remain aligned with the
+statistic. Observation weights remain aligned with the
 selected rows and are propagated into trend fitting.
 
 `DeseqBuilder::vst_glm_mu_auto` provides Rust-specific orchestration: it uses
 the fast subset when enough rows pass the Rust eligibility rule and otherwise
-fits the selected trend on all rows. DESeq2 1.52.0 `vst()` stops when fewer
+fits the selected trend on all rows. The DESeq2 `vst()` wrapper stops when fewer
 than `nsub` rows have ordinary mean normalized count above 5, so the Rust
 builder's full-data fallback is not equivalent to that wrapper behavior. The
 Bioconductor dataset `vst()` route uses the strict fast-subset path and errors
@@ -1406,7 +1406,7 @@ ll = sum_j [
 
 The default optimizer uses Armijo backtracking on log dispersion. Its step and
 stopping rules were written independently from documentation and checked against
-black-box runs of DESeq2 1.52.0. In those comparisons, rounding could change
+black-box runs of DESeq2. In those comparisons, rounding could change
 whether a step was accepted on a nearly flat objective at high dispersion.
 
 ```text
