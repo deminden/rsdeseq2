@@ -128,8 +128,10 @@ fn merge_refit_fit_rows(
     merge_optional_vec!(weights_fail);
     merge_optional_vec!(disp_gene_est);
     merge_optional_vec!(disp_gene_iter);
+    merge_optional_vec!(gene_wise_root_diagnostics);
     merge_optional_vec!(disp_fit);
     merge_optional_vec!(disp_map);
+    merge_optional_vec!(map_root_diagnostics);
     merge_optional_vec!(dispersion);
     merge_optional_vec!(disp_iter);
     merge_optional_vec!(disp_outlier);

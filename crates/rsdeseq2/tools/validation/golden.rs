@@ -307,11 +307,13 @@ fn put_fit(out: &mut Fields, p: &str, fit: &DeseqFit) {
         all_zero,
         disp_gene_est,
         disp_gene_iter,
+        gene_wise_root_diagnostics,
         disp_fit,
         dispersion_trend,
         disp_map,
         dispersion,
         disp_iter,
+        map_root_diagnostics,
         disp_outlier,
         disp_prior_var,
         var_log_disp_estimates,
@@ -354,11 +356,17 @@ fn put_fit(out: &mut Fields, p: &str, fit: &DeseqFit) {
     out.put(&join(p, "all_zero"), all_zero);
     out.put(&join(p, "disp_gene_est"), disp_gene_est);
     out.put(&join(p, "disp_gene_iter"), disp_gene_iter);
+    if let Some(routes) = gene_wise_root_diagnostics {
+        out.put_debug(&join(p, "gene_wise_root_diagnostics"), routes);
+    }
     out.put(&join(p, "disp_fit"), disp_fit);
     out.put_debug(&join(p, "dispersion_trend"), dispersion_trend);
     out.put(&join(p, "disp_map"), disp_map);
     out.put(&join(p, "dispersion"), dispersion);
     out.put(&join(p, "disp_iter"), disp_iter);
+    if let Some(routes) = map_root_diagnostics {
+        out.put_debug(&join(p, "map_root_diagnostics"), routes);
+    }
     out.put(&join(p, "disp_outlier"), disp_outlier);
     out.put(&join(p, "disp_prior_var"), disp_prior_var);
     out.put(&join(p, "var_log_disp_estimates"), var_log_disp_estimates);

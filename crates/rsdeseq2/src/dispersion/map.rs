@@ -1,7 +1,7 @@
 use crate::design::DesignMatrix;
 use crate::dispersion::gene_est::{
-    DispersionFitInput, DispersionPrior, GeneWiseDispersionFitMethod, GeneWiseDispersionOptions,
-    grid_search_dispersion, line_search_dispersion,
+    DispersionFitInput, DispersionPrior, DispersionRootDiagnostics, GeneWiseDispersionFitMethod,
+    GeneWiseDispersionOptions, grid_search_dispersion, line_search_dispersion,
 };
 use crate::errors::{DeseqError, invalid_dimensions, validate_matrix_shape};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
@@ -19,11 +19,14 @@ struct GeneMap {
     outlier: bool,
     converged: bool,
     dispersion: f64,
+    root_diagnostics: Option<DispersionRootDiagnostics>,
 }
 
 /// Options for DESeq2-style MAP dispersion fitting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapDispersionOptions {
+    /// Numerical target for MAP dispersion fitting.
+    pub precision: crate::Precision,
     /// Minimum final MAP dispersion estimate.
     pub min_disp: f64,
     /// Optional maximum final MAP dispersion estimate. Defaults to `max(10, n_samples)`.
@@ -47,6 +50,7 @@ pub struct MapDispersionOptions {
 impl Default for MapDispersionOptions {
     fn default() -> Self {
         Self {
+            precision: crate::Precision::Compatible,
             min_disp: 1e-8,
             max_disp: None,
             outlier_sd: 2.0,
@@ -63,6 +67,7 @@ impl Default for MapDispersionOptions {
 impl From<GeneWiseDispersionOptions> for MapDispersionOptions {
     fn from(options: GeneWiseDispersionOptions) -> Self {
         Self {
+            precision: options.precision,
             min_disp: options.min_disp,
             max_disp: options.max_disp,
             outlier_sd: 2.0,
@@ -116,6 +121,8 @@ pub struct MapDispersionOutput {
     pub disp_init: Vec<f64>,
     /// Prior variance used for fitting.
     pub disp_prior_var: f64,
+    /// Converged optimizer routes by gene. All-zero rows have no route.
+    pub root_diagnostics: Option<Vec<Option<DispersionRootDiagnostics>>>,
 }
 
 /// Estimate MAP dispersions using DESeq2's no-weight `type="DESeq2"` shape.
@@ -137,6 +144,8 @@ pub fn estimate_map_dispersions(
     let mut disp_iter = vec![0; input.counts.n_genes()];
     let mut disp_outlier = vec![false; input.counts.n_genes()];
     let mut converged = vec![false; input.counts.n_genes()];
+    let mut root_diagnostics = (options.precision == crate::Precision::Converged)
+        .then(|| vec![None; input.counts.n_genes()]);
     let mut disp_init = vec![f64::NAN; input.counts.n_genes()];
 
     // Genes are independent; fit them in parallel and assign in gene order so
@@ -172,7 +181,8 @@ pub fn estimate_map_dispersions(
         } else {
             fit_input
         })?;
-        let line_converged = line_search.iter < options.maxit;
+        let line_converged =
+            line_search.root_diagnostics.is_some() || line_search.iter < options.maxit;
         let map_value = if line_converged {
             line_search.dispersion
         } else {
@@ -197,6 +207,7 @@ pub fn estimate_map_dispersions(
             outlier,
             converged: line_converged,
             dispersion: if outlier { gene_est } else { map_value },
+            root_diagnostics: line_search.root_diagnostics,
         }))
     };
     let fits = (0..input.counts.n_genes())
@@ -213,6 +224,9 @@ pub fn estimate_map_dispersions(
         disp_outlier[gene] = fit.outlier;
         converged[gene] = fit.converged;
         dispersion[gene] = fit.dispersion;
+        if let Some(routes) = &mut root_diagnostics {
+            routes[gene] = fit.root_diagnostics;
+        }
     }
 
     Ok(MapDispersionOutput {
@@ -223,6 +237,7 @@ pub fn estimate_map_dispersions(
         converged,
         disp_init,
         disp_prior_var: input.disp_prior_var,
+        root_diagnostics,
     })
 }
 
@@ -275,6 +290,7 @@ pub fn map_dispersion_outlier(
 
 fn optimizer_options(options: MapDispersionOptions) -> GeneWiseDispersionOptions {
     GeneWiseDispersionOptions {
+        precision: options.precision,
         min_disp: options.min_disp,
         max_disp: options.max_disp,
         min_mu: 0.5,

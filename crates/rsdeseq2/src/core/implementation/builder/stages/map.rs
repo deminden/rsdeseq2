@@ -144,6 +144,7 @@ impl DeseqBuilder {
         fit.disp_prior_var = Some(prior_variance.disp_prior_var);
         fit.var_log_disp_estimates = Some(prior_variance.var_log_disp_estimates);
         fit.disp_map = Some(map.disp_map);
+        fit.map_root_diagnostics = map.root_diagnostics;
         fit.disp_iter = Some(map.disp_iter);
         fit.disp_outlier = Some(map.disp_outlier);
         fit.dispersion_converged = Some(map.converged);

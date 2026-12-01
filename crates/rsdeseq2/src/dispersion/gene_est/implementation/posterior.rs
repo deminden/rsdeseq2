@@ -1,3 +1,6 @@
+use super::converged_likelihood::{
+    LikelihoodOrder, dispersion_likelihood, dispersion_likelihood_with_scale,
+};
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 /// DESeq2's log-dispersion prior kernel, omitting additive constants.
@@ -95,6 +98,7 @@ pub fn dispersion_log_posterior_with_prior_and_weights(
 ) -> Result<f64, DeseqError> {
     dispersion_log_posterior_objective(
         DispersionObjectiveInput {
+            precision: Precision::Compatible,
             counts,
             mu,
             design,
@@ -112,12 +116,7 @@ pub(super) fn dispersion_log_posterior_objective(
     input: DispersionObjectiveInput<'_>,
     log_alpha: f64,
 ) -> Result<f64, DeseqError> {
-    let likelihood = dispersion_nb_log_likelihood_kernel_weighted(
-        input.counts,
-        input.mu,
-        log_alpha,
-        input.weights,
-    )?;
+    let likelihood = dispersion_likelihood(input, log_alpha, LikelihoodOrder::Value)?;
     let mut posterior = likelihood;
     if input.use_cox_reid {
         let Some(design) = input.design else {
@@ -196,6 +195,7 @@ pub fn dispersion_log_posterior_derivative_with_prior_and_weights(
 ) -> Result<f64, DeseqError> {
     dispersion_log_posterior_derivative_objective(
         DispersionObjectiveInput {
+            precision: Precision::Compatible,
             counts,
             mu,
             design,
@@ -213,38 +213,40 @@ pub(super) fn dispersion_log_posterior_derivative_objective(
     input: DispersionObjectiveInput<'_>,
     log_alpha: f64,
 ) -> Result<f64, DeseqError> {
-    let likelihood = dispersion_nb_log_likelihood_kernel_derivative_weighted(
-        input.counts,
-        input.mu,
-        log_alpha,
-        input.weights,
-    )?;
-    let mut derivative = likelihood;
+    dispersion_log_posterior_score(input, log_alpha).map(|(score, _)| score)
+}
+
+pub(super) fn dispersion_log_posterior_score(
+    input: DispersionObjectiveInput<'_>,
+    log_alpha: f64,
+) -> Result<(f64, f64), DeseqError> {
+    let (mut derivative, mut scale) =
+        dispersion_likelihood_with_scale(input, log_alpha, LikelihoodOrder::Score)?;
     if input.use_cox_reid {
         let Some(design) = input.design else {
             return Err(DeseqError::UnsupportedFeature {
                 feature: "Cox-Reid dispersion derivative requires a design matrix".to_string(),
             });
         };
-        derivative = checked::try_add(
-            derivative,
-            cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
-                design,
-                input.mu,
-                log_alpha,
-                input.weights,
-                input.weight_threshold,
-                input.prepared_cox,
-            )?,
-        )
-        .nonfinite_at("dispersion log posterior derivative Cox-Reid sum", Some(0))?;
+        let adjustment = cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
+            design,
+            input.mu,
+            log_alpha,
+            input.weights,
+            input.weight_threshold,
+            input.prepared_cox,
+        )?;
+        derivative = checked::try_add(derivative, adjustment)
+            .nonfinite_at("dispersion log posterior derivative Cox-Reid sum", Some(0))?;
+        scale += adjustment.abs();
     }
     if let Some(prior) = input.prior {
-        checked::try_add(derivative, dispersion_prior_derivative(log_alpha, prior)?)
-            .nonfinite_at("dispersion log posterior derivative prior sum", Some(0))
-    } else {
-        Ok(derivative)
+        let prior_score = dispersion_prior_derivative(log_alpha, prior)?;
+        derivative = checked::try_add(derivative, prior_score)
+            .nonfinite_at("dispersion log posterior derivative prior sum", Some(0))?;
+        scale += prior_score.abs();
     }
+    Ok((derivative, (4.0 * f64::EPSILON) * scale))
 }
 
 /// Second derivative of the dispersion log posterior with respect to log alpha.
@@ -297,6 +299,7 @@ pub fn dispersion_log_posterior_second_derivative_with_prior_and_weights(
 ) -> Result<f64, DeseqError> {
     dispersion_log_posterior_second_derivative_objective(
         DispersionObjectiveInput {
+            precision: Precision::Compatible,
             counts,
             mu,
             design,
@@ -314,12 +317,7 @@ pub(super) fn dispersion_log_posterior_second_derivative_objective(
     input: DispersionObjectiveInput<'_>,
     log_alpha: f64,
 ) -> Result<f64, DeseqError> {
-    let likelihood = dispersion_nb_log_likelihood_kernel_second_derivative_weighted(
-        input.counts,
-        input.mu,
-        log_alpha,
-        input.weights,
-    )?;
+    let likelihood = dispersion_likelihood(input, log_alpha, LikelihoodOrder::Curvature)?;
     let second_derivative = if input.use_cox_reid {
         let Some(design) = input.design else {
             return Err(DeseqError::UnsupportedFeature {

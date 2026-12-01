@@ -1,0 +1,256 @@
+//! Differences of the gamma family over an integer count interval.
+
+use super::math::ProfileMath;
+use crate::probability::log1pmx;
+
+const RECURRENCE_LIMIT: u32 = 32;
+const STIRLING_START: f64 = 16.0;
+const BERNOULLI: [f64; 8] = [
+    1.0 / 6.0,
+    -1.0 / 30.0,
+    1.0 / 42.0,
+    -1.0 / 30.0,
+    5.0 / 66.0,
+    -691.0 / 2730.0,
+    7.0 / 6.0,
+    -3617.0 / 510.0,
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GammaFamily {
+    LogGamma,
+    CenteredLogGamma,
+    Digamma,
+    Trigamma,
+    DigammaIntegral,
+    TrigammaIntegral,
+}
+
+/// Returns `ln Gamma(a + y) - ln Gamma(a)` for a positive finite shape.
+pub fn ln_gamma_diff(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::LogGamma)
+}
+
+/// Returns `digamma(a + y) - digamma(a)` for a positive finite shape.
+pub fn digamma_diff(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::Digamma)
+}
+
+/// Returns `trigamma(a + y) - trigamma(a)` for a positive finite shape.
+pub fn trigamma_diff(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::Trigamma)
+}
+
+/// Returns the log-gamma difference with `y * ln(a)` removed before rounding.
+pub fn centered_ln_gamma_diff(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::CenteredLogGamma)
+}
+
+/// Returns the integral of the reciprocal minus its discrete sum.
+pub fn digamma_integral_remainder(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::DigammaIntegral)
+}
+
+/// Returns the integral of the squared reciprocal minus its discrete sum.
+pub fn trigamma_integral_remainder(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::TrigammaIntegral)
+}
+
+fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
+    if !a.is_finite() || a <= 0.0 {
+        return f64::NAN;
+    }
+    if y == 0 || (kind == GammaFamily::CenteredLogGamma && y == 1) {
+        return 0.0;
+    }
+    if y <= RECURRENCE_LIMIT {
+        return recurrence(a, y, kind);
+    }
+    let shift = (STIRLING_START - a).ceil().max(0.0) as u32;
+    let b = a + f64::from(shift);
+    let n = f64::from(y - shift);
+    let tail = stirling_difference(b, n, kind);
+    if shift == 0 {
+        return tail;
+    }
+    let head = recurrence(a, shift, kind);
+    if kind == GammaFamily::CenteredLogGamma {
+        head + n.mul_add(log1p_ratio(f64::from(shift), a, b), tail)
+    } else {
+        head + tail
+    }
+}
+
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let sum = a + b;
+    let b_rounded = sum - a;
+    (sum, (a - (sum - b_rounded)) + (b - b_rounded))
+}
+
+fn log1p_ratio(n: f64, a: f64, a_plus_n: f64) -> f64 {
+    let ratio = n / a;
+    if ratio.is_finite() {
+        ratio.ln_1p_p()
+    } else {
+        a_plus_n.ln_p() - a.ln_p()
+    }
+}
+
+fn recurrence(a: f64, y: u32, kind: GammaFamily) -> f64 {
+    let mut sum = 0.0;
+    let mut residual = 0.0;
+    for k in 0..y {
+        let k = f64::from(k);
+        let (x, x_low) = two_sum(a, k);
+        let (term, low) = match kind {
+            GammaFamily::CenteredLogGamma => (log1p_ratio(k, a, x), 0.0),
+            GammaFamily::DigammaIntegral => {
+                let inv = x.recip();
+                (if inv.is_finite() { log1pmx(inv) } else { -inv }, 0.0)
+            }
+            GammaFamily::TrigammaIntegral => {
+                let inv = x.recip();
+                (
+                    if inv.is_finite() {
+                        -inv * inv * (inv / (1.0 + inv))
+                    } else {
+                        -inv
+                    },
+                    0.0,
+                )
+            }
+            _ => recurrence_term(x, x_low, kind),
+        };
+        if !term.is_finite() {
+            return term;
+        }
+        let (next, remainder) = two_sum(sum, term);
+        if !next.is_finite() {
+            return next;
+        }
+        sum = next;
+        residual += remainder + low;
+    }
+    let value = sum + residual;
+    if kind == GammaFamily::LogGamma && y > 1 && a < 1.0 && value.abs() < 4.0 {
+        return small_shape_log_product(a, y);
+    }
+    value
+}
+
+fn recurrence_term(x: f64, x_low: f64, kind: GammaFamily) -> (f64, f64) {
+    if kind == GammaFamily::LogGamma {
+        return (x.ln_p(), x_low / x);
+    }
+    let reciprocal = x.recip();
+    if !reciprocal.is_finite() {
+        return (
+            if kind == GammaFamily::Digamma {
+                reciprocal
+            } else {
+                -reciprocal
+            },
+            0.0,
+        );
+    }
+    let reciprocal_low = ((-reciprocal).mul_add(x, 1.0) - reciprocal * x_low) / x;
+    if kind == GammaFamily::Digamma {
+        return (reciprocal, reciprocal_low);
+    }
+    let square = reciprocal * reciprocal;
+    let square_low = reciprocal.mul_add(reciprocal, -square) + (2.0 * reciprocal) * reciprocal_low;
+    (-square, -square_low)
+}
+
+fn small_shape_log_product(a: f64, y: u32) -> f64 {
+    let mut product = [1.0, 0.0, 0.0];
+    for k in 0..y {
+        let (x, x_low) = two_sum(a, f64::from(k));
+        let mut next = [0.0, 0.0, 0.0];
+        for component in product {
+            for factor in [x, x_low] {
+                let rounded = component * factor;
+                add_component(&mut next, rounded);
+                add_component(&mut next, component.mul_add(factor, -rounded));
+            }
+        }
+        product = next;
+    }
+    if (0.75..=1.25).contains(&product[0]) {
+        add_component(&mut product, -1.0);
+        (product[0] + (product[1] + product[2])).ln_1p_p()
+    } else {
+        product[0].ln_p() + (product[1] + product[2]) / product[0]
+    }
+}
+
+fn add_component(expansion: &mut [f64; 3], value: f64) {
+    let (hi, error) = two_sum(expansion[0], value);
+    let (mid, low) = two_sum(expansion[1], error);
+    *expansion = [hi, mid, expansion[2] + low];
+}
+
+fn stirling_difference(b: f64, n: f64, kind: GammaFamily) -> f64 {
+    let x = n / b;
+    let log = x.ln_1p_p();
+    let inverse = b.recip();
+    let h = 1.0 / (1.0 + x);
+    let q = n / (b + n);
+    let first_power = match kind {
+        GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => 1,
+        GammaFamily::Digamma | GammaFamily::DigammaIntegral => 2,
+        GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => 3,
+    };
+    let mut power = inverse.powi(first_power);
+    let mut geometric = 1.0;
+    let mut h_power = 1.0;
+    for _ in 1..first_power {
+        h_power *= h;
+        geometric += h_power;
+    }
+    let mut correction = 0.0;
+    for (index, bernoulli) in BERNOULLI.into_iter().enumerate() {
+        let even = 2.0 * (index + 1) as f64;
+        let coefficient = match kind {
+            GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
+                -bernoulli / (even * (even - 1.0))
+            }
+            GammaFamily::Digamma | GammaFamily::DigammaIntegral => bernoulli / even,
+            GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => -bernoulli,
+        };
+        correction += coefficient * power * geometric;
+        h_power *= h;
+        geometric += h_power;
+        h_power *= h;
+        geometric += h_power;
+        power *= inverse * inverse;
+    }
+    correction *= q;
+    match kind {
+        GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
+            let centered_value = (n - 0.5).mul_add(log, b * log1pmx(x)) + correction;
+            if kind == GammaFamily::CenteredLogGamma {
+                centered_value
+            } else {
+                n.mul_add(b.ln_p(), centered_value)
+            }
+        }
+        GammaFamily::Digamma | GammaFamily::DigammaIntegral => {
+            let remainder = (0.5 * inverse).mul_add(q, correction);
+            if kind == GammaFamily::DigammaIntegral {
+                -remainder
+            } else {
+                log + remainder
+            }
+        }
+        GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => {
+            let second_power = inverse * q * (inverse * (1.0 + h));
+            let remainder = (-0.5_f64).mul_add(second_power, correction);
+            if kind == GammaFamily::TrigammaIntegral {
+                remainder
+            } else {
+                remainder - inverse * q
+            }
+        }
+    }
+}

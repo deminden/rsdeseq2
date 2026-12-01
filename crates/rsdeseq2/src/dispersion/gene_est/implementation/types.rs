@@ -3,6 +3,7 @@ pub(super) use crate::matrix::DenseMatrix;
 pub(super) use crate::numeric::special::{digamma, ln_gamma};
 pub(super) use rcompat_numeric::math::dense::{determinant, matmul, try_inverse_in_place};
 
+pub(super) use crate::Precision;
 pub(super) use crate::design::DesignMatrix;
 pub(super) use crate::errors::{DeseqError, invalid_dimensions};
 pub(super) use crate::glm::irls::fit_selected_irls_means;
@@ -29,6 +30,8 @@ pub struct GeneWiseDispersionOptions {
     pub weight_threshold: f64,
     /// Dispersion optimizer to use after rough/moments initialization.
     pub fit_method: GeneWiseDispersionFitMethod,
+    /// Numerical target for dispersion fitting.
+    pub precision: Precision,
     /// DESeq2 Armijo line-search initial step size.
     pub kappa_0: f64,
     /// DESeq2 dispersion log-posterior convergence tolerance.
@@ -49,6 +52,7 @@ impl Default for GeneWiseDispersionOptions {
             use_cox_reid: true,
             weight_threshold: 1e-2,
             fit_method: GeneWiseDispersionFitMethod::LineSearch,
+            precision: Precision::Compatible,
             kappa_0: 1.0,
             disp_tol: 1e-6,
             maxit: 100,
@@ -107,6 +111,8 @@ pub struct GeneWiseDispersionOutput {
     /// non-all-zero genes as converged; line search follows DESeq2's
     /// `dispIter < maxit & dispIter != 1` convergence shape.
     pub converged: Vec<bool>,
+    /// Converged optimizer routes by gene. All-zero rows have no route.
+    pub root_diagnostics: Option<Vec<Option<DispersionRootDiagnostics>>>,
 }
 
 /// Diagnostics from one DESeq2-shaped dispersion line search.
@@ -116,7 +122,7 @@ pub struct DispersionLineSearchOutput {
     pub dispersion: f64,
     /// Estimated dispersion on the log-alpha scale.
     pub log_alpha: f64,
-    /// Number of line-search loop iterations.
+    /// Compatible line-search iterations or Converged score evaluations.
     pub iter: usize,
     /// Number of accepted line-search proposals.
     pub iter_accept: usize,
@@ -134,6 +140,28 @@ pub struct DispersionLineSearchOutput {
     pub last_change: f64,
     /// DESeq2-style convergence flag.
     pub converged: bool,
+    /// Bound or stationary-point selection for the Converged optimizer.
+    pub root_diagnostics: Option<DispersionRootDiagnostics>,
+}
+
+/// Where the Converged dispersion objective was maximized.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DispersionRootRoute {
+    /// The smallest allowed dispersion.
+    LowerBound,
+    /// The largest allowed dispersion.
+    UpperBound,
+    /// A stationary point inside the dispersion bounds.
+    Interior,
+}
+
+/// Route information from the Converged dispersion optimizer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DispersionRootDiagnostics {
+    /// Location of the selected maximum.
+    pub route: DispersionRootRoute,
+    /// Number of interior stationary points located by the scan and refinement.
+    pub stationary_points: u32,
 }
 
 /// Borrowed inputs for gene-wise dispersion estimation.
@@ -166,4 +194,5 @@ pub(super) struct GeneDispersionFitDiagnostics {
     pub(super) converged: bool,
     pub(super) initial_lp: f64,
     pub(super) last_lp: f64,
+    pub(super) root_diagnostics: Option<DispersionRootDiagnostics>,
 }

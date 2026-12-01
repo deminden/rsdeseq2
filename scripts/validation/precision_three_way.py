@@ -75,7 +75,7 @@ def trend_route(row):
     return "included" if 1e-4 < float(alpha) / float(fit) < 15 else "excluded_ratio"
 
 
-def compare_routes(contrast, gene, rust, reference, oracle, base_mean, prior, upper):
+def compare_routes(contrast, gene, rust, reference, oracle, base_mean, prior, upper, native_roots=None):
     records = []
 
     def record(stage, criterion, rust_route, r_route, exact=None):
@@ -104,10 +104,16 @@ def compare_routes(contrast, gene, rust, reference, oracle, base_mean, prior, up
     for stage, measurement, iteration, genewise in dispersion_stages:
         model = "gene_wise" if genewise else "map"
         exact = oracle[model]["route"]
-        record(stage, "bound", bound_route(rust[measurement], upper),
+        if native_roots:
+            portable_bound = native_roots[model]
+            portable_optimizer = "bracketed_root" if portable_bound == "interior_root" else "score_scan"
+        else:
+            portable_bound = bound_route(rust[measurement], upper)
+            portable_optimizer = line_route(rust[iteration], rust[measurement], gene_wise=genewise, rust=True)
+        record(stage, "bound", portable_bound,
                bound_route(reference[measurement], upper), exact)
         record(stage, "optimizer",
-               line_route(rust[iteration], rust[measurement], gene_wise=genewise, rust=True),
+               portable_optimizer,
                line_route(reference[iteration], reference[measurement], gene_wise=genewise, rust=False))
     # The conditional cohort fit uses frozen gene-wise estimates for selection.
     eligible = available(reference["dispGeneEst"]) and mp.mpf(reference["dispGeneEst"]) > mp.mpf("1e-6")
@@ -153,6 +159,8 @@ def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
     _, fitted_dispersion = keyed_rows(fixture / "reference_fit_diagnostics.tsv", "gene")
     _, rust_results = keyed_rows(native / "results.tsv", "gene", genes)
     _, rust_diag = keyed_rows(native / "diagnostics.tsv", "gene", genes)
+    roots_path = native / "dispersion_roots.tsv"
+    native_roots = keyed_rows(roots_path, "gene", genes)[1] if roots_path.is_file() else {}
     _, r_gene_wise = keyed_rows(reference / "gene_wise.tsv", "gene", genes)
     _, rust_offsets = keyed_rows(native / "size_factors.tsv", "sample", set(samples))
     _, r_offsets = keyed_rows(reference / "size_factors.tsv", "sample", set(samples))
@@ -211,7 +219,8 @@ def _compare_contrast(contrast, fixture, native, reference, oracle, factors):
         record("wald_statistic", gene, result["stat"], ref["stat"], statistic)
         record("wald_pvalue", gene, result["pvalue"], ref["pvalue"], probability)
         routes.extend(compare_routes(contrast, gene, rust_diag[gene], diagnostics, exact,
-                                     mp.mpf(ref["baseMean"]), trend, max(10, len(samples))))
+                                     mp.mpf(ref["baseMean"]), trend, max(10, len(samples)),
+                                     native_roots.get(gene)))
     return contrast, dict(estimates), routes
 
 

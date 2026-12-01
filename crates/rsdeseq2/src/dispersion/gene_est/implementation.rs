@@ -26,8 +26,12 @@ mod fit;
 pub use fit::*;
 
 // Negative-binomial likelihood kernels and derivatives.
+#[path = "implementation/converged_likelihood.rs"]
+mod converged_likelihood;
 #[path = "implementation/likelihood.rs"]
 mod likelihood;
+#[path = "implementation/root.rs"]
+mod root;
 pub use likelihood::*;
 
 // Cox-Reid adjustment and derivative helpers.

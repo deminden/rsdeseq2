@@ -1,5 +1,6 @@
 //! Export public Rust analysis stages for the GTEx precision panel.
 
+use rsdeseq2::dispersion::gene_est::{DispersionRootDiagnostics, DispersionRootRoute};
 use rsdeseq2::io::{read_labeled_design_matrix_tsv, write_optional_numeric_matrix_tsv};
 use rsdeseq2::prelude::*;
 use std::collections::HashSet;
@@ -56,7 +57,51 @@ fn write_selected_matrix(
     Ok(())
 }
 
-fn capture(input: &Path, panel: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+fn write_root_routes(path: &Path, genes: &[String], fit: &DeseqFit) -> Result<(), Box<dyn Error>> {
+    let (Some(gene_wise), Some(map)) = (&fit.gene_wise_root_diagnostics, &fit.map_root_diagnostics)
+    else {
+        return Ok(());
+    };
+    let fields = |result: &Option<DispersionRootDiagnostics>| {
+        result.map_or(("all_zero", 0), |result| {
+            let route = match result.route {
+                DispersionRootRoute::LowerBound => "lower_bound",
+                DispersionRootRoute::UpperBound => "upper_bound",
+                DispersionRootRoute::Interior => "interior_root",
+            };
+            (route, result.stationary_points)
+        })
+    };
+    let mut writer = csv::WriterBuilder::new().delimiter(b'\t').from_path(path)?;
+    writer.write_record([
+        "gene",
+        "gene_wise",
+        "gene_wise_stationary",
+        "map",
+        "map_stationary",
+    ])?;
+    for (gene, (first, second)) in genes.iter().zip(gene_wise.iter().zip(map)) {
+        let (first_route, first_roots) = fields(first);
+        let (second_route, second_roots) = fields(second);
+        writer.write_record([
+            gene.as_str(),
+            first_route,
+            &first_roots.to_string(),
+            second_route,
+            &second_roots.to_string(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn capture(
+    input: &Path,
+    panel: &Path,
+    output: &Path,
+    precision: Precision,
+    threads: usize,
+) -> Result<(), Box<dyn Error>> {
     let contrast = input
         .file_name()
         .and_then(|name| name.to_str())
@@ -79,12 +124,13 @@ fn capture(input: &Path, panel: &Path, output: &Path) -> Result<(), Box<dyn Erro
 
     let builder = DeseqBuilder::new()
         .automatic_dispersion_means()
-        .threads(1)
+        .threads(threads)
         .disable_cooks_cutoff()
         .disable_independent_filtering();
-    let request = Analysis::new(&counts, &labeled.design);
+    let request = Analysis::new(&counts, &labeled.design).precision(precision);
     let map = builder.run(&request.stop_after(Stage::Map))?;
     let fit = map.fit();
+    write_root_routes(&output.join("dispersion_roots.tsv"), genes, fit)?;
     write_size_factors_tsv(
         output.join("size_factors.tsv"),
         Some(samples),
@@ -148,8 +194,24 @@ fn main() -> Result<(), Box<dyn Error>> {
         .skip(1)
         .map(PathBuf::from)
         .collect::<Vec<_>>();
-    let [input, panel, output] = args.as_slice() else {
-        return Err("usage: probe_precision_stages CONTRAST_DIR PANEL_TSV OUTPUT_DIR".into());
-    };
-    capture(input, panel, output)
+    match args.as_slice() {
+        [input, panel, output] => capture(input, panel, output, Precision::Compatible, 1),
+        [input, panel, output, precision] if precision.as_os_str() == "converged" => {
+            capture(input, panel, output, Precision::Converged, 1)
+        }
+        [input, panel, output, precision, threads] if precision.as_os_str() == "converged" => {
+            let threads = threads
+                .to_str()
+                .ok_or("invalid worker count")?
+                .parse::<usize>()?;
+            if threads == 0 {
+                return Err("worker count must be positive".into());
+            }
+            capture(input, panel, output, Precision::Converged, threads)
+        }
+        _ => Err(
+            "usage: probe_precision_stages CONTRAST_DIR PANEL_TSV OUTPUT_DIR [converged [WORKERS]]"
+                .into(),
+        ),
+    }
 }

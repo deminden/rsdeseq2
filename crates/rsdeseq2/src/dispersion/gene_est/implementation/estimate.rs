@@ -36,6 +36,8 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
     let mut disp_gene_est = vec![f64::NAN; input.counts.n_genes()];
     let mut disp_iter = vec![0; input.counts.n_genes()];
     let mut converged = vec![false; input.counts.n_genes()];
+    let mut root_diagnostics =
+        (options.precision == Precision::Converged).then(|| vec![None; input.counts.n_genes()]);
 
     for (gene, row_mu) in mu_values
         .chunks_exact_mut(input.counts.n_samples())
@@ -52,7 +54,7 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
         for (value, factor) in row_mu.iter_mut().zip(factors) {
             *value = (*value * factor).max(options.min_mu);
         }
-        let (estimate, iterations, is_converged) = fit_dispersion_for_gene(
+        let fit = fit_dispersion_for_gene_detailed(
             input.counts.row(gene)?,
             row_mu,
             input.design,
@@ -60,9 +62,12 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
             options,
             input.counts.n_samples(),
         )?;
-        disp_gene_est[gene] = estimate.clamp(options.min_disp, max_disp);
-        disp_iter[gene] = iterations;
-        converged[gene] = is_converged;
+        disp_gene_est[gene] = fit.estimate.clamp(options.min_disp, max_disp);
+        disp_iter[gene] = fit.iterations;
+        converged[gene] = fit.converged;
+        if let Some(routes) = &mut root_diagnostics {
+            routes[gene] = fit.root_diagnostics;
+        }
     }
 
     Ok(GeneWiseDispersionOutput {
@@ -77,6 +82,7 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
             mu_values,
         )?,
         converged,
+        root_diagnostics,
     })
 }
 
@@ -185,6 +191,8 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
     let mut alpha_hat = initial_disp.clone();
     let mut alpha_hat_new = initial_disp.clone();
+    let mut root_diagnostics =
+        (options.precision == Precision::Converged).then(|| vec![None; input.counts.n_genes()]);
     let alpha_init = initial_disp.clone();
     let fitting_gene_order = input
         .all_zero
@@ -292,6 +300,9 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
             disp_iter[gene] = diagnostics.iterations;
             initial_lp[gene] = diagnostics.initial_lp;
             last_lp[gene] = diagnostics.last_lp;
+            if let Some(routes) = &mut root_diagnostics {
+                routes[gene] = diagnostics.root_diagnostics;
+            }
         }
 
         fitidx = input
@@ -314,7 +325,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
     }
 
     let mut disp_gene_est = alpha_hat;
-    if options.niter == 1 {
+    if options.precision == Precision::Compatible && options.niter == 1 {
         for gene in 0..input.counts.n_genes() {
             if input.all_zero[gene] || !initial_lp[gene].is_finite() || !last_lp[gene].is_finite() {
                 continue;
@@ -331,7 +342,8 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
             if input.all_zero[gene] {
                 return Ok((gene, f64::NAN, false));
             }
-            let converged = disp_iter[gene] < options.maxit && disp_iter[gene] != 1;
+            let converged = options.precision == Precision::Converged
+                || (disp_iter[gene] < options.maxit && disp_iter[gene] != 1);
             let mut estimate = disp_gene_est[gene];
             if !converged && estimate > options.min_disp * 10.0 {
                 let mu = &mu_values[gene * input.counts.n_samples()
@@ -374,6 +386,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
             mu_values,
         )?,
         converged,
+        root_diagnostics,
     })
 }
 

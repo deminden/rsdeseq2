@@ -1,4 +1,5 @@
 use super::*;
+use crate::dispersion::gene_est::DispersionRootDiagnostics;
 use crate::errors::{ErrorKind, missing_prerequisite};
 use crate::transform::rlog::{rlog_frozen_for_rows, rlog_with_estimated_prior_for_rows};
 use std::sync::Arc;
@@ -48,6 +49,8 @@ pub struct DeseqFit {
     pub disp_gene_est: Option<Vec<f64>>,
     /// Gene-wise dispersion iteration counts, matching DESeq2 `dispGeneIter`.
     pub disp_gene_iter: Option<Vec<usize>>,
+    /// Converged gene-wise dispersion routes.
+    pub gene_wise_root_diagnostics: Option<Vec<Option<DispersionRootDiagnostics>>>,
     /// Fitted dispersion trend values.
     pub disp_fit: Option<Vec<f64>>,
     /// Fitted dispersion trend object used by implemented VST dispatch.
@@ -58,6 +61,8 @@ pub struct DeseqFit {
     pub dispersion: Option<Vec<f64>>,
     /// MAP dispersion iteration counts.
     pub disp_iter: Option<Vec<usize>>,
+    /// Converged MAP dispersion routes.
+    pub map_root_diagnostics: Option<Vec<Option<DispersionRootDiagnostics>>>,
     /// MAP dispersion outlier flags.
     pub disp_outlier: Option<Vec<bool>>,
     /// Dispersion prior variance.

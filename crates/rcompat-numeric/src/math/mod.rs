@@ -15,6 +15,7 @@ pub mod optim;
 pub mod rank;
 /// Dot product, Euclidean norm and vector update in a fixed evaluation order.
 pub mod reduction;
+pub mod root;
 /// The trigamma function.
 pub mod special;
 

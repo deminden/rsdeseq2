@@ -10,7 +10,7 @@ use crate::cooks::CooksReplacementOptions;
 use crate::design::{DesignMatrix, FormulaModelFrame};
 use crate::errors::DeseqError;
 use crate::glm::NbinomGlmFit;
-use crate::options::FitType;
+use crate::options::{FitType, Precision};
 use crate::results::DeseqResults;
 
 use super::{CooksReplacementTestOutput, CountMatrix, DeseqFit};
@@ -141,6 +141,8 @@ pub struct Analysis<'a> {
     pub test: TestRequest<'a>,
     /// The dispersion source.
     pub dispersion: DispersionRequest<'a>,
+    /// Numerical target. Defaults to [`Precision::Compatible`].
+    pub precision: Precision,
     /// The mean model for dispersion estimation.
     pub means: MeanModel,
     /// The reported result column.
@@ -181,6 +183,7 @@ impl<'a> Analysis<'a> {
             design,
             test: TestRequest::Wald,
             dispersion: DispersionRequest::Estimate,
+            precision: Precision::Compatible,
             means: MeanModel::Auto,
             result: ResultColumn::Default,
             replacement: Replacement::Off,
@@ -215,6 +218,12 @@ impl<'a> Analysis<'a> {
     /// Use caller-supplied dispersions.
     pub fn fixed_dispersion(mut self, dispersions: &'a [f64]) -> Self {
         self.dispersion = DispersionRequest::Fixed(dispersions);
+        self
+    }
+
+    /// Set the numerical target for this analysis.
+    pub fn precision(mut self, precision: Precision) -> Self {
+        self.precision = precision;
         self
     }
 

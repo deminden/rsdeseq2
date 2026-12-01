@@ -1,6 +1,7 @@
 //! Shared numerical building blocks for the statistical stages.
 
 pub mod checked;
+pub mod gamma_difference;
 pub mod math;
 pub mod normal_tail;
 pub mod profile;

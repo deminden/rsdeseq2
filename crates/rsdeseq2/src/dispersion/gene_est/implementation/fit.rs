@@ -30,29 +30,6 @@ pub fn initial_dispersion_estimates(
         .collect())
 }
 
-pub(super) fn fit_dispersion_for_gene(
-    counts: &[u32],
-    mu: &[f64],
-    design: &DesignMatrix,
-    initial_dispersion: f64,
-    options: GeneWiseDispersionOptions,
-    n_samples: usize,
-) -> Result<(f64, usize, bool), DeseqError> {
-    let diagnostics = fit_dispersion_for_gene_detailed(
-        counts,
-        mu,
-        design,
-        initial_dispersion,
-        options,
-        n_samples,
-    )?;
-    Ok((
-        diagnostics.estimate,
-        diagnostics.iterations,
-        diagnostics.converged,
-    ))
-}
-
 pub(super) fn fit_dispersion_for_gene_detailed(
     counts: &[u32],
     mu: &[f64],
@@ -91,11 +68,12 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
         prior: None,
         weights,
     };
-    match options.fit_method {
-        GeneWiseDispersionFitMethod::Grid => {
+    match (options.precision, options.fit_method) {
+        (Precision::Compatible, GeneWiseDispersionFitMethod::Grid) => {
             let (dispersion, evaluations) = grid_search_dispersion(input)?;
             let last_lp = dispersion_log_posterior_objective(
                 DispersionObjectiveInput {
+                    precision: options.precision,
                     counts,
                     mu,
                     design: Some(design),
@@ -113,9 +91,10 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
                 converged: true,
                 initial_lp: last_lp,
                 last_lp,
+                root_diagnostics: None,
             })
         }
-        GeneWiseDispersionFitMethod::LineSearch => {
+        _ => {
             let line_search = line_search_dispersion(input)?;
             let mut dispersion = line_search.dispersion;
             if !line_search.converged && dispersion > options.min_disp * 10.0 {
@@ -127,6 +106,7 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
                 converged: line_search.converged,
                 initial_lp: line_search.initial_lp,
                 last_lp: line_search.last_lp,
+                root_diagnostics: line_search.root_diagnostics,
             })
         }
     }
@@ -201,6 +181,7 @@ impl<'a> DispersionFitInput<'a> {
 
 #[derive(Clone, Copy)]
 pub(super) struct DispersionObjectiveInput<'a> {
+    pub(super) precision: Precision,
     pub(super) counts: &'a [u32],
     pub(super) mu: &'a [f64],
     pub(super) design: Option<&'a DesignMatrix>,
@@ -211,10 +192,11 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) prepared_cox: Option<&'a PreparedCoxReidDesign>,
 }
 
-/// Fit one dispersion with Armijo backtracking on the log-dispersion scale.
+/// Fit one dispersion on the log-dispersion scale.
 ///
-/// The step and stopping rules were written independently from documentation
-/// and checked against black-box runs of DESeq2.
+/// Compatible uses Armijo backtracking. Its step and stopping rules were
+/// written independently from documentation and checked against black-box
+/// runs of DESeq2. Converged maximizes over bounds and bracketed roots.
 pub fn line_search_dispersion(
     input: DispersionFitInput<'_>,
 ) -> Result<DispersionLineSearchOutput, DeseqError> {
@@ -252,6 +234,7 @@ pub fn line_search_dispersion(
     let mut log_alpha = initial_dispersion.max(options.min_disp).ln_p();
     let prepared_cox = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
     let objective = DispersionObjectiveInput {
+        precision: options.precision,
         counts,
         mu,
         design,
@@ -261,6 +244,14 @@ pub fn line_search_dispersion(
         weight_threshold: options.weight_threshold,
         prepared_cox: prepared_cox.as_deref(),
     };
+    if options.precision == Precision::Converged {
+        return super::root::maximize_dispersion(
+            objective,
+            options.min_disp,
+            max_disp,
+            initial_dispersion,
+        );
+    }
     let mut lp = dispersion_log_posterior_objective(objective, log_alpha)?;
     let mut dlp = dispersion_log_posterior_derivative_objective(objective, log_alpha)?;
     let initial_lp = lp;
@@ -406,6 +397,7 @@ pub fn line_search_dispersion(
         last_d2lp,
         last_change,
         converged: iter < options.maxit && iter != 1,
+        root_diagnostics: None,
     })
 }
 
@@ -554,6 +546,7 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
     validate_dispersion_bounds(options.min_disp, max_disp)?;
     let prepared_cox = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
     let objective = DispersionObjectiveInput {
+        precision: options.precision,
         counts,
         mu,
         design,

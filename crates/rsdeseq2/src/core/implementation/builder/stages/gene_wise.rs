@@ -33,6 +33,7 @@ impl DeseqBuilder {
             let mut fit = self.base_fit(counts, Some(design.clone()), stages.into_base_fit_input());
             fit.disp_gene_est = Some(dispersion.disp_gene_est.clone());
             fit.disp_gene_iter = Some(dispersion.disp_iter);
+            fit.gene_wise_root_diagnostics = dispersion.root_diagnostics;
             fit.dispersion_converged = Some(dispersion.converged);
             fit.mu = Some(dispersion.mu);
             Ok(fit)
@@ -67,6 +68,7 @@ impl DeseqBuilder {
             let mut fit = self.base_fit(counts, Some(design.clone()), stages.into_base_fit_input());
             fit.disp_gene_est = Some(dispersion.disp_gene_est.clone());
             fit.disp_gene_iter = Some(dispersion.disp_iter);
+            fit.gene_wise_root_diagnostics = dispersion.root_diagnostics;
             fit.dispersion_converged = Some(dispersion.converged);
             fit.mu = Some(dispersion.mu);
             Ok(fit)

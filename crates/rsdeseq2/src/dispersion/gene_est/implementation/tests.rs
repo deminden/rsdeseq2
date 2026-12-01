@@ -3,6 +3,87 @@ use crate::numeric::math::ProfileMath;
 use approx::assert_relative_eq;
 
 #[test]
+fn converged_dispersion_preserves_the_score_near_the_poisson_limit() {
+    let objective = DispersionObjectiveInput {
+        precision: Precision::Converged,
+        counts: &[1],
+        mu: &[1.0],
+        design: None,
+        use_cox_reid: false,
+        prior: None,
+        weights: None,
+        weight_threshold: 0.0,
+        prepared_cox: None,
+    };
+    let log_alpha = -25.0;
+    // Independent 96-digit evaluation of -(1 + exp(-t)) * ln_1p(exp(t)).
+    assert_relative_eq!(
+        dispersion_log_posterior_objective(objective, log_alpha).unwrap(),
+        -1.000_000_000_006_944,
+        epsilon = 0.0,
+        max_relative = 1e-14,
+    );
+    assert_relative_eq!(
+        dispersion_log_posterior_derivative_objective(objective, log_alpha).unwrap(),
+        -6.943_971_932_417_719e-12,
+        epsilon = 0.0,
+        max_relative = 5e-13,
+    );
+    assert_relative_eq!(
+        dispersion_log_posterior_second_derivative_objective(objective, log_alpha).unwrap(),
+        -6.943_971_932_353_427e-12,
+        epsilon = 0.0,
+        max_relative = 5e-13,
+    );
+}
+
+#[test]
+fn converged_dispersion_selects_the_oracle_root_and_the_active_bound() {
+    let design = DesignMatrix::from_row_major(2, 1, vec![1.0, 1.0], None).unwrap();
+    let fit = |min_disp| {
+        line_search_dispersion(
+            DispersionFitInput::new(
+                &[0, 20],
+                &[10.0, 10.0],
+                1.0,
+                GeneWiseDispersionOptions {
+                    precision: Precision::Converged,
+                    min_disp,
+                    max_disp: Some(50.0),
+                    ..Default::default()
+                },
+                2,
+            )
+            .design(&design),
+        )
+        .unwrap()
+    };
+    let interior = fit(1e-8);
+    // Independent Cox–Reid optimum from the multi-precision oracle.
+    assert_relative_eq!(
+        interior.dispersion,
+        12.344_193_843_211_627,
+        max_relative = 1e-12
+    );
+    assert_eq!(
+        interior.root_diagnostics,
+        Some(DispersionRootDiagnostics {
+            route: DispersionRootRoute::Interior,
+            stationary_points: 1,
+        })
+    );
+    let bound = fit(25.0);
+    assert_eq!(bound.dispersion, 25.0);
+    assert_eq!(
+        bound.root_diagnostics,
+        Some(DispersionRootDiagnostics {
+            route: DispersionRootRoute::LowerBound,
+            stationary_points: 0,
+        })
+    );
+}
+
+#[test]
 fn bounded_log_alpha_proposal_keeps_unclamped_step() {
     let (proposal, effective_step) =
         bounded_log_alpha_proposal(0.0, 2.0, 0.5, -30.0, 10.0).unwrap();
@@ -57,6 +138,7 @@ fn line_search_armijo_bound_matches_finite_formula() {
 #[test]
 fn map_gain_recovery_prefers_a_shorter_step_across_the_optimum() {
     let objective = DispersionObjectiveInput {
+        precision: Precision::Compatible,
         counts: &[75_000, 35_000, 140_000, 3_000],
         mu: &[1_000.0, 500_000.0, 40_000.0, 1_000_000.0],
         design: None,
