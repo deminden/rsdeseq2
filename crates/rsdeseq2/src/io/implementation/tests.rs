@@ -1108,15 +1108,15 @@ fn write_deseq_mcols_diagnostics_tsv_writes_present_columns_and_na_values() {
     let path = unique_test_path("mcols_diagnostics.tsv");
     let gene_names = vec!["gene_a".to_string(), "gene_b".to_string()];
     let diagnostics = Deseq2McolsDiagnostics {
-        disp_gene_est: Some(vec![f64::NAN, 0.2]),
-        disp_gene_iter: Some(vec![0, 3]),
-        disp_map: Some(vec![f64::NAN, 0.25]),
-        disp_outlier: Some(vec![false, true]),
-        beta_optim_iter: Some(vec![f64::NAN, 8.0]),
-        beta_optim_start_objective: Some(vec![f64::NAN, 12.5]),
-        beta_optim_objective: Some(vec![f64::NAN, 4.25]),
-        beta_optim_gradient_norm: Some(vec![f64::NAN, 1e-9]),
-        max_cooks: Some(vec![None, Some(4.5)]),
+        disp_gene_est: Some(&[f64::NAN, 0.2]),
+        disp_gene_iter: Some(&[0, 3]),
+        disp_map: Some(&[f64::NAN, 0.25]),
+        disp_outlier: Some(&[false, true]),
+        beta_optim_iter: Some(&[f64::NAN, 8.0]),
+        beta_optim_start_objective: Some(&[f64::NAN, 12.5]),
+        beta_optim_objective: Some(&[f64::NAN, 4.25]),
+        beta_optim_gradient_norm: Some(&[f64::NAN, 1e-9]),
+        max_cooks: Some(&[None, Some(4.5)]),
         ..Deseq2McolsDiagnostics::default()
     };
 
@@ -1319,8 +1319,8 @@ fn write_cooks_replacement_metadata_tsv_writes_scalar_summary() {
 fn write_deseq_mcols_diagnostics_tsv_rejects_misaligned_columns() {
     let path = unique_test_path("mcols_bad_diagnostics.tsv");
     let diagnostics = Deseq2McolsDiagnostics {
-        disp_gene_est: Some(vec![0.1, 0.2]),
-        disp_gene_iter: Some(vec![1]),
+        disp_gene_est: Some(&[0.1, 0.2]),
+        disp_gene_iter: Some(&[1]),
         ..Deseq2McolsDiagnostics::default()
     };
 
@@ -1333,7 +1333,7 @@ fn write_deseq_mcols_diagnostics_tsv_rejects_misaligned_gene_names() {
     let path = unique_test_path("mcols_bad_names.tsv");
     let gene_names = vec!["gene_a".to_string()];
     let diagnostics = Deseq2McolsDiagnostics {
-        disp_gene_est: Some(vec![0.1, 0.2]),
+        disp_gene_est: Some(&[0.1, 0.2]),
         ..Deseq2McolsDiagnostics::default()
     };
 

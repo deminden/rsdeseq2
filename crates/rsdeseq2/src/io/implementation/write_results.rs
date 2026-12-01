@@ -233,10 +233,10 @@ pub fn write_cooks_replacement_metadata_tsv(
 pub fn write_deseq_mcols_diagnostics_tsv(
     path: impl AsRef<Path>,
     gene_names: Option<&[String]>,
-    diagnostics: &Deseq2McolsDiagnostics,
+    diagnostics: &Deseq2McolsDiagnostics<'_>,
 ) -> Result<(), DeseqError> {
-    let frame = diagnostics.data_frame();
-    let n_rows = diagnostic_frame_row_count(&frame.columns)?;
+    let columns: Vec<_> = diagnostics.columns().collect();
+    let n_rows = diagnostic_frame_row_count(&columns)?;
     if let Some(names) = gene_names
         && names.len() != n_rows
     {
@@ -247,23 +247,22 @@ pub fn write_deseq_mcols_diagnostics_tsv(
         ));
     }
     let mut writer = TsvWriter::from_path(path)?;
-    let mut header = Vec::with_capacity(frame.columns.len() + 1);
-    header.push("gene".to_string());
-    header.extend(frame.columns.iter().map(|column| column.name.to_string()));
-    writer.write_record(&header)?;
+    writer.write_record(std::iter::once("gene").chain(columns.iter().map(|(name, _)| *name)))?;
 
+    let mut fallback = String::new();
+    let mut cells = vec![String::new(); columns.len()];
     for row_idx in 0..n_rows {
-        let mut record = Vec::with_capacity(frame.columns.len() + 1);
-        record.push(
-            gene_names
-                .and_then(|names| names.get(row_idx))
-                .cloned()
-                .unwrap_or_else(|| format!("gene{}", row_idx + 1)),
-        );
-        for column in &frame.columns {
-            record.push(format_diagnostic_column_value(&column.values, row_idx));
+        let gene_name = if let Some(names) = gene_names {
+            names[row_idx].as_str()
+        } else {
+            fallback.clear();
+            let _ = write!(fallback, "gene{}", row_idx + 1);
+            &fallback
+        };
+        for ((_, values), buffer) in columns.iter().zip(&mut cells) {
+            format_diagnostic_column_value(*values, row_idx, buffer);
         }
-        writer.write_record(&record)?;
+        writer.write_record(std::iter::once(gene_name).chain(cells.iter().map(String::as_str)))?;
     }
     writer.flush()?;
     Ok(())

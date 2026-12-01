@@ -15,6 +15,8 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - Formula fits with per-sample normalization keep the effective size
   factors in one vector. Use `DeseqFit::offsets()` to borrow either the
   vector or supplied per-gene normalization factors.
+- `DeseqFit::deseq2_mcols_diagnostics()` borrows the fit's diagnostic
+  columns. Use `data_frame()` when an owned diagnostic table is needed.
 
 ## 0.7.0
 

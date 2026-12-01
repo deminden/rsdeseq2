@@ -41,17 +41,14 @@ fn native_glm_mu_mean_lrt_matches_deseq2_reference() {
     let dispersion = fit.dispersion.as_ref().unwrap();
     let lrt = fit.lrt.as_ref().unwrap();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
     assert_eq!(lrt.degrees_of_freedom, 1);
     assert_eq!(rows.len(), results.rows.len());
     assert_eq!(rows.len(), beta.n_rows());
     assert_eq!(reduced_beta_converged, &lrt.reduced_converged);
     assert_eq!(reduced_beta_iter.len(), rows.len());
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
     for (gene, row) in rows.iter().enumerate() {
         assert_eq!(fit.all_zero[gene], parse_required_bool(row, "allZero"));
         assert_float_close(
@@ -205,17 +202,14 @@ fn native_glm_mu_local_lrt_matches_deseq2_reference() {
     let dispersion = fit.dispersion.as_ref().unwrap();
     let lrt = fit.lrt.as_ref().unwrap();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
     assert_eq!(lrt.degrees_of_freedom, 1);
     assert_eq!(rows.len(), results.rows.len());
     assert_eq!(rows.len(), beta.n_rows());
     assert_eq!(reduced_beta_converged, &lrt.reduced_converged);
     assert_eq!(reduced_beta_iter.len(), rows.len());
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
     for (gene, row) in rows.iter().enumerate() {
         assert_eq!(fit.all_zero[gene], parse_required_bool(row, "allZero"));
         assert_float_close(
@@ -368,17 +362,14 @@ fn native_glm_mu_mean_cox_reid_lrt_matches_deseq2_reference() {
     let dispersion = fit.dispersion.as_ref().unwrap();
     let lrt = fit.lrt.as_ref().unwrap();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
     assert_eq!(lrt.degrees_of_freedom, 1);
     assert_eq!(rows.len(), results.rows.len());
     assert_eq!(rows.len(), beta.n_rows());
     assert_eq!(reduced_beta_converged, &lrt.reduced_converged);
     assert_eq!(reduced_beta_iter.len(), rows.len());
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
     for (gene, row) in rows.iter().enumerate() {
         assert_eq!(fit.all_zero[gene], parse_required_bool(row, "allZero"));
         assert_float_close(
@@ -531,17 +522,14 @@ fn native_glm_mu_local_cox_reid_lrt_matches_deseq2_reference() {
     let dispersion = fit.dispersion.as_ref().unwrap();
     let lrt = fit.lrt.as_ref().unwrap();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
     assert_eq!(lrt.degrees_of_freedom, 1);
     assert_eq!(rows.len(), results.rows.len());
     assert_eq!(rows.len(), beta.n_rows());
     assert_eq!(reduced_beta_converged, &lrt.reduced_converged);
     assert_eq!(reduced_beta_iter.len(), rows.len());
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
     for (gene, row) in rows.iter().enumerate() {
         assert_eq!(fit.all_zero[gene], parse_required_bool(row, "allZero"));
         assert_float_close(

@@ -43,12 +43,9 @@ fn native_weighted_glm_mu_wald_matches_deseq2_reference() {
     let wald = fit.wald.as_ref().unwrap();
     let samples = reference_sample_names();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
 
     assert_eq!(rows.len(), results.rows.len());
     for (gene, row) in rows.iter().enumerate() {
@@ -203,12 +200,9 @@ fn native_weighted_glm_mu_local_wald_matches_deseq2_reference() {
     let wald = fit.wald.as_ref().unwrap();
     let samples = reference_sample_names();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
 
     assert_eq!(rows.len(), results.rows.len());
     for (gene, row) in rows.iter().enumerate() {
@@ -362,12 +356,9 @@ fn native_weighted_glm_mu_mean_cox_reid_wald_matches_deseq2_reference() {
     let wald = fit.wald.as_ref().unwrap();
     let samples = reference_sample_names();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
 
     assert_eq!(rows.len(), results.rows.len());
     for (gene, row) in rows.iter().enumerate() {
@@ -518,12 +509,9 @@ fn native_weighted_glm_mu_local_cox_reid_wald_matches_deseq2_reference() {
     let wald = fit.wald.as_ref().unwrap();
     let samples = reference_sample_names();
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    let disp_gene_iter = diagnostics.disp_gene_iter.as_ref().unwrap();
+    let disp_gene_iter = diagnostics.disp_gene_iter.unwrap();
 
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
 
     assert_eq!(rows.len(), results.rows.len());
     for (gene, row) in rows.iter().enumerate() {

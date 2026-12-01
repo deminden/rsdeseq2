@@ -2,32 +2,23 @@ use super::*;
 use crate::results::{DeseqResultRow, ResultColumnView};
 use std::fmt::Write as _;
 pub(super) fn diagnostic_frame_row_count(
-    columns: &[Deseq2McolsDiagnosticColumn],
+    columns: &[(&str, DiagnosticColumnView<'_>)],
 ) -> Result<usize, DeseqError> {
-    let Some(first) = columns.first() else {
+    let Some((_, first)) = columns.first() else {
         return Ok(0);
     };
-    let expected = diagnostic_column_len(first);
-    for column in columns.iter().skip(1) {
-        let actual = diagnostic_column_len(column);
+    let expected = first.len();
+    for (name, values) in columns.iter().skip(1) {
+        let actual = values.len();
         if actual != expected {
             return Err(invalid_dimensions(
-                format!("diagnostic column {}", column.name),
+                format!("diagnostic column {name}"),
                 expected,
                 actual,
             ));
         }
     }
     Ok(expected)
-}
-
-pub(super) fn diagnostic_column_len(column: &Deseq2McolsDiagnosticColumn) -> usize {
-    match &column.values {
-        Deseq2McolsDiagnosticValues::Numeric(values) => values.len(),
-        Deseq2McolsDiagnosticValues::OptionalNumeric(values) => values.len(),
-        Deseq2McolsDiagnosticValues::Integer(values) => values.len(),
-        Deseq2McolsDiagnosticValues::Logical(values) => values.len(),
-    }
 }
 
 pub(super) fn format_result_column_value(
@@ -66,36 +57,23 @@ fn format_result_number(value: Option<f64>, buffer: &mut String) {
 }
 
 pub(super) fn format_diagnostic_column_value(
-    values: &Deseq2McolsDiagnosticValues,
+    values: DiagnosticColumnView<'_>,
     row_idx: usize,
-) -> String {
+    buffer: &mut String,
+) {
+    buffer.clear();
     match values {
-        Deseq2McolsDiagnosticValues::Numeric(values) => values
-            .get(row_idx)
-            .copied()
-            .filter(|value| value.is_finite())
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "NA".to_string()),
-        Deseq2McolsDiagnosticValues::OptionalNumeric(values) => values
-            .get(row_idx)
-            .copied()
-            .flatten()
-            .filter(|value| value.is_finite())
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "NA".to_string()),
-        Deseq2McolsDiagnosticValues::Integer(values) => values
-            .get(row_idx)
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "NA".to_string()),
-        Deseq2McolsDiagnosticValues::Logical(values) => values
-            .get(row_idx)
-            .map(|value| {
-                if *value {
-                    "TRUE".to_string()
-                } else {
-                    "FALSE".to_string()
-                }
-            })
-            .unwrap_or_else(|| "NA".to_string()),
+        DiagnosticColumnView::Numeric(values) => {
+            format_result_number(Some(values[row_idx]), buffer);
+        }
+        DiagnosticColumnView::OptionalNumeric(values) => {
+            format_result_number(values[row_idx], buffer);
+        }
+        DiagnosticColumnView::Integer(values) => {
+            let _ = write!(buffer, "{}", values[row_idx]);
+        }
+        DiagnosticColumnView::Logical(values) => {
+            buffer.push_str(if values[row_idx] { "TRUE" } else { "FALSE" });
+        }
     }
 }

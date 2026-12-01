@@ -2,7 +2,7 @@ use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
 use approx::assert_relative_eq;
 
-fn assert_optional_float_vec_eq_with_nan(actual: Option<&Vec<f64>>, expected: Option<&Vec<f64>>) {
+fn assert_optional_float_vec_eq_with_nan(actual: Option<&[f64]>, expected: Option<&[f64]>) {
     match (actual, expected) {
         (Some(actual), Some(expected)) => {
             assert_eq!(actual.len(), expected.len());
@@ -96,18 +96,11 @@ fn deseq2_mcols_diagnostics_include_gene_wise_dispersion_iterations() {
     .unwrap();
 
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    assert_eq!(
-        diagnostics.disp_gene_est.as_ref(),
-        fit.disp_gene_est.as_ref()
-    );
-    assert_eq!(
-        diagnostics.disp_gene_iter.as_ref(),
-        fit.disp_gene_iter.as_ref()
-    );
+    assert_eq!(diagnostics.disp_gene_est, fit.disp_gene_est.as_deref());
+    assert_eq!(diagnostics.disp_gene_iter, fit.disp_gene_iter.as_deref());
     assert!(
         diagnostics
             .disp_gene_iter
-            .as_ref()
             .unwrap()
             .iter()
             .all(|iterations| *iterations > 0)
@@ -182,17 +175,14 @@ fn deseq2_mcols_diagnostics_include_dispersion_fit_type() {
 
     let diagnostics = fit.deseq2_mcols_diagnostics();
     assert_eq!(diagnostics.dispersion_fit_type, Some("mean"));
-    assert_optional_float_vec_eq_with_nan(
-        diagnostics.disp_gene_est.as_ref(),
-        fit.disp_gene_est.as_ref(),
-    );
-    assert_optional_float_vec_eq_with_nan(diagnostics.disp_fit.as_ref(), fit.disp_fit.as_ref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.disp_gene_est, fit.disp_gene_est.as_deref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.disp_fit, fit.disp_fit.as_deref());
     assert_eq!(diagnostics.dispersion, None);
     assert_eq!(diagnostics.disp_iter, None);
     assert_eq!(diagnostics.disp_outlier, None);
     assert_eq!(
-        diagnostics.dispersion_converged.as_ref(),
-        fit.dispersion_converged.as_ref()
+        diagnostics.dispersion_converged,
+        fit.dispersion_converged.as_deref()
     );
     assert_eq!(
         diagnostics.present_column_names(),
@@ -246,18 +236,15 @@ fn deseq2_mcols_diagnostics_include_map_dispersion_columns() {
     .unwrap();
 
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    assert_optional_float_vec_eq_with_nan(
-        diagnostics.disp_gene_est.as_ref(),
-        fit.disp_gene_est.as_ref(),
-    );
-    assert_optional_float_vec_eq_with_nan(diagnostics.disp_fit.as_ref(), fit.disp_fit.as_ref());
-    assert_optional_float_vec_eq_with_nan(diagnostics.disp_map.as_ref(), fit.disp_map.as_ref());
-    assert_optional_float_vec_eq_with_nan(diagnostics.dispersion.as_ref(), fit.dispersion.as_ref());
-    assert_eq!(diagnostics.disp_iter.as_ref(), fit.disp_iter.as_ref());
-    assert_eq!(diagnostics.disp_outlier.as_ref(), fit.disp_outlier.as_ref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.disp_gene_est, fit.disp_gene_est.as_deref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.disp_fit, fit.disp_fit.as_deref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.disp_map, fit.disp_map.as_deref());
+    assert_optional_float_vec_eq_with_nan(diagnostics.dispersion, fit.dispersion.as_deref());
+    assert_eq!(diagnostics.disp_iter, fit.disp_iter.as_deref());
+    assert_eq!(diagnostics.disp_outlier, fit.disp_outlier.as_deref());
     assert_eq!(
-        diagnostics.dispersion_converged.as_ref(),
-        fit.dispersion_converged.as_ref()
+        diagnostics.dispersion_converged,
+        fit.dispersion_converged.as_deref()
     );
     assert_eq!(diagnostics.dispersion_fit_type, Some("mean"));
     assert_eq!(
@@ -319,29 +306,29 @@ fn deseq2_mcols_diagnostics_use_wald_beta_conv_shape() {
     .unwrap();
 
     let diagnostics = fit.deseq2_mcols_diagnostics();
-    assert_eq!(diagnostics.beta_conv.as_ref(), fit.beta_converged.as_ref());
+    assert_eq!(diagnostics.beta_conv, fit.beta_converged.as_deref());
     assert_eq!(diagnostics.full_beta_conv, None);
     assert_eq!(diagnostics.reduced_beta_conv, None);
-    assert_eq!(diagnostics.beta_iter.as_ref(), fit.beta_iter.as_ref());
+    assert_eq!(diagnostics.beta_iter, fit.beta_iter.as_deref());
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_iter.as_ref(),
-        fit.beta_optim_iter.as_ref(),
+        diagnostics.beta_optim_iter,
+        fit.beta_optim_iter.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_start_objective.as_ref(),
-        fit.beta_optim_start_objective.as_ref(),
+        diagnostics.beta_optim_start_objective,
+        fit.beta_optim_start_objective.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_objective.as_ref(),
-        fit.beta_optim_objective.as_ref(),
+        diagnostics.beta_optim_objective,
+        fit.beta_optim_objective.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_gradient_norm.as_ref(),
-        fit.beta_optim_gradient_norm.as_ref(),
+        diagnostics.beta_optim_gradient_norm,
+        fit.beta_optim_gradient_norm.as_deref(),
     );
     assert_eq!(diagnostics.reduced_beta_iter, None);
-    assert_eq!(diagnostics.deviance.as_ref(), fit.full_deviance.as_ref());
-    assert_eq!(diagnostics.max_cooks.as_ref(), fit.max_cooks.as_ref());
+    assert_eq!(diagnostics.deviance, fit.full_deviance.as_deref());
+    assert_eq!(diagnostics.max_cooks, fit.max_cooks.as_deref());
     assert_eq!(fit.mu.as_ref().unwrap().n_rows(), counts.n_genes());
     assert_eq!(fit.mu.as_ref().unwrap().n_cols(), counts.n_samples());
     assert_eq!(
@@ -382,7 +369,7 @@ fn deseq2_mcols_diagnostics_use_wald_beta_conv_shape() {
             if values == fit.max_cooks.as_ref().unwrap()
     ));
     assert_relative_eq!(
-        diagnostics.deviance.as_ref().unwrap()[0],
+        diagnostics.deviance.unwrap()[0],
         -2.0 * fit.log_like.as_ref().unwrap()[0],
         epsilon = 1e-12
     );
@@ -416,50 +403,44 @@ fn deseq2_mcols_diagnostics_use_lrt_full_and_reduced_shapes() {
 
     let diagnostics = fit.deseq2_mcols_diagnostics();
     assert_eq!(diagnostics.beta_conv, None);
+    assert_eq!(diagnostics.full_beta_conv, fit.beta_converged.as_deref());
     assert_eq!(
-        diagnostics.full_beta_conv.as_ref(),
-        fit.beta_converged.as_ref()
+        diagnostics.reduced_beta_conv,
+        fit.reduced_beta_converged.as_deref()
     );
-    assert_eq!(
-        diagnostics.reduced_beta_conv.as_ref(),
-        fit.reduced_beta_converged.as_ref()
-    );
-    assert_eq!(diagnostics.beta_iter.as_ref(), fit.beta_iter.as_ref());
+    assert_eq!(diagnostics.beta_iter, fit.beta_iter.as_deref());
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_iter.as_ref(),
-        fit.beta_optim_iter.as_ref(),
+        diagnostics.beta_optim_iter,
+        fit.beta_optim_iter.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_start_objective.as_ref(),
-        fit.beta_optim_start_objective.as_ref(),
+        diagnostics.beta_optim_start_objective,
+        fit.beta_optim_start_objective.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_objective.as_ref(),
-        fit.beta_optim_objective.as_ref(),
+        diagnostics.beta_optim_objective,
+        fit.beta_optim_objective.as_deref(),
     );
     assert_optional_float_vec_eq_with_nan(
-        diagnostics.beta_optim_gradient_norm.as_ref(),
-        fit.beta_optim_gradient_norm.as_ref(),
+        diagnostics.beta_optim_gradient_norm,
+        fit.beta_optim_gradient_norm.as_deref(),
     );
     assert_eq!(
-        diagnostics.reduced_beta_iter.as_ref(),
-        fit.reduced_beta_iter.as_ref()
+        diagnostics.reduced_beta_iter,
+        fit.reduced_beta_iter.as_deref()
     );
-    let diagnostics_deviance = diagnostics.deviance.as_ref().unwrap();
+    let diagnostics_deviance = diagnostics.deviance.unwrap();
     let fit_deviance = fit.full_deviance.as_ref().unwrap();
     assert_eq!(diagnostics_deviance.len(), fit_deviance.len());
     assert!(diagnostics_deviance[0].is_nan());
     assert!(fit_deviance[0].is_nan());
     assert_relative_eq!(diagnostics_deviance[1], fit_deviance[1], epsilon = 1e-12);
-    assert_eq!(diagnostics.max_cooks.as_ref(), fit.max_cooks.as_ref());
+    assert_eq!(diagnostics.max_cooks, fit.max_cooks.as_deref());
 
-    assert_eq!(diagnostics.full_beta_conv.as_ref().unwrap(), &[false, true]);
-    assert_eq!(
-        diagnostics.reduced_beta_conv.as_ref().unwrap(),
-        &[false, true]
-    );
-    assert_eq!(diagnostics.beta_iter.as_ref().unwrap()[0], 0);
-    assert_eq!(diagnostics.reduced_beta_iter.as_ref().unwrap()[0], 0);
+    assert_eq!(diagnostics.full_beta_conv.unwrap(), &[false, true]);
+    assert_eq!(diagnostics.reduced_beta_conv.unwrap(), &[false, true]);
+    assert_eq!(diagnostics.beta_iter.unwrap()[0], 0);
+    assert_eq!(diagnostics.reduced_beta_iter.unwrap()[0], 0);
     assert!(diagnostics_deviance[0].is_nan());
     assert_eq!(fit.mu.as_ref().unwrap().n_rows(), counts.n_genes());
     assert_eq!(fit.mu.as_ref().unwrap().n_cols(), counts.n_samples());

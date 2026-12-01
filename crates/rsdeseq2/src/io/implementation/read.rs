@@ -8,9 +8,7 @@ use super::tsv::TsvReader;
 
 pub(super) use crate::cooks::{CooksOutput, CooksRefitPlan};
 pub(super) use crate::design::DesignMatrix;
-pub(super) use crate::diagnostics::{
-    Deseq2McolsDiagnosticColumn, Deseq2McolsDiagnosticValues, Deseq2McolsDiagnostics,
-};
+pub(super) use crate::diagnostics::{Deseq2McolsDiagnostics, DiagnosticColumnView};
 pub(super) use crate::errors::{DeseqError, invalid_dimensions};
 pub(super) use crate::independent_filtering::IndependentFilteringOutput;
 pub(super) use crate::matrix::CountMatrix;
