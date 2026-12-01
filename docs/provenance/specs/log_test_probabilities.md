@@ -37,6 +37,29 @@ degrees of freedom. Compose sums by adding the larger log value to
 probability underflows retains a finite log value when the mathematical
 probability is positive and its logarithm is representable.
 
+For a two-sided test near the center, form the probability of the interval
+`[-abs(stat), abs(stat)]` directly and use `log1p(-mass)`. Adding
+`log(2)` to a rounded log survival near `-log(2)` loses most of the
+information in this regime. For the normal use the existing rational
+approximation of the central mass.
+
+For Student's t the central incomplete-beta branch has mass
+`I_y(1/2, df/2)` with `y = stat² / (df + stat²)`. Evaluate the square root
+in its prefactor as `abs(stat) / sqrt(df + stat²)`, including when the
+squared statistic underflows. In other beta branches evaluate the log of
+the normalized beta ratio directly. For `df >= 64` and `q = abs(stat) <= 1/8`
+integrate the binomial series of the t density on `[0, q]`. The central
+mass is
+
+```text
+2 f(0) q sum over k >= 0 of [(-1)^k ((df+1)/2)_k (q²/df)^k / (k! (2k+1))].
+```
+
+Compute the term ratios using `q² (1/2 + (k+1/2)/df)` so a very large
+degree of freedom does not erase the terms. Stop at rounding resolution.
+Use the existing scaled log tail away from the center. This leaves the
+ordinary p-value paths and the one-sided log survival in place.
+
 The UPSHOT normal alternative averages the upper tail over the interval
 between the two shifted statistics. Integrate with
 `F(q) = phi(q) - q Q(q)`, evaluating the difference of integrated tails
