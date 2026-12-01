@@ -85,6 +85,7 @@ pub(super) fn assemble_lrt_coefficient(
         rows,
         metadata: lrt_table_metadata(full_fit, coefficient),
         independent_filtering: None,
+        log_probabilities: None,
     })
 }
 
@@ -224,5 +225,6 @@ pub(super) fn build_lrt_effect_results_view(
             ..DeseqResultsTableMetadata::default()
         },
         independent_filtering: None,
+        log_probabilities: None,
     })
 }

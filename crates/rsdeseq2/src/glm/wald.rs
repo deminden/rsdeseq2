@@ -1,7 +1,11 @@
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::checked;
+use crate::numeric::math::ProfileMath;
 use crate::numeric::special::standard_normal_pdf;
-use crate::probability::{normal_two_sided_tail, normal_upper_tail, student_t_upper_tail};
+use crate::probability::{
+    normal_log_upper_tail, normal_two_sided_tail, normal_upper_tail, student_t_log_upper_tail,
+    student_t_upper_tail,
+};
 
 use crate::errors::{DeseqError, validate_matrix_shape};
 use crate::glm::inference::GlmInferenceView;
@@ -223,6 +227,29 @@ pub fn wald_stat_and_pvalue_with_options(
     options: &WaldTestOptions,
     degrees_of_freedom: Option<&[Option<f64>]>,
 ) -> Result<Option<(f64, Option<f64>)>, DeseqError> {
+    wald_stat_and_probability::<false>(beta, beta_se, gene, options, degrees_of_freedom)
+}
+
+pub(crate) fn wald_log_pvalue(
+    beta: f64,
+    beta_se: f64,
+    gene: usize,
+    options: &WaldTestOptions,
+    degrees_of_freedom: Option<&[Option<f64>]>,
+) -> Result<Option<f64>, DeseqError> {
+    Ok(
+        wald_stat_and_probability::<true>(beta, beta_se, gene, options, degrees_of_freedom)?
+            .and_then(|(_, probability)| probability),
+    )
+}
+
+fn wald_stat_and_probability<const LOG: bool>(
+    beta: f64,
+    beta_se: f64,
+    gene: usize,
+    options: &WaldTestOptions,
+    degrees_of_freedom: Option<&[Option<f64>]>,
+) -> Result<Option<(f64, Option<f64>)>, DeseqError> {
     validate_wald_options(options)?;
     let Some(default_stat) = wald_stat(beta, beta_se) else {
         return Ok(None);
@@ -232,23 +259,26 @@ pub fn wald_stat_and_pvalue_with_options(
     let abs_beta = beta.abs();
     let (stat, pvalue) = match options.alternative {
         WaldAlternative::GreaterAbs if threshold == 0.0 => {
-            (default_stat, tail.two_sided(default_stat))
+            (default_stat, tail.two_sided::<LOG>(default_stat))
         }
         WaldAlternative::GreaterAbs => {
             let q1 = checked_shifted_stat(-abs_beta, threshold, beta_se);
             let q2 = checked_shifted_stat(-abs_beta, -threshold, beta_se);
             (
                 default_stat,
-                q1.and_then(|q| tail.lower(q))
-                    .zip(q2.and_then(|q| tail.lower(q)))
-                    .and_then(|(a, b)| clamp_probability(a + b)),
+                q1.and_then(|q| tail.upper::<LOG>(-q))
+                    .zip(q2.and_then(|q| tail.upper::<LOG>(-q)))
+                    .and_then(|(a, b)| sum_probability::<LOG>(a, b)),
             )
         }
         WaldAlternative::GreaterAbsUpshot if threshold == 0.0 => {
-            (default_stat, tail.two_sided(default_stat))
+            (default_stat, tail.two_sided::<LOG>(default_stat))
         }
         WaldAlternative::GreaterAbsUpshot => {
             let pvalue = match tail {
+                WaldTail::Normal if LOG => {
+                    greater_abs_upshot_normal_log_pvalue(abs_beta, beta_se, threshold)
+                }
                 WaldTail::Normal => greater_abs_upshot_normal_pvalue(abs_beta, beta_se, threshold),
                 WaldTail::T { .. } | WaldTail::Missing => None,
             };
@@ -260,8 +290,8 @@ pub fn wald_stat_and_pvalue_with_options(
             };
             let stat = beta.signum() * shifted.max(0.0);
             let pvalue = tail
-                .upper(shifted)
-                .and_then(|pvalue| checked::mul(2.0, pvalue).and_then(clamp_probability));
+                .upper::<LOG>(shifted)
+                .and_then(twice_probability::<LOG>);
             (stat, pvalue)
         }
         WaldAlternative::LessAbs => {
@@ -273,8 +303,8 @@ pub fn wald_stat_and_pvalue_with_options(
             };
             let above = above_shift.max(0.0);
             let below = below_shift.max(0.0);
-            let pvalue_above = tail.upper(above_shift);
-            let pvalue_below = tail.upper(below_shift);
+            let pvalue_above = tail.upper::<LOG>(above_shift);
+            let pvalue_below = tail.upper::<LOG>(below_shift);
             (
                 above.min(below),
                 pvalue_above.zip(pvalue_below).map(|(a, b)| a.max(b)),
@@ -284,7 +314,7 @@ pub fn wald_stat_and_pvalue_with_options(
             let Some(shifted) = checked_shifted_stat(beta, -threshold, beta_se) else {
                 return Ok(None);
             };
-            (shifted.max(0.0), tail.upper(shifted))
+            (shifted.max(0.0), tail.upper::<LOG>(shifted))
         }
         WaldAlternative::Less => {
             let Some(shifted_stat) = checked_shifted_stat(beta, threshold, beta_se) else {
@@ -293,7 +323,7 @@ pub fn wald_stat_and_pvalue_with_options(
             let Some(shifted_pvalue) = checked_shifted_stat(-threshold, -beta, beta_se) else {
                 return Ok(None);
             };
-            (shifted_stat.min(0.0), tail.upper(shifted_pvalue))
+            (shifted_stat.min(0.0), tail.upper::<LOG>(shifted_pvalue))
         }
     };
     Ok(Some((stat, pvalue)))
@@ -375,8 +405,92 @@ fn greater_abs_upshot_normal_pvalue(abs_beta: f64, beta_se: f64, threshold: f64)
     clamp_probability(value)
 }
 
+fn greater_abs_upshot_normal_log_pvalue(
+    abs_beta: f64,
+    beta_se: f64,
+    threshold: f64,
+) -> Option<f64> {
+    let a = checked_shifted_stat(abs_beta, threshold, beta_se)?;
+    let b = checked_shifted_stat(abs_beta, -threshold, beta_se)?;
+    let width = checked::sub(a, b)?;
+    if width <= 0.0 {
+        return None;
+    }
+    let log_average = if width * a.abs().max(b.abs()).max(1.0) <= 0.1 {
+        let half = 0.5 * width;
+        let middle = b + half;
+        let spread = 2.0 * (6.0_f64 / 5.0).sqrt();
+        let weight_term = 30.0_f64.sqrt();
+        let nodes = [
+            (((3.0 - spread) / 7.0).sqrt(), (18.0 + weight_term) / 72.0),
+            (((3.0 + spread) / 7.0).sqrt(), (18.0 - weight_term) / 72.0),
+        ];
+        let reference = normal_log_upper_tail(b);
+        let relative = nodes
+            .iter()
+            .map(|(node, weight)| {
+                let shift = half * node;
+                weight
+                    * ((normal_log_upper_tail(middle - shift) - reference).exp_p()
+                        + (normal_log_upper_tail(middle + shift) - reference).exp_p())
+            })
+            .sum::<f64>();
+        reference + relative.ln_p()
+    } else {
+        let low = integrated_normal_log_tail(a);
+        let high = integrated_normal_log_tail(b);
+        high + (-(low - high).exp_m1_p()).ln_p() - width.ln_p()
+    };
+    Some((std::f64::consts::LN_2 + log_average).min(0.0))
+}
+
+fn integrated_normal_log_tail(q: f64) -> f64 {
+    if q < 8.0 {
+        return (-q)
+            .mul_add(normal_upper_tail(q), standard_normal_pdf(q))
+            .ln_p();
+    }
+    let inverse_square = 1.0 / (q * q);
+    let mut term: f64 = 1.0;
+    let mut sum = term;
+    for k in 1..96 {
+        let next = -f64::from(2 * k + 1) * inverse_square * term;
+        if next.abs() >= term.abs() {
+            break;
+        }
+        term = next;
+        sum += term;
+        if term.abs() <= f64::EPSILON * sum {
+            break;
+        }
+    }
+    -0.5 * q * q - 0.5 * (2.0 * std::f64::consts::PI).ln_p() + inverse_square.ln_p() + sum.ln_p()
+}
+
 fn clamp_probability(value: f64) -> Option<f64> {
     value.is_finite().then_some(value.clamp(0.0, 1.0))
+}
+
+fn twice_probability<const LOG: bool>(value: f64) -> Option<f64> {
+    if LOG {
+        Some((std::f64::consts::LN_2 + value).min(0.0))
+    } else {
+        checked::mul(2.0, value).and_then(clamp_probability)
+    }
+}
+
+fn sum_probability<const LOG: bool>(a: f64, b: f64) -> Option<f64> {
+    if LOG {
+        let large = a.max(b);
+        let sum = if large == f64::NEG_INFINITY {
+            large
+        } else {
+            large + (a.min(b) - large).exp_p().ln_1p_p()
+        };
+        Some(sum.min(0.0))
+    } else {
+        clamp_probability(a + b)
+    }
 }
 
 fn checked_shifted_stat(left: f64, right: f64, beta_se: f64) -> Option<f64> {
@@ -421,29 +535,27 @@ impl WaldTail {
         }
     }
 
-    fn lower(self, q: f64) -> Option<f64> {
+    fn upper<const LOG: bool>(self, q: f64) -> Option<f64> {
         if !q.is_finite() {
             return None;
         }
         match self {
             Self::Missing => None,
-            Self::Normal => clamp_probability(normal_upper_tail(-q)),
-            Self::T { degrees_of_freedom } => student_t_upper_tail(-q, degrees_of_freedom),
-        }
-    }
-
-    fn upper(self, q: f64) -> Option<f64> {
-        if !q.is_finite() {
-            return None;
-        }
-        match self {
-            Self::Missing => None,
+            Self::Normal if LOG => Some(normal_log_upper_tail(q)),
             Self::Normal => clamp_probability(normal_upper_tail(q)),
+            Self::T { degrees_of_freedom } if LOG => {
+                student_t_log_upper_tail(q, degrees_of_freedom)
+            }
             Self::T { degrees_of_freedom } => student_t_upper_tail(q, degrees_of_freedom),
         }
     }
 
-    fn two_sided(self, stat: f64) -> Option<f64> {
+    fn two_sided<const LOG: bool>(self, stat: f64) -> Option<f64> {
+        if LOG {
+            return self
+                .upper::<true>(stat.abs())
+                .and_then(twice_probability::<true>);
+        }
         match self {
             Self::Missing => None,
             Self::Normal => Some(two_sided_normal_pvalue(stat)),
@@ -455,6 +567,20 @@ impl WaldTail {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upshot_log_tail_agrees_with_the_integrated_normal_oracle() {
+        let cases = [
+            (75.0, 0.5, 0.02, -11_251.721_739_413_47),
+            (10.0, 1.0, 0.001, -52.538_121_139_857_14),
+            (8.075, 1.0, 0.125, -34.765_892_805_599_84),
+            (0.5, 1.0, 1.7, -0.306_512_818_257_31),
+        ];
+        for (beta, se, threshold, exact) in cases {
+            let actual = greater_abs_upshot_normal_log_pvalue(beta, se, threshold).unwrap();
+            assert!((actual - exact).abs() <= 1e-13 * exact.abs());
+        }
+    }
 
     #[test]
     fn checked_shifted_stat_rejects_overflowed_threshold_sum() {

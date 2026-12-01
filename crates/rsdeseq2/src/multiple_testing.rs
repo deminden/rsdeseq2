@@ -1,4 +1,5 @@
 use crate::errors::DeseqError;
+use crate::numeric::math::ProfileMath;
 
 /// Benjamini-Hochberg adjusted p-values with missing-value support.
 ///
@@ -6,6 +7,29 @@ use crate::errors::DeseqError;
 /// ranking and returned as `None`.
 pub fn bh_adjust(pvalues: &[Option<f64>]) -> Vec<Option<f64>> {
     PreparedBh::new(pvalues).adjusted()
+}
+
+/// Benjamini-Hochberg adjustment of natural log p-values.
+///
+/// Missing, NaN and positive values are omitted. Negative infinity represents
+/// a probability of zero and participates in the ranking.
+pub fn bh_adjust_log(log_pvalues: &[Option<f64>]) -> Vec<Option<f64>> {
+    let mut indexed = log_pvalues
+        .iter()
+        .copied()
+        .enumerate()
+        .filter_map(|(index, value)| value.filter(|value| *value <= 0.0).map(|p| (index, p)))
+        .collect::<Vec<_>>();
+    indexed.sort_by(|left, right| left.1.total_cmp(&right.1));
+    let population = indexed.len() as f64;
+    let mut adjusted = vec![None; log_pvalues.len()];
+    let mut minimum = 0.0_f64;
+    for (rank, &(index, value)) in indexed.iter().enumerate().rev() {
+        let multiplier = (population / (rank + 1) as f64).ln_p();
+        minimum = minimum.min(value + multiplier);
+        adjusted[index] = Some(minimum);
+    }
+    adjusted
 }
 
 /// A stable global p-value order can be reused for any filtered population.
@@ -105,7 +129,24 @@ pub fn bh_adjust_f64(pvalues: &[f64]) -> Result<Vec<f64>, DeseqError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PreparedBh, bh_adjust_f64};
+    use super::{PreparedBh, bh_adjust_f64, bh_adjust_log};
+
+    #[test]
+    fn log_adjustment_preserves_zero_ties_and_missing_values() {
+        let values = [
+            Some(-1000.0),
+            Some(f64::NEG_INFINITY),
+            Some(-1000.0),
+            Some(-0.5),
+            None,
+        ];
+        let adjusted = bh_adjust_log(&values);
+        assert_eq!(adjusted[0], adjusted[2]);
+        assert!((adjusted[0].unwrap() - (-1000.0 + (4.0_f64 / 3.0).ln())).abs() < 1e-13);
+        assert_eq!(adjusted[1], Some(f64::NEG_INFINITY));
+        assert_eq!(adjusted[3], Some(-0.5));
+        assert_eq!(adjusted[4], None);
+    }
 
     /// Found by cargo-mutants: replacing the count with a constant survived
     /// the whole suite. The count must equal the number of adjusted p-values

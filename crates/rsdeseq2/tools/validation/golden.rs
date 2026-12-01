@@ -437,6 +437,7 @@ fn put_results(out: &mut Fields, p: &str, results: &DeseqResults) {
         rows,
         metadata,
         independent_filtering,
+        log_probabilities,
     } = results;
     let column = |f: fn(&DeseqResultRow) -> Option<f64>| -> Vec<Option<f64>> {
         rows.iter().map(f).collect()
@@ -471,6 +472,10 @@ fn put_results(out: &mut Fields, p: &str, results: &DeseqResults) {
     out.put(&join(p, "stat"), &column(|r| r.stat));
     out.put(&join(p, "pvalue"), &column(|r| r.pvalue));
     out.put(&join(p, "padj"), &column(|r| r.padj));
+    if let Some(log) = log_probabilities {
+        out.put(&join(p, "log_pvalue"), &log.log_pvalue);
+        out.put(&join(p, "log_padj"), &log.log_padj);
+    }
     out.put(&join(p, "dispersion"), &column(|r| r.dispersion));
     out.put(&join(p, "converged"), &flags(|r| r.converged));
     out.put(&join(p, "max_cooks"), &column(|r| r.max_cooks));

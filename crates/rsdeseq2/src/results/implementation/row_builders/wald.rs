@@ -83,6 +83,7 @@ pub(super) fn assemble_wald_coefficient(
         rows,
         metadata: wald_table_metadata(fit, coefficient),
         independent_filtering: None,
+        log_probabilities: None,
     })
 }
 
@@ -180,5 +181,6 @@ pub(super) fn assemble_wald_contrast(
             ..DeseqResultsTableMetadata::default()
         },
         independent_filtering: None,
+        log_probabilities: None,
     })
 }

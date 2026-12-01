@@ -1,6 +1,6 @@
 use crate::numeric::checked;
 use crate::numeric::math::ProfileMath;
-use crate::numeric::special::GammaDistribution;
+use crate::numeric::special::{GammaDistribution, gamma_log_ur};
 
 use crate::errors::{DeseqError, invalid_dimensions};
 use crate::glm::{LrtOutput, NbinomGlmFit};
@@ -89,6 +89,16 @@ fn lrt_pvalue(distribution: &GammaDistribution, statistic: f64) -> Option<f64> {
         distribution.sf(statistic.max(0.0))
     };
     pvalue.is_finite().then_some(pvalue.clamp(0.0, 1.0))
+}
+
+pub(crate) fn lrt_log_pvalue(statistic: f64, degrees_of_freedom: usize) -> Option<f64> {
+    if !statistic.is_finite() || degrees_of_freedom == 0 {
+        return None;
+    }
+    Some(gamma_log_ur(
+        degrees_of_freedom as f64 * 0.5,
+        statistic.max(0.0) * 0.5,
+    ))
 }
 
 /// Evaluate the fitted-LRT chi-square tail from borrowed statistics and df.

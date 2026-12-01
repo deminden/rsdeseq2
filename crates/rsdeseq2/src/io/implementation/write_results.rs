@@ -51,7 +51,17 @@ pub(super) fn write_deseq_results_with_row_header_tsv(
                 .unwrap_or_else(|| format!("{}{}", fallback_prefix, row_idx + 1)),
         );
         for column in &frame.columns {
-            record.push(format_result_column_value(&column.values, row_idx));
+            let log_zero = matches!(column.metadata.name.as_str(), "log_pvalue" | "log_padj")
+                && column
+                    .values
+                    .as_numeric()
+                    .and_then(|values| values[row_idx])
+                    == Some(f64::NEG_INFINITY);
+            record.push(if log_zero {
+                "-Inf".to_string()
+            } else {
+                format_result_column_value(&column.values, row_idx)
+            });
         }
         writer.write_record(&record)?;
     }
@@ -75,6 +85,27 @@ pub(super) fn validate_deseq_results_export(results: &DeseqResults) -> Result<()
         validate_optional_export_probability(row.padj, "result export padj", idx)?;
         validate_optional_export_positive(row.dispersion, "result export dispersion", idx)?;
         validate_optional_export_nonnegative(row.max_cooks, "result export maxCooks", idx)?;
+    }
+    if let Some(columns) = &results.log_probabilities {
+        for (name, values) in [
+            ("log_pvalue", &columns.log_pvalue),
+            ("log_padj", &columns.log_padj),
+        ] {
+            if values.len() != results.rows.len() {
+                return Err(invalid_dimensions(name, results.rows.len(), values.len()));
+            }
+            if let Some((index, &Some(value))) = values
+                .iter()
+                .enumerate()
+                .find(|(_, value)| value.is_some_and(|p| p.is_nan() || p > 0.0))
+            {
+                return Err(DeseqError::InvalidPValue {
+                    context: name,
+                    index,
+                    value,
+                });
+            }
+        }
     }
     Ok(())
 }

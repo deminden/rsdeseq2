@@ -597,6 +597,15 @@ pub struct DeseqResultRow {
     pub filtered: Option<bool>,
 }
 
+/// Natural log probabilities in result-row order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LogProbabilityColumns {
+    /// Natural log p-values.
+    pub log_pvalue: Vec<Option<f64>>,
+    /// Natural log Benjamini-Hochberg adjusted p-values.
+    pub log_padj: Vec<Option<f64>>,
+}
+
 /// Collection of result rows.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[must_use]
@@ -607,6 +616,8 @@ pub struct DeseqResults {
     pub metadata: DeseqResultsTableMetadata,
     /// Independent-filtering metadata, when result assembly has run that stage.
     pub independent_filtering: Option<IndependentFilteringOutput>,
+    /// Optional natural log probabilities.
+    pub log_probabilities: Option<LogProbabilityColumns>,
 }
 
 impl DeseqResults {
@@ -628,6 +639,9 @@ impl DeseqResults {
     /// frontends, not as a result column.
     pub fn column_names(&self) -> Vec<&'static str> {
         let mut columns = deseq2_result_core_column_names().to_vec();
+        if self.log_probabilities.is_some() {
+            columns.extend(["log_pvalue", "log_padj"]);
+        }
         if self.rows.iter().any(|row| row.dispersion.is_some()) {
             columns.push("dispersion");
         }
@@ -730,6 +744,14 @@ impl DeseqResults {
             "stat" => numeric_column(&self.rows, |row| row.stat),
             "pvalue" => numeric_column(&self.rows, |row| row.pvalue),
             "padj" => numeric_column(&self.rows, |row| row.padj),
+            "log_pvalue" => self.log_probabilities.as_ref().map_or_else(
+                || numeric_column(&self.rows, |_| None),
+                |columns| DeseqResultColumnValues::Numeric(columns.log_pvalue.clone()),
+            ),
+            "log_padj" => self.log_probabilities.as_ref().map_or_else(
+                || numeric_column(&self.rows, |_| None),
+                |columns| DeseqResultColumnValues::Numeric(columns.log_padj.clone()),
+            ),
             "dispersion" => numeric_column(&self.rows, |row| row.dispersion),
             "maxCooks" => numeric_column(&self.rows, |row| row.max_cooks),
             "converged" => logical_column(&self.rows, |row| row.converged),

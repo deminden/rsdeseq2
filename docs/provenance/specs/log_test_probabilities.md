@@ -37,6 +37,17 @@ degrees of freedom. Compose sums by adding the larger log value to
 probability underflows retains a finite log value when the mathematical
 probability is positive and its logarithm is representable.
 
+The UPSHOT normal alternative averages the upper tail over the interval
+between the two shifted statistics. Integrate with
+`F(q) = phi(q) - q Q(q)`, evaluating the difference of integrated tails
+on the log scale. For positive far-tail arguments, substitute
+`t = q (z - q)` in the integral for `F` and expand
+`exp(-t² / (2 q²))`. The resulting prefactor is `phi(q)/q²` times the
+series with coefficients `(-1)^k (2k+1)!! q^(-2k)`. Stop before terms
+grow or after reaching rounding resolution. For narrow intervals, use
+four-point Gauss–Legendre quadrature on the average of the upper tail.
+[NIST DLMF §3.5](https://dlmf.nist.gov/3.5)
+
 ## Adjustment
 
 Sort the selected finite log p-values in ascending order, with

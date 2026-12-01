@@ -305,6 +305,7 @@ fn original_result_frame_keeps_optional_diagnostics_ordered_and_typed() {
         ],
         metadata: DeseqResultsTableMetadata::default(),
         independent_filtering: None,
+        log_probabilities: None,
     };
 
     assert_eq!(

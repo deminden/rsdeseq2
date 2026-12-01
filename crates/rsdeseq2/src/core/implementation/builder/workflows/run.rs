@@ -98,7 +98,7 @@ impl DeseqBuilder {
     pub fn run(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
         self.in_pool(|| {
             validate_analysis(analysis)?;
-            if self.gene_wise_dispersion_options.precision == analysis.precision
+            let mut output = if self.gene_wise_dispersion_options.precision == analysis.precision
                 && self.irls_options.precision == analysis.precision
             {
                 self.run_validated(analysis)
@@ -107,7 +107,14 @@ impl DeseqBuilder {
                 builder.gene_wise_dispersion_options.precision = analysis.precision;
                 builder.irls_options.precision = analysis.precision;
                 builder.run_validated(analysis)
+            }?;
+            if analysis.log_probabilities {
+                super::log_probabilities::add_log_probabilities(
+                    &mut output,
+                    &self.wald_test_options,
+                )?;
             }
+            Ok(output)
         })
     }
 

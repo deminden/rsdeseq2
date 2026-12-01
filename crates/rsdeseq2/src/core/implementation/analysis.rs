@@ -143,6 +143,8 @@ pub struct Analysis<'a> {
     pub dispersion: DispersionRequest<'a>,
     /// Numerical target. Defaults to [`Precision::Compatible`].
     pub precision: Precision,
+    /// Include natural log p-value and adjusted p-value columns.
+    pub log_probabilities: bool,
     /// The mean model for dispersion estimation.
     pub means: MeanModel,
     /// The reported result column.
@@ -184,6 +186,7 @@ impl<'a> Analysis<'a> {
             test: TestRequest::Wald,
             dispersion: DispersionRequest::Estimate,
             precision: Precision::Compatible,
+            log_probabilities: false,
             means: MeanModel::Auto,
             result: ResultColumn::Default,
             replacement: Replacement::Off,
@@ -224,6 +227,12 @@ impl<'a> Analysis<'a> {
     /// Set the numerical target for this analysis.
     pub fn precision(mut self, precision: Precision) -> Self {
         self.precision = precision;
+        self
+    }
+
+    /// Include log probabilities even when the ordinary p-values underflow.
+    pub fn log_probabilities(mut self, enabled: bool) -> Self {
+        self.log_probabilities = enabled;
         self
     }
 

@@ -274,6 +274,8 @@ pub(super) fn result_column_description(
         "stat" => statistic_description(metadata),
         "pvalue" => pvalue_description(metadata),
         "padj" => format!("{} adjusted p-values", metadata.p_adjust_method),
+        "log_pvalue" => "natural logarithm of the test p-value".to_string(),
+        "log_padj" => "natural logarithm of the adjusted p-value".to_string(),
         "dispersion" => "final dispersion estimate".to_string(),
         "converged" => "whether beta fitting converged".to_string(),
         "maxCooks" => "maximum Cook's distance over eligible samples".to_string(),
