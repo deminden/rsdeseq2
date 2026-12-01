@@ -1,6 +1,6 @@
-//! Criterion benchmarks of whole pipelines on a synthetic 2,048 x 16 fixture.
+//! Criterion benchmarks of whole pipelines on small and large synthetic fixtures.
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, SamplingMode, criterion_group, criterion_main};
 use rsdeseq2::prelude::*;
 use std::hint::black_box;
 mod support;
@@ -35,5 +35,31 @@ fn pipelines(c: &mut Criterion) {
         })
     });
 }
-criterion_group!(benches, pipelines);
+fn large_wald(c: &mut Criterion) {
+    let mut group = c.benchmark_group("large_wald_mean");
+    group.sample_size(10).sampling_mode(SamplingMode::Flat);
+    for (genes, samples) in [(20_000, 100), (60_000, 800)] {
+        for (name, precision) in [
+            ("compatible", Precision::Compatible),
+            ("converged", Precision::Converged),
+        ] {
+            for workers in [1, 4] {
+                let id = BenchmarkId::new(name, format!("{genes}x{samples}-{workers}-workers"));
+                group.bench_function(id, |b| {
+                    let data = support::fixture(genes, samples);
+                    let analysis = Analysis::new(&data.counts, &data.design).precision(precision);
+                    let builder = DeseqBuilder::new()
+                        .threads(workers)
+                        .fit_type(FitType::Mean)
+                        .disable_cooks_cutoff()
+                        .disable_independent_filtering();
+                    b.iter(|| builder.run(black_box(&analysis)).unwrap());
+                });
+            }
+        }
+    }
+    group.finish();
+}
+
+criterion_group!(benches, pipelines, large_wald);
 criterion_main!(benches);

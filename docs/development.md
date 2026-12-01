@@ -133,5 +133,10 @@ record attempts in ignored `results/local/OPTIMISATION_LOG.md`. Keep every
 observation and distinguish result-only timing from diagnostic exports.
 See [benchmarks](benchmarks.md).
 
+Run the large synthetic Wald benchmarks with
+`RSDESEQ2_NUMERIC_PROFILE=portable cargo bench --locked -p rsdeseq2 --bench deseq_pipeline_bench -- large_wald_mean`.
+Criterion reports both precision modes at one and four workers for
+20,000 genes × 100 samples and 60,000 genes × 800 samples.
+
 Align the crate, R package, backend, vendor and lockfiles before packaging.
 Publishing is a separate explicit action; see [release procedure](release.md).
