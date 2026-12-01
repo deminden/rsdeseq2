@@ -686,8 +686,7 @@ impl DeseqError {
     }
 }
 
-#[doc(hidden)]
-pub fn ambiguous_name(
+pub(crate) fn ambiguous_name(
     domain: ErrorKind,
     scope: NameScope,
     name: &str,
@@ -703,8 +702,7 @@ pub fn ambiguous_name(
     }
 }
 
-#[doc(hidden)]
-pub fn invalid_calculation(
+pub(crate) fn invalid_calculation(
     domain: ErrorKind,
     operation: &'static str,
     location: Option<CalculationLocation>,
@@ -721,8 +719,7 @@ pub fn invalid_calculation(
 }
 
 /// Preserve the diagnostic index while exposing both axes to Rust callers.
-#[doc(hidden)]
-pub fn nonfinite_gene_cell(
+pub(crate) fn nonfinite_gene_cell(
     context: &'static str,
     gene: usize,
     sample: usize,
@@ -742,32 +739,20 @@ pub fn nonfinite_gene_cell(
 }
 
 /// `InvalidOptions` with the reason as given.
-#[doc(hidden)]
-pub fn invalid_options(reason: impl Into<String>) -> DeseqError {
+pub(crate) fn invalid_options(reason: impl Into<String>) -> DeseqError {
     DeseqError::InvalidOptions {
         reason: reason.into(),
     }
 }
 
-/// `InvalidOptions` whose reason is prefixed with the component that raised
-/// it: `"{scope}: {reason}"`.
-#[doc(hidden)]
-pub fn scoped_invalid_options(scope: &str, reason: impl std::fmt::Display) -> DeseqError {
-    DeseqError::InvalidOptions {
-        reason: format!("{scope}: {reason}"),
-    }
-}
-
 /// An internal consistency check failed: a state that earlier validation
 /// rules out was reached. Reported as `InvalidOptions` so callers never panic.
-#[doc(hidden)]
-pub fn invariant(what: &str) -> DeseqError {
+pub(crate) fn invariant(what: &str) -> DeseqError {
     DeseqError::Internal { what: what.into() }
 }
 
 /// `InvalidParameter` in `domain`.
-#[doc(hidden)]
-pub fn invalid_parameter(
+pub(crate) fn invalid_parameter(
     domain: ErrorKind,
     parameter: impl Into<String>,
     requirement: Requirement,
@@ -780,8 +765,7 @@ pub fn invalid_parameter(
 }
 
 /// `MissingPrerequisite` in `domain`.
-#[doc(hidden)]
-pub fn missing_prerequisite(
+pub(crate) fn missing_prerequisite(
     domain: ErrorKind,
     operation: impl Into<String>,
     prerequisite: impl Into<String>,
@@ -794,8 +778,7 @@ pub fn missing_prerequisite(
 }
 
 /// `InvalidFormula` with the reason as given.
-#[doc(hidden)]
-pub fn invalid_formula(reason: impl Into<String>) -> DeseqError {
+pub(crate) fn invalid_formula(reason: impl Into<String>) -> DeseqError {
     rcompat_formula::Error::InvalidFormula {
         reason: reason.into(),
     }
@@ -803,15 +786,13 @@ pub fn invalid_formula(reason: impl Into<String>) -> DeseqError {
 }
 
 /// `InvalidDispersion` with the reason as given.
-#[doc(hidden)]
-pub fn invalid_dispersion(reason: impl Into<String>) -> DeseqError {
+pub(crate) fn invalid_dispersion(reason: impl Into<String>) -> DeseqError {
     DeseqError::InvalidDispersion {
         reason: reason.into(),
     }
 }
 
-#[doc(hidden)]
-pub fn invalid_dimensions(
+pub(crate) fn invalid_dimensions(
     context: impl Into<String>,
     expected: usize,
     actual: usize,
