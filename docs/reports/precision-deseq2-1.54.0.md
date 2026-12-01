@@ -97,6 +97,30 @@ measurements show no consistent change in throughput. Peak memory was
 workers.
 [Paired timing measurements](../data/precision_fallback_acceptance_timings.tsv)
 
+## Compatible Armijo adjustments
+
+Six isolated Portable builds replayed all eleven contrasts against
+the frozen DESeq2 1.54.0 results. The plain search disabled the
+entire MAP recheck. The other builds each disabled one adjustment
+using `beca752` as the common source. Gene-wise and trend dispersion
+were identical across all six variants. Disabling the whole recheck
+moved 90 final dispersions farther from DESeq2 and 56 closer.
+The largest gap rose from 3.173 × 10⁻⁴ to 3.192 × 10⁻⁴.
+
+| Disabled adjustment | Example that moved farther from DESeq2 | Increase in MAP error |
+| --- | --- | ---: |
+| Verify rounded acceptance with the integrated score | blocked_random_rep02 / ENSG00000197747.8 | 6.36 × 10⁻⁶ |
+| Recover after a rounded rejection | male_age4_vs_age3 / ENSG00000198938.2 | 4.52 × 10⁻⁵ |
+| Use a shorter step when the score changes sign | sex_female_vs_male / ENSG00000198786.2 | 5.75 × 10⁻⁶ |
+| Stop below an objective ULP with unchanged score sign | sex_female_vs_male / ENSG00000198886.2 | 1.37 × 10⁻⁵ |
+| Continue when a rounded gain is near the cutoff | blocked_random_rep04 / ENSG00000175899.14 | 2.75 × 10⁻⁵ |
+
+Every adjustment still reduces the error for at least one named gene.
+The shorter-step ablation reduced the overall maximum final-dispersion
+error to 3.148 × 10⁻⁴, which remains above the 0.7.0 baseline.
+[Per-contrast ablations](../data/precision_1.54.0_armijo_ablation.tsv)
+· [Changed genes](../data/precision_1.54.0_armijo_genes.tsv)
+
 ## Three-way panel
 
 The 80-digit oracle uses the frozen selection of 2,000 distinct genes
