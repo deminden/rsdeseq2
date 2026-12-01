@@ -49,6 +49,21 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
         ));
     }
     let inv_alpha = alpha.recip();
+    match compatible_likelihood_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
+        Ok(value) if value.is_finite() => Ok(value),
+        _ => compatible_likelihood_sum::<true>(counts, mu, weights, alpha, inv_alpha),
+    }
+}
+
+// Each fast evaluation preserves the sample order. Replay with checked
+// arithmetic only on failure to identify the first failing sample and operation.
+fn compatible_likelihood_sum<const CHECKED: bool>(
+    counts: &[u32],
+    mu: &[f64],
+    weights: Option<&[f64]>,
+    alpha: f64,
+    inv_alpha: f64,
+) -> Result<f64, DeseqError> {
     let portable = numeric_profile() == NumericProfile::Portable;
     let center_gamma = portable && inv_alpha > 10.0;
     let shape_term = if center_gamma {
@@ -79,19 +94,23 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
             };
             log_gamma_y - shape_term - y * mu_plus_inv_alpha.ln_p() - inv_alpha * log_mean_factor
         };
-        if !term.is_finite() {
+        if CHECKED && !term.is_finite() {
             return Err(DeseqError::NonFiniteValue {
                 context: "dispersion objective likelihood term".to_string(),
                 index: Some(sample),
                 value: term,
             });
         }
-        let weighted_term = checked::try_mul(observation_weight, term).nonfinite_at(
-            "dispersion objective weighted likelihood term",
-            Some(sample),
-        )?;
-        total = checked::try_add(total, weighted_term)
-            .nonfinite_at("dispersion objective likelihood sum", Some(sample))?;
+        if CHECKED {
+            let weighted_term = checked::try_mul(observation_weight, term).nonfinite_at(
+                "dispersion objective weighted likelihood term",
+                Some(sample),
+            )?;
+            total = checked::try_add(total, weighted_term)
+                .nonfinite_at("dispersion objective likelihood sum", Some(sample))?;
+        } else {
+            total += observation_weight * term;
+        }
     }
     Ok(total)
 }
@@ -294,6 +313,24 @@ pub fn dispersion_nb_log_likelihood_kernel_derivative_weighted(
         ));
     }
     let inv_alpha = alpha.recip();
+    let derivative_alpha =
+        match compatible_score_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
+            Ok(value) if value.is_finite() => value,
+            _ => compatible_score_sum::<true>(counts, mu, weights, alpha, inv_alpha)?,
+        };
+    checked_log_alpha_first_derivative(
+        inv_alpha,
+        derivative_alpha,
+        "dispersion objective log-alpha derivative",
+    )
+}
+fn compatible_score_sum<const CHECKED: bool>(
+    counts: &[u32],
+    mu: &[f64],
+    weights: Option<&[f64]>,
+    alpha: f64,
+    inv_alpha: f64,
+) -> Result<f64, DeseqError> {
     let digamma_inv_alpha = dispersion_digamma(inv_alpha);
     let mut derivative_alpha = 0.0;
     for (sample, (count, mu)) in counts.iter().copied().zip(mu.iter().copied()).enumerate() {
@@ -308,25 +345,25 @@ pub fn dispersion_nb_log_likelihood_kernel_derivative_weighted(
         };
         let term = digamma_inv_alpha + mu_alpha.log1p - mu_alpha.ratio - digamma_y
             + y * mu_alpha.alpha_over_one_plus;
-        if !term.is_finite() {
-            return Err(DeseqError::NonFiniteValue {
-                context: "dispersion objective derivative term".to_string(),
-                index: Some(sample),
-                value: term,
-            });
+        if CHECKED {
+            if !term.is_finite() {
+                return Err(DeseqError::NonFiniteValue {
+                    context: "dispersion objective derivative term".to_string(),
+                    index: Some(sample),
+                    value: term,
+                });
+            }
+            let weighted_term = checked::try_mul(observation_weight, term).nonfinite_at(
+                "dispersion objective weighted derivative term",
+                Some(sample),
+            )?;
+            derivative_alpha = checked::try_add(derivative_alpha, weighted_term)
+                .nonfinite_at("dispersion objective derivative sum", Some(sample))?;
+        } else {
+            derivative_alpha += observation_weight * term;
         }
-        let weighted_term = checked::try_mul(observation_weight, term).nonfinite_at(
-            "dispersion objective weighted derivative term",
-            Some(sample),
-        )?;
-        derivative_alpha = checked::try_add(derivative_alpha, weighted_term)
-            .nonfinite_at("dispersion objective derivative sum", Some(sample))?;
     }
-    checked_log_alpha_first_derivative(
-        inv_alpha,
-        derivative_alpha,
-        "dispersion objective log-alpha derivative",
-    )
+    Ok(derivative_alpha)
 }
 
 /// Second derivative of DESeq2's NB likelihood kernel with respect to log alpha.
@@ -373,6 +410,31 @@ pub fn dispersion_nb_log_likelihood_kernel_second_derivative_weighted(
         ));
     }
     let inv_alpha = alpha.recip();
+    let (first_alpha_sum, second_alpha_sum) =
+        match compatible_curvature_sums::<false>(counts, mu, weights, alpha, inv_alpha) {
+            Ok((first, second)) if first.is_finite() && second.is_finite() => (first, second),
+            _ => compatible_curvature_sums::<true>(counts, mu, weights, alpha, inv_alpha)?,
+        };
+    let first_log_alpha = checked_log_alpha_first_derivative(
+        inv_alpha,
+        first_alpha_sum,
+        "dispersion objective log-alpha derivative",
+    )?;
+    checked_log_alpha_second_derivative(
+        second_alpha_sum,
+        inv_alpha,
+        first_alpha_sum,
+        first_log_alpha,
+        "dispersion objective log-alpha second derivative",
+    )
+}
+fn compatible_curvature_sums<const CHECKED: bool>(
+    counts: &[u32],
+    mu: &[f64],
+    weights: Option<&[f64]>,
+    alpha: f64,
+    inv_alpha: f64,
+) -> Result<(f64, f64), DeseqError> {
     let inv_alpha_squared = inv_alpha * inv_alpha;
     let digamma_inv_alpha = dispersion_digamma(inv_alpha);
     let mut trigamma_inv_alpha = None;
@@ -398,51 +460,45 @@ pub fn dispersion_nb_log_likelihood_kernel_second_derivative_weighted(
             + mu_alpha.mu_squared_alpha_over_one_plus_squared
             + inv_alpha_squared * trigamma(y + inv_alpha)?
             + y * mu_alpha.inv_one_plus_squared;
-        if !first_term.is_finite() {
-            return Err(DeseqError::NonFiniteValue {
-                context: "dispersion objective second derivative first term".to_string(),
-                index: Some(sample),
-                value: first_term,
-            });
+        if CHECKED {
+            if !first_term.is_finite() {
+                return Err(DeseqError::NonFiniteValue {
+                    context: "dispersion objective second derivative first term".to_string(),
+                    index: Some(sample),
+                    value: first_term,
+                });
+            }
+            if !second_term.is_finite() {
+                return Err(DeseqError::NonFiniteValue {
+                    context: "dispersion objective second derivative term".to_string(),
+                    index: Some(sample),
+                    value: second_term,
+                });
+            }
+            checked_matrix_add_assign(
+                &mut first_alpha_sum,
+                checked::try_mul(observation_weight, first_term).nonfinite_at(
+                    "dispersion objective weighted first derivative term",
+                    Some(sample),
+                )?,
+                sample,
+                "dispersion objective first derivative sum",
+            )?;
+            checked_matrix_add_assign(
+                &mut second_alpha_sum,
+                checked::try_mul(observation_weight, second_term).nonfinite_at(
+                    "dispersion objective weighted second derivative term",
+                    Some(sample),
+                )?,
+                sample,
+                "dispersion objective second derivative sum",
+            )?;
+        } else {
+            first_alpha_sum += observation_weight * first_term;
+            second_alpha_sum += observation_weight * second_term;
         }
-        if !second_term.is_finite() {
-            return Err(DeseqError::NonFiniteValue {
-                context: "dispersion objective second derivative term".to_string(),
-                index: Some(sample),
-                value: second_term,
-            });
-        }
-        checked_matrix_add_assign(
-            &mut first_alpha_sum,
-            checked::try_mul(observation_weight, first_term).nonfinite_at(
-                "dispersion objective weighted first derivative term",
-                Some(sample),
-            )?,
-            sample,
-            "dispersion objective first derivative sum",
-        )?;
-        checked_matrix_add_assign(
-            &mut second_alpha_sum,
-            checked::try_mul(observation_weight, second_term).nonfinite_at(
-                "dispersion objective weighted second derivative term",
-                Some(sample),
-            )?,
-            sample,
-            "dispersion objective second derivative sum",
-        )?;
     }
-    let first_log_alpha = checked_log_alpha_first_derivative(
-        inv_alpha,
-        first_alpha_sum,
-        "dispersion objective log-alpha derivative",
-    )?;
-    checked_log_alpha_second_derivative(
-        second_alpha_sum,
-        inv_alpha,
-        first_alpha_sum,
-        first_log_alpha,
-        "dispersion objective log-alpha second derivative",
-    )
+    Ok((first_alpha_sum, second_alpha_sum))
 }
 
 #[cfg(test)]

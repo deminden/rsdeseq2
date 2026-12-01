@@ -86,6 +86,8 @@ def main() -> int:
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--threads', type=int, default=1, help='RAYON_NUM_THREADS for each run')
+    parser.add_argument('--precision', choices=('compatible', 'converged'),
+                        help='pass an explicit precision mode to both binaries')
     parser.add_argument('--allow-output-change', action='store_true',
                         help='NUMERIC tasks: do not require byte-identical result files')
     args = parser.parse_args()
@@ -117,6 +119,8 @@ def main() -> int:
                 cmd = [str(tools[name]), 'wald', '--counts', str(d / 'counts.tsv'),
                        '--design', str(d / 'design_matrix.tsv'), '--output', str(result),
                        '--disable-cooks-cutoff', '--disable-independent-filtering']
+                if args.precision:
+                    cmd += ['--precision', args.precision]
                 elapsed, rss = run_measured(cmd, env, out / f'{name}_rep{repeat:02d}.log')
                 rows.append(dict(contrast=d.name, tool=name, repetition=repeat, order=names.index(name),
                                  elapsed_s=f'{elapsed:.4f}', peak_rss_mib=f'{rss / 2**20:.2f}',
@@ -149,6 +153,7 @@ def main() -> int:
                        accepted=gain >= REQUIRED_GAIN and (identical or args.allow_output_change))
     report = dict(platform=platform.platform(), machine=platform.machine(),
                   cpu_count=os.cpu_count(), threads=args.threads, repeats=args.repeats,
+                  precision=args.precision,
                   timing_scope='process startup, input parsing, full native Wald fit and result TSV output',
                   summary=summary, verdict=verdict)
     (args.output_dir / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')

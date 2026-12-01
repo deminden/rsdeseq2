@@ -21,42 +21,58 @@ pub(super) fn working_weights_into(
 ) -> Result<(), DeseqError> {
     validate_positive_finite(dispersion, "dispersion", 0)?;
     output.clear();
-    let values = mu
-        .iter()
-        .copied()
-        .enumerate()
-        .map(|(sample, value)| -> Result<f64, DeseqError> {
-            validate_positive_finite(value, "mu", sample)?;
-            let working_weight = stable_working_weight(value, dispersion)
-                .nonfinite_at("IRLS working weight", Some(sample))?;
-            Ok(match weights {
-                Some(weights) => {
-                    let weight = weights[sample];
-                    validate_nonnegative_finite(weight, "weight", sample)?;
-                    checked::try_mul(weight, working_weight)
-                        .nonfinite_at("IRLS weighted working weight", Some(sample))?
-                }
-                None => working_weight,
-            })
-        });
-    for value in values {
-        output.push(value?);
+    let mut valid = true;
+    if let Some(weights) = weights {
+        if weights.len() != mu.len() {
+            return Err(crate::errors::invalid_dimensions(
+                "IRLS working weights",
+                mu.len(),
+                weights.len(),
+            ));
+        }
+        for (&mean, &weight) in mu.iter().zip(weights) {
+            let weighted = weight * working_weight(mean, dispersion);
+            valid &= (mean > 0.0) & mean.is_finite() & (weight >= 0.0) & weighted.is_finite();
+            output.push(weighted);
+        }
+    } else {
+        for &mean in mu {
+            let weight = working_weight(mean, dispersion);
+            valid &= (mean > 0.0) & mean.is_finite() & weight.is_finite();
+            output.push(weight);
+        }
+    }
+
+    if !valid {
+        for (sample, &mean) in mu.iter().enumerate() {
+            validate_positive_finite(mean, "mu", sample)?;
+            let working_weight = working_weight(mean, dispersion);
+            if !working_weight.is_finite() {
+                return Err(DeseqError::NonFiniteValue {
+                    context: "IRLS working weight".into(),
+                    index: Some(sample),
+                    value: working_weight,
+                });
+            }
+            if let Some(weights) = weights {
+                let weight = weights[sample];
+                validate_nonnegative_finite(weight, "weight", sample)?;
+                checked::try_mul(weight, working_weight)
+                    .nonfinite_at("IRLS weighted working weight", Some(sample))?;
+            }
+        }
     }
     Ok(())
 }
 
-pub(super) fn stable_working_weight(mu: f64, dispersion: f64) -> checked::Checked {
-    for value in [mu, dispersion] {
-        if !value.is_finite() || value <= 0.0 {
-            return checked::reject(value);
-        }
-    }
+#[inline]
+fn working_weight(mu: f64, dispersion: f64) -> f64 {
     let disp_mu = dispersion * mu;
-    if disp_mu.is_infinite() && disp_mu.is_sign_positive() {
-        return Ok(dispersion.recip());
+    if disp_mu == f64::INFINITY {
+        dispersion.recip()
+    } else {
+        mu / (1.0 + disp_mu)
     }
-    let denominator = checked::try_add(1.0, disp_mu)?;
-    checked::try_div(mu, denominator)
 }
 
 #[cfg(test)]
