@@ -250,168 +250,13 @@ pub fn fit_mixture_proportions(
     } else {
         None
     };
-    let n = log_likelihoods.n_rows();
-    if options.optimizer.is_sqp() {
-        options.sqp.validate()?;
-    }
-    let k = log_likelihoods.n_cols();
-    if k == 0 {
-        return Err(scoped_invalid_options(
-            ERROR_SCOPE,
-            "at least one component is required",
-        ));
-    }
-    if options.max_iterations == 0
-        || !options.gradient_tolerance.is_finite()
-        || options.gradient_tolerance < 0.0
-        || options.active_iterations == 0
-        || !options.zero_threshold.is_finite()
-        || options.zero_threshold < 0.0
-        || options.zero_threshold >= 1.0
-        || !options.likelihood_offset.is_finite()
-        || options.likelihood_offset < 0.0
-    {
-        return Err(scoped_invalid_options(
-            ERROR_SCOPE,
-            "invalid optimization controls",
-        ));
-    }
-    if dirichlet.len() != k {
-        return Err(invalid_dimensions(
-            "mixture Dirichlet parameters",
-            k,
-            dirichlet.len(),
-        ));
-    }
-    if let Some((component, &value)) = dirichlet
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite() || **value < 1.0)
-    {
-        return Err(invalid_mixture_value(
-            "mixture Dirichlet parameter",
-            Some(CalculationLocation::Component(component)),
-            value,
-            "Dirichlet parameters must be finite and >= 1",
-        ));
-    }
-    let prior_counts = dirichlet.iter().map(|p| p - 1.0).collect::<Vec<_>>();
-    let a = if let Some(a) = observation_weights {
-        if a.len() != n {
-            return Err(invalid_dimensions(
-                "mixture observation weights",
-                n,
-                a.len(),
-            ));
-        }
-        if let Some((observation, &value)) = a
-            .iter()
-            .enumerate()
-            .find(|(_, value)| !value.is_finite() || **value < 0.0)
-        {
-            return Err(invalid_mixture_value(
-                "mixture observation weight",
-                Some(CalculationLocation::Observation(observation)),
-                value,
-                "observation weights must be finite and nonnegative",
-            ));
-        }
-        a.to_vec()
-    } else {
-        vec![1.0; n]
-    };
-    let mass = a.iter().sum::<f64>() + prior_counts.iter().sum::<f64>();
-    if !mass.is_finite() || mass <= 0.0 {
-        return Err(invalid_mixture_value(
-            "mixture data and prior mass",
-            None,
-            mass,
-            "positive finite data or prior mass is required",
-        ));
-    }
-    let mut likelihoods = try_alloc_matrix(n, k, "mixture likelihoods")?;
-    let mut row_maxima = try_alloc_matrix(n, 1, "mixture likelihood row maxima")?;
-    for (i, &weight) in a.iter().enumerate() {
-        let start = likelihoods.len();
-        for j in 0..k {
-            likelihoods.push(*log_likelihoods.get(i, j)?);
-        }
-        let row = &mut likelihoods[start..];
-        if let Some((component, &value)) = row
-            .iter()
-            .enumerate()
-            .find(|(_, value)| value.is_nan() || **value == f64::INFINITY)
-        {
-            return Err(invalid_mixture_value(
-                "mixture log likelihood",
-                Some(CalculationLocation::MixtureLikelihood {
-                    observation: i,
-                    component,
-                }),
-                value,
-                "log likelihoods must be finite or negative infinity",
-            ));
-        }
-        let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        if !max.is_finite() && weight > 0.0 {
-            return Err(invalid_mixture_value(
-                "maximum mixture row log likelihood",
-                Some(CalculationLocation::Observation(i)),
-                max,
-                "positive-weight observation has no finite component",
-            ));
-        }
-        row_maxima.push(if weight == 0.0 { 0.0 } else { max });
-        if weight == 0.0 {
-            row.fill(0.0);
-        } else {
-            for value in row {
-                *value = (*value - max).exp_p();
-            }
-        }
-    }
-    let mut start = if let Some(initial) = initial_weights {
-        if initial.len() != k {
-            return Err(invalid_dimensions(
-                "initial mixture weights",
-                k,
-                initial.len(),
-            ));
-        }
-        if initial.iter().any(|v| !v.is_finite() || *v < 0.0) || !initial.iter().any(|v| *v > 0.0) {
-            return Err(scoped_invalid_options(
-                ERROR_SCOPE,
-                "initial weights must be finite, nonnegative and not all zero",
-            ));
-        }
-        initial.to_vec()
-    } else {
-        vec![1.0; k]
-    };
-    let total = start.iter().sum::<f64>();
-    if !total.is_finite() {
-        return Err(scoped_invalid_options(
-            ERROR_SCOPE,
-            "initial weight sum overflow",
-        ));
-    }
-    for w in &mut start {
-        *w /= total;
-    }
-    let problem = Problem {
-        likelihoods,
-        row_maxima,
-        observation_weights: a,
-        prior_counts,
-        mass,
-        components: k,
-        offset: if options.optimizer.is_sqp() {
-            options.likelihood_offset
-        } else {
-            0.0
-        },
-        low_rank: false,
-    };
+    let PreparedMixture { problem, start } = PreparedMixture::new(
+        log_likelihoods,
+        observation_weights,
+        dirichlet,
+        initial_weights,
+        options,
+    )?;
     let approximate = if options.optimizer.is_sqp() {
         options
             .sqp
@@ -508,4 +353,185 @@ pub fn fit_mixture_proportions(
         posterior_concentrations: None,
         optimizer_objective: interior.map(|_| objective),
     })
+}
+
+struct PreparedMixture {
+    problem: Problem,
+    start: Vec<f64>,
+}
+
+impl PreparedMixture {
+    fn new(
+        log_likelihoods: MatrixView<'_, f64>,
+        observation_weights: Option<&[f64]>,
+        dirichlet: &[f64],
+        initial_weights: Option<&[f64]>,
+        options: MixtureFitOptions,
+    ) -> Result<Self, Error> {
+        let n = log_likelihoods.n_rows();
+        if options.optimizer.is_sqp() {
+            options.sqp.validate()?;
+        }
+        let k = log_likelihoods.n_cols();
+        if k == 0 {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "at least one component is required",
+            ));
+        }
+        if options.max_iterations == 0
+            || !options.gradient_tolerance.is_finite()
+            || options.gradient_tolerance < 0.0
+            || options.active_iterations == 0
+            || !options.zero_threshold.is_finite()
+            || options.zero_threshold < 0.0
+            || options.zero_threshold >= 1.0
+            || !options.likelihood_offset.is_finite()
+            || options.likelihood_offset < 0.0
+        {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "invalid optimization controls",
+            ));
+        }
+        if dirichlet.len() != k {
+            return Err(invalid_dimensions(
+                "mixture Dirichlet parameters",
+                k,
+                dirichlet.len(),
+            ));
+        }
+        if let Some((component, &value)) = dirichlet
+            .iter()
+            .enumerate()
+            .find(|(_, value)| !value.is_finite() || **value < 1.0)
+        {
+            return Err(invalid_mixture_value(
+                "mixture Dirichlet parameter",
+                Some(CalculationLocation::Component(component)),
+                value,
+                "Dirichlet parameters must be finite and >= 1",
+            ));
+        }
+        let prior_counts = dirichlet.iter().map(|p| p - 1.0).collect::<Vec<_>>();
+        let a = if let Some(a) = observation_weights {
+            if a.len() != n {
+                return Err(invalid_dimensions(
+                    "mixture observation weights",
+                    n,
+                    a.len(),
+                ));
+            }
+            if let Some((observation, &value)) = a
+                .iter()
+                .enumerate()
+                .find(|(_, value)| !value.is_finite() || **value < 0.0)
+            {
+                return Err(invalid_mixture_value(
+                    "mixture observation weight",
+                    Some(CalculationLocation::Observation(observation)),
+                    value,
+                    "observation weights must be finite and nonnegative",
+                ));
+            }
+            a.to_vec()
+        } else {
+            vec![1.0; n]
+        };
+        let mass = a.iter().sum::<f64>() + prior_counts.iter().sum::<f64>();
+        if !mass.is_finite() || mass <= 0.0 {
+            return Err(invalid_mixture_value(
+                "mixture data and prior mass",
+                None,
+                mass,
+                "positive finite data or prior mass is required",
+            ));
+        }
+        let mut likelihoods = try_alloc_matrix(n, k, "mixture likelihoods")?;
+        let mut row_maxima = try_alloc_matrix(n, 1, "mixture likelihood row maxima")?;
+        for (i, &weight) in a.iter().enumerate() {
+            let start = likelihoods.len();
+            for j in 0..k {
+                likelihoods.push(*log_likelihoods.get(i, j)?);
+            }
+            let row = &mut likelihoods[start..];
+            if let Some((component, &value)) = row
+                .iter()
+                .enumerate()
+                .find(|(_, value)| value.is_nan() || **value == f64::INFINITY)
+            {
+                return Err(invalid_mixture_value(
+                    "mixture log likelihood",
+                    Some(CalculationLocation::MixtureLikelihood {
+                        observation: i,
+                        component,
+                    }),
+                    value,
+                    "log likelihoods must be finite or negative infinity",
+                ));
+            }
+            let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if !max.is_finite() && weight > 0.0 {
+                return Err(invalid_mixture_value(
+                    "maximum mixture row log likelihood",
+                    Some(CalculationLocation::Observation(i)),
+                    max,
+                    "positive-weight observation has no finite component",
+                ));
+            }
+            row_maxima.push(if weight == 0.0 { 0.0 } else { max });
+            if weight == 0.0 {
+                row.fill(0.0);
+            } else {
+                for value in row {
+                    *value = (*value - max).exp_p();
+                }
+            }
+        }
+        let mut start = if let Some(initial) = initial_weights {
+            if initial.len() != k {
+                return Err(invalid_dimensions(
+                    "initial mixture weights",
+                    k,
+                    initial.len(),
+                ));
+            }
+            if initial.iter().any(|v| !v.is_finite() || *v < 0.0)
+                || !initial.iter().any(|v| *v > 0.0)
+            {
+                return Err(scoped_invalid_options(
+                    ERROR_SCOPE,
+                    "initial weights must be finite, nonnegative and not all zero",
+                ));
+            }
+            initial.to_vec()
+        } else {
+            vec![1.0; k]
+        };
+        let total = start.iter().sum::<f64>();
+        if !total.is_finite() {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "initial weight sum overflow",
+            ));
+        }
+        for w in &mut start {
+            *w /= total;
+        }
+        let problem = Problem {
+            likelihoods,
+            row_maxima,
+            observation_weights: a,
+            prior_counts,
+            mass,
+            components: k,
+            offset: if options.optimizer.is_sqp() {
+                options.likelihood_offset
+            } else {
+                0.0
+            },
+            low_rank: false,
+        };
+        Ok(Self { problem, start })
+    }
 }

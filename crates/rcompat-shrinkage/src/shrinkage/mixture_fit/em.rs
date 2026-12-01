@@ -8,6 +8,8 @@ use crate::matrix::{MatrixView, try_alloc_matrix};
 use crate::numeric::math::ProfileMath;
 use crate::probability::digamma_positive;
 use libm::lgamma as ln_gamma;
+use std::borrow::Cow;
+
 // Extrapolated coordinates may cross zero before the stabilizing update.
 // The source fixed-point map continues digamma across noninteger negatives;
 // rejecting those candidates changes sparse variational trajectories.
@@ -205,136 +207,12 @@ pub(super) fn fit(
     controls.validate()?;
     let n = log_likelihoods.n_rows();
     let k = log_likelihoods.n_cols();
-    if let Some(weights) = weights
-        && !weighted
-    {
-        return Err(Error::WeightedEmRequired {
-            weights: weights.len(),
-        });
-    }
-    const DIRICHLET: &str = "invalid EM Dirichlet parameters";
-    validate_input_length("EM Dirichlet parameters", k, prior.len(), DIRICHLET)?;
-    if let Some((component, &value)) = prior
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite() || **value <= 0.0 || (!variational && **value < 1.0))
-    {
-        return Err(invalid_mixture_value(
-            "EM Dirichlet parameter",
-            Some(CalculationLocation::Component(component)),
-            value,
-            DIRICHLET,
-        ));
-    }
-    let default_weights;
-    let weights = if let Some(weights) = weights {
-        weights
-    } else {
-        let mut values = try_alloc_matrix(n, 1, "EM observation weights")?;
-        values.resize(n, 1.0);
-        default_weights = values;
-        &default_weights
-    };
-    const WEIGHTS: &str =
-        "EM observation weights must be finite nonnegative and row aligned with positive total";
-    validate_input_length("EM observation weights", n, weights.len(), WEIGHTS)?;
-    if let Some((observation, &value)) = weights
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite() || **value < 0.0)
-    {
-        return Err(invalid_mixture_value(
-            "EM observation weight",
-            Some(CalculationLocation::Observation(observation)),
-            value,
-            WEIGHTS,
-        ));
-    }
-    let weight_sum = weights.iter().sum::<f64>();
-    if !weight_sum.is_finite() {
-        return Err(invalid_mixture_value(
-            "EM observation weight sum",
-            None,
-            weight_sum,
-            WEIGHTS,
-        ));
-    }
-    let total = weight_sum + prior.iter().map(|p| p - 1.0).sum::<f64>();
-    if total <= 0.0 {
-        return Err(invalid_mixture_value(
-            "EM effective weight total",
-            None,
-            total,
-            WEIGHTS,
-        ));
-    }
-    let mut likelihood = try_alloc_matrix(n, k, "EM likelihood matrix")?;
-    let mut row_maxima = try_alloc_matrix(n, 1, "EM likelihood row maxima")?;
-    for i in 0..n {
-        let start = likelihood.len();
-        likelihood.extend((0..k).map(|j| *log_likelihoods.at(i, j)));
-        let row = &mut likelihood[start..];
-        if let Some((component, &value)) = row
-            .iter()
-            .enumerate()
-            .find(|(_, value)| value.is_nan() || **value == f64::INFINITY)
-        {
-            return Err(invalid_mixture_value(
-                "EM log likelihood",
-                Some(CalculationLocation::MixtureLikelihood {
-                    observation: i,
-                    component,
-                }),
-                value,
-                "EM log likelihoods must be finite or negative infinity",
-            ));
-        }
-        let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        if !max.is_finite() {
-            return Err(invalid_mixture_value(
-                "maximum EM row log likelihood",
-                Some(CalculationLocation::Observation(i)),
-                max,
-                "EM row has no finite likelihood",
-            ));
-        }
-        row_maxima.push(max);
-        for value in row {
-            *value = (*value - max).exp_p();
-        }
-    }
-    let mut initial = initial
-        .map(<[f64]>::to_vec)
-        .unwrap_or_else(|| vec![1.0 / k as f64; k]);
-    const INITIAL: &str = "invalid initial EM weights";
-    validate_input_length("initial EM weights", k, initial.len(), INITIAL)?;
-    if let Some((component, &value)) = initial
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite() || **value < 0.0)
-    {
-        return Err(invalid_mixture_value(
-            "initial EM weight",
-            Some(CalculationLocation::Component(component)),
-            value,
-            INITIAL,
-        ));
-    }
-    if !initial.iter().any(|v| *v > 0.0) {
-        let maximum = initial.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        return Err(invalid_mixture_value(
-            "maximum initial EM weight",
-            None,
-            maximum,
-            INITIAL,
-        ));
-    }
-    if initial.contains(&0.0) {
-        for v in &mut initial {
-            *v = v.max(1e-6);
-        }
-        initial = normalize(initial);
-    }
+    let weights = validate_inputs(n, k, weights, prior, weighted, variational)?;
+    let EmLikelihoods {
+        mut likelihood,
+        row_maxima,
+    } = EmLikelihoods::new(log_likelihoods)?;
+    let initial = initial_weights(initial, k)?;
     let keep = (0..k)
         .filter(|&j| prior[j] > 1.0 || (0..n).any(|i| likelihood[i * k + j] > 0.0))
         .collect::<Vec<_>>();
@@ -359,7 +237,7 @@ pub(super) fn fit(
     let problem = Problem {
         likelihood,
         row_maxima,
-        weights,
+        weights: &weights,
         prior: keep.iter().map(|&j| prior[j]).collect(),
         k: keep.len(),
         variational,
@@ -447,6 +325,165 @@ pub(super) fn fit(
         posterior_concentrations,
         optimizer_objective: (!shortcut).then_some(iteration.objective),
     })
+}
+
+fn validate_inputs<'a>(
+    n: usize,
+    k: usize,
+    weights: Option<&'a [f64]>,
+    prior: &[f64],
+    weighted: bool,
+    variational: bool,
+) -> Result<Cow<'a, [f64]>, Error> {
+    if let Some(weights) = weights
+        && !weighted
+    {
+        return Err(Error::WeightedEmRequired {
+            weights: weights.len(),
+        });
+    }
+    const DIRICHLET: &str = "invalid EM Dirichlet parameters";
+    validate_input_length("EM Dirichlet parameters", k, prior.len(), DIRICHLET)?;
+    if let Some((component, &value)) = prior
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite() || **value <= 0.0 || (!variational && **value < 1.0))
+    {
+        return Err(invalid_mixture_value(
+            "EM Dirichlet parameter",
+            Some(CalculationLocation::Component(component)),
+            value,
+            DIRICHLET,
+        ));
+    }
+    let weights = if let Some(weights) = weights {
+        Cow::Borrowed(weights)
+    } else {
+        let mut values = try_alloc_matrix(n, 1, "EM observation weights")?;
+        values.resize(n, 1.0);
+        Cow::Owned(values)
+    };
+    const WEIGHTS: &str =
+        "EM observation weights must be finite nonnegative and row aligned with positive total";
+    validate_input_length("EM observation weights", n, weights.len(), WEIGHTS)?;
+    if let Some((observation, &value)) = weights
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite() || **value < 0.0)
+    {
+        return Err(invalid_mixture_value(
+            "EM observation weight",
+            Some(CalculationLocation::Observation(observation)),
+            value,
+            WEIGHTS,
+        ));
+    }
+    let weight_sum = weights.iter().sum::<f64>();
+    if !weight_sum.is_finite() {
+        return Err(invalid_mixture_value(
+            "EM observation weight sum",
+            None,
+            weight_sum,
+            WEIGHTS,
+        ));
+    }
+    let total = weight_sum + prior.iter().map(|p| p - 1.0).sum::<f64>();
+    if total <= 0.0 {
+        return Err(invalid_mixture_value(
+            "EM effective weight total",
+            None,
+            total,
+            WEIGHTS,
+        ));
+    }
+    Ok(weights)
+}
+
+struct EmLikelihoods {
+    likelihood: Vec<f64>,
+    row_maxima: Vec<f64>,
+}
+
+impl EmLikelihoods {
+    fn new(log_likelihoods: MatrixView<'_, f64>) -> Result<Self, Error> {
+        let n = log_likelihoods.n_rows();
+        let k = log_likelihoods.n_cols();
+        let mut likelihood = try_alloc_matrix(n, k, "EM likelihood matrix")?;
+        let mut row_maxima = try_alloc_matrix(n, 1, "EM likelihood row maxima")?;
+        for i in 0..n {
+            let start = likelihood.len();
+            likelihood.extend((0..k).map(|j| *log_likelihoods.at(i, j)));
+            let row = &mut likelihood[start..];
+            if let Some((component, &value)) = row
+                .iter()
+                .enumerate()
+                .find(|(_, value)| value.is_nan() || **value == f64::INFINITY)
+            {
+                return Err(invalid_mixture_value(
+                    "EM log likelihood",
+                    Some(CalculationLocation::MixtureLikelihood {
+                        observation: i,
+                        component,
+                    }),
+                    value,
+                    "EM log likelihoods must be finite or negative infinity",
+                ));
+            }
+            let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if !max.is_finite() {
+                return Err(invalid_mixture_value(
+                    "maximum EM row log likelihood",
+                    Some(CalculationLocation::Observation(i)),
+                    max,
+                    "EM row has no finite likelihood",
+                ));
+            }
+            row_maxima.push(max);
+            for value in row {
+                *value = (*value - max).exp_p();
+            }
+        }
+        Ok(Self {
+            likelihood,
+            row_maxima,
+        })
+    }
+}
+
+fn initial_weights(initial: Option<&[f64]>, k: usize) -> Result<Vec<f64>, Error> {
+    let mut initial = initial
+        .map(<[f64]>::to_vec)
+        .unwrap_or_else(|| vec![1.0 / k as f64; k]);
+    const INITIAL: &str = "invalid initial EM weights";
+    validate_input_length("initial EM weights", k, initial.len(), INITIAL)?;
+    if let Some((component, &value)) = initial
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite() || **value < 0.0)
+    {
+        return Err(invalid_mixture_value(
+            "initial EM weight",
+            Some(CalculationLocation::Component(component)),
+            value,
+            INITIAL,
+        ));
+    }
+    if !initial.iter().any(|v| *v > 0.0) {
+        let maximum = initial.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        return Err(invalid_mixture_value(
+            "maximum initial EM weight",
+            None,
+            maximum,
+            INITIAL,
+        ));
+    }
+    if initial.contains(&0.0) {
+        for v in &mut initial {
+            *v = v.max(1e-6);
+        }
+        initial = normalize(initial);
+    }
+    Ok(initial)
 }
 
 fn validate_input_length(

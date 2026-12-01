@@ -153,106 +153,12 @@ pub fn prepare_mixture_grid(
             "finite mode, multiplier > 1 and ordered nonmissing range are required",
         ));
     }
-    let mut scales = match &options.scales {
-        Some(scales) => scales.clone(),
-        None => {
-            let mut minimum = f64::INFINITY;
-            let mut signal = f64::NEG_INFINITY;
-            for (i, &x) in estimates.iter().enumerate() {
-                let s = standard_errors[if standard_errors.len() == 1 { 0 } else { i }];
-                if x.is_nan() || s.is_nan() || s == 0.0 || s == f64::INFINITY {
-                    continue;
-                }
-                if !x.is_finite() || !s.is_finite() || s < 0.0 {
-                    return Err(scoped_invalid_options(
-                        ERROR_SCOPE,
-                        "automatic grid requires finite observations and nonnegative SEs",
-                    ));
-                }
-                minimum = minimum.min(s);
-                signal = signal.max((x - options.mode).powi(2) - s * s);
-            }
-            let minimum = minimum / 10.0;
-            let maximum = if signal <= 0.0 {
-                8.0 * minimum
-            } else {
-                2.0 * signal.sqrt()
-            };
-            if minimum <= 0.0 || !minimum.is_finite() || !maximum.is_finite() {
-                return Err(scoped_invalid_options(
-                    ERROR_SCOPE,
-                    "no representable automatic scale range",
-                ));
-            }
-            let steps = ((maximum / minimum).log2_p() / options.grid_multiplier.log2_p()).ceil();
-            if !steps.is_finite() || !(0.0..=1_000_000.0).contains(&steps) {
-                return Err(scoped_invalid_options(
-                    ERROR_SCOPE,
-                    "automatic grid size is not representable or exceeds one million intervals",
-                ));
-            }
-            (-(steps as i32)..=0)
-                .map(|exponent| options.grid_multiplier.powf_p(f64::from(exponent)) * maximum)
-                .collect()
-        }
-    };
-    if scales.is_empty() || scales.iter().any(|v| !v.is_finite() || *v < 0.0) {
-        return Err(scoped_invalid_options(
-            ERROR_SCOPE,
-            "scales must be nonempty, finite and nonnegative",
-        ));
-    }
-    if options.point_mass {
-        scales.insert(0, 0.0);
-    }
-    let null = scales
-        .iter()
-        .enumerate()
-        .min_by(|a, b| a.1.total_cmp(b.1))
-        .ok_or_else(|| crate::errors::invariant("value present"))?
-        .0;
-    let mut weights = vec![1.0; scales.len()];
-    if options.concentrated_initialization {
-        let k = scales.len();
-        let n = estimates.len();
-        if k < n {
-            weights.fill(1.0 / n as f64);
-            weights[null] = (n - k + 1) as f64 / n as f64;
-        } else {
-            weights.fill(1.0 / k as f64);
-        }
-        let sum = weights.iter().sum::<f64>();
-        for w in &mut weights {
-            *w /= sum;
-        }
-    }
-    let mut dirichlet = match &options.penalty {
-        MixturePriorPenalty::Uniform => vec![1.0; scales.len()],
-        MixturePriorPenalty::Unit if options.variational_prior => {
-            vec![1.0 / scales.len() as f64; scales.len()]
-        }
-        MixturePriorPenalty::NullBiased(weight) => {
-            let mut p = vec![1.0; scales.len()];
-            p[null] = *weight;
-            p
-        }
-        MixturePriorPenalty::Parameters(values) if values.len() == scales.len() => values.clone(),
-        _ => {
-            return Err(scoped_invalid_options(
-                ERROR_SCOPE,
-                "penalty length must match the initial scale grid",
-            ));
-        }
-    };
-    if dirichlet
-        .iter()
-        .any(|v| !v.is_finite() || *v <= 0.0 || (!options.variational_prior && *v < 1.0))
-    {
-        return Err(scoped_invalid_options(
-            ERROR_SCOPE,
-            "convex fitting requires finite Dirichlet parameters >= 1",
-        ));
-    }
+    let InitialScaleGrid {
+        scales,
+        null,
+        mut weights,
+        mut dirichlet,
+    } = InitialScaleGrid::new(estimates, standard_errors, options)?;
     let mut warnings = vec![];
     let mut family = options.family;
     if matches!(
@@ -393,6 +299,137 @@ pub fn prepare_mixture_grid(
     grid.prior(&grid.initial_weights)?;
     Ok(grid)
 }
+
+struct InitialScaleGrid {
+    scales: Vec<f64>,
+    null: usize,
+    weights: Vec<f64>,
+    dirichlet: Vec<f64>,
+}
+
+impl InitialScaleGrid {
+    fn new(
+        estimates: &[f64],
+        standard_errors: &[f64],
+        options: &MixtureGridOptions,
+    ) -> Result<Self, Error> {
+        let mut scales = match &options.scales {
+            Some(scales) => scales.clone(),
+            None => automatic_scales(estimates, standard_errors, options)?,
+        };
+        if scales.is_empty() || scales.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "scales must be nonempty, finite and nonnegative",
+            ));
+        }
+        if options.point_mass {
+            scales.insert(0, 0.0);
+        }
+        let null = scales
+            .iter()
+            .enumerate()
+            .min_by(|a, b| a.1.total_cmp(b.1))
+            .ok_or_else(|| crate::errors::invariant("value present"))?
+            .0;
+        let mut weights = vec![1.0; scales.len()];
+        if options.concentrated_initialization {
+            let k = scales.len();
+            let n = estimates.len();
+            if k < n {
+                weights.fill(1.0 / n as f64);
+                weights[null] = (n - k + 1) as f64 / n as f64;
+            } else {
+                weights.fill(1.0 / k as f64);
+            }
+            let sum = weights.iter().sum::<f64>();
+            for w in &mut weights {
+                *w /= sum;
+            }
+        }
+        let dirichlet = match &options.penalty {
+            MixturePriorPenalty::Uniform => vec![1.0; scales.len()],
+            MixturePriorPenalty::Unit if options.variational_prior => {
+                vec![1.0 / scales.len() as f64; scales.len()]
+            }
+            MixturePriorPenalty::NullBiased(weight) => {
+                let mut p = vec![1.0; scales.len()];
+                p[null] = *weight;
+                p
+            }
+            MixturePriorPenalty::Parameters(values) if values.len() == scales.len() => {
+                values.clone()
+            }
+            _ => {
+                return Err(scoped_invalid_options(
+                    ERROR_SCOPE,
+                    "penalty length must match the initial scale grid",
+                ));
+            }
+        };
+        if dirichlet
+            .iter()
+            .any(|v| !v.is_finite() || *v <= 0.0 || (!options.variational_prior && *v < 1.0))
+        {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "convex fitting requires finite Dirichlet parameters >= 1",
+            ));
+        }
+        Ok(Self {
+            scales,
+            null,
+            weights,
+            dirichlet,
+        })
+    }
+}
+
+fn automatic_scales(
+    estimates: &[f64],
+    standard_errors: &[f64],
+    options: &MixtureGridOptions,
+) -> Result<Vec<f64>, Error> {
+    let mut minimum = f64::INFINITY;
+    let mut signal = f64::NEG_INFINITY;
+    for (i, &x) in estimates.iter().enumerate() {
+        let s = standard_errors[if standard_errors.len() == 1 { 0 } else { i }];
+        if x.is_nan() || s.is_nan() || s == 0.0 || s == f64::INFINITY {
+            continue;
+        }
+        if !x.is_finite() || !s.is_finite() || s < 0.0 {
+            return Err(scoped_invalid_options(
+                ERROR_SCOPE,
+                "automatic grid requires finite observations and nonnegative SEs",
+            ));
+        }
+        minimum = minimum.min(s);
+        signal = signal.max((x - options.mode).powi(2) - s * s);
+    }
+    let minimum = minimum / 10.0;
+    let maximum = if signal <= 0.0 {
+        8.0 * minimum
+    } else {
+        2.0 * signal.sqrt()
+    };
+    if minimum <= 0.0 || !minimum.is_finite() || !maximum.is_finite() {
+        return Err(scoped_invalid_options(
+            ERROR_SCOPE,
+            "no representable automatic scale range",
+        ));
+    }
+    let steps = ((maximum / minimum).log2_p() / options.grid_multiplier.log2_p()).ceil();
+    if !steps.is_finite() || !(0.0..=1_000_000.0).contains(&steps) {
+        return Err(scoped_invalid_options(
+            ERROR_SCOPE,
+            "automatic grid size is not representable or exceeds one million intervals",
+        ));
+    }
+    Ok((-(steps as i32)..=0)
+        .map(|exponent| options.grid_multiplier.powf_p(f64::from(exponent)) * maximum)
+        .collect())
+}
+
 impl MixtureGrid {
     /// Validate a supplied component grid with the requested prior penalty.
     /// Supplied mixtures use their first component as the null component.
