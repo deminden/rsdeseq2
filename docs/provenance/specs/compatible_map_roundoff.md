@@ -42,15 +42,19 @@ addition. With R's own logarithms as input, 1,588 matched. The remaining
 three values differed by two ULPs. [R probe](../../../scripts/provenance/probe_map_log_gamma.R)
 · [Observations](../observations/map_log_gamma_r462_arm64.tsv)
 
-For a short accepted MAP step with both endpoints on the uncentered
-branch and its ordinary gain within the existing cutoff band, evaluate
-the two posteriors with this fused addition. Check the original
-stopping rule on the replayed gain. A positive replayed gain below
-`dispTol` supports stopping at the current proposal. Keep the existing
-integrated-score check, and retain ordinary objective and score values
-for proposing and accepting steps. The extra evaluations are restricted
-to the existing roundoff band. Validate the observed routes and the
-near-cutoff panel before using this check in the released fitter.
+The trial evaluated the two posteriors with this fused addition when
+both endpoints were on the uncentered branch and the ordinary gain was
+within the existing cutoff band. A positive replayed gain below
+`dispTol` let the fit stop at the current proposal. The existing
+integrated-score check and ordinary proposal and acceptance values
+remained in use.
+
+The trial recovered R's ten-step result with R's captured inputs. The
+Portable inputs still took eleven steps. The R black-box fit also took
+eleven steps on these inputs. The trial introduced an extra stopping
+difference on the independent blocked random split 05 and was discarded.
+[Matched stage replays](../observations/map_cutoff_matched_replay_1.54.0.tsv)
+· [Fused trial results](../observations/map_cutoff_fused_trial_1.54.0.tsv)
 
 The DESeq2 1.54.0 stage replay for `unblocked_random_rep02` and
 `ENSG00000167580.7` found rounded gains of `9.990762919e-7` with DESeq2's

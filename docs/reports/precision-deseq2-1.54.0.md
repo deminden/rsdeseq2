@@ -42,6 +42,25 @@ endpoint to binary64 before subtraction gave `1.0021031e-6`. DESeq2
 stopped at trial ten and Rust continued to trial eleven.
 [DESeq2 tolerance sweep](../provenance/observations/map_tolerance_deseq2_1.54.0_r462.tsv)
 
+The installed DESeq2 1.54.0 MAP fit was also run with the captured
+Portable inputs, preserved as hexadecimal binary64 values. At the
+default tolerance it took eleven trials and returned the same MAP
+dispersion as Portable, `0.60765602017567277`. In the sixteen stage
+swaps, using either the Portable preliminary means alone or the Portable
+trend alone was sufficient to move DESeq2 from ten to eleven trials.
+The maximum relative preliminary-mean difference was `5.01e-15` and the
+relative trend difference was `4.31e-10` for this gene. Swapping only the
+gene-wise initial value or prior variance left the trial count at ten.
+[Matched-input replay](../provenance/observations/map_cutoff_matched_replay_1.54.0.tsv)
+· [Replay script](../../scripts/provenance/probe_map_matched_inputs.R)
+
+A fused log-gamma replay near the cutoff recovered the ten-trial result
+with the captured DESeq2 inputs. The Portable inputs still took eleven
+trials. The trial also moved the blocked random split 05 away from its
+observed DESeq2 result and was discarded. The strict standard-error gate
+remains open at the same `4.53e-12` excess.
+[Fused replay observations](../provenance/specs/compatible_map_roundoff.md#fused-log-gamma-replay-at-the-cutoff)
+
 The fixed-dispersion Wald check passes on the compact 512-gene panel
 and on all 56,200 genes in the frozen blocked contrast. Its largest
 log2 fold-change error is `2.79e-6` on the full cohort. The compact
