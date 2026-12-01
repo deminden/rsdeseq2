@@ -120,3 +120,19 @@ only the diagonal of the final product for the second-derivative
 trace. Preserve all earlier intermediates and the trace reduction
 order. Compare the full Portable manifests and paired execution before
 using this shortcut in batch fits.
+
+## Weighted Cox–Reid sample and column selection
+
+During a gene-wise or MAP dispersion search, Cox–Reid uses the same design,
+observation weights and weight threshold at every proposal. Prepare the
+retained sample indices once in sample order using the strict comparison
+`weight > threshold`. Prepare the retained column indices once in design
+order, keeping a column when the existing checked sum of absolute entries
+over those samples is positive. Reuse an active-column buffer sized for that
+subset when assembling the adjustment and its two derivatives.
+
+The ordered matrix products, weight terms and reductions are unchanged. If
+subset preparation fails, defer to the normal validation and construction
+path so the original evaluation reports the error in context. Keep that
+path for standalone adjustment calls as well. Check exact Portable output
+and compare paired timings on a compact weighted fit before adopting reuse.
