@@ -32,7 +32,10 @@ check. That trial was reverted.
 Generate and run the reduced audit from the repository root with mpmath
 available. Use `--full` on the generator for denser exponent sampling
 and more incomplete gamma shapes. The checker returns failure for
-every unexplained input above its target. The remaining cases are open.
+every unexplained input above its target. The full audit evaluated
+32,349 inputs and recorded 410 open cases, including all 203 from the
+reduced grid. Each row records the exact arguments and observed error.
+[Open accuracy cases](../data/special_function_accuracy_open.tsv)
 
 ```sh
 out=results/local/special-function-audit
