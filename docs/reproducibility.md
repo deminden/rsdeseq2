@@ -58,6 +58,16 @@ replace the accepted frozen reference set. See the [historical DESeq2 timing rec
 
 ## Eleven-contrast acceptance
 
+For the current Compatible release, validate the Portable profile with
+the eleven DESeq2 1.54.0 reference captures. The reference manifest pins
+the result and diagnostic tables together with their count and design
+inputs. Use the paired Rust timing runner with the same manifest when
+checking performance.
+[Current precision report](reports/precision-deseq2-1.54.0.md)
+· [Current reference manifest](data/gtex_deseq2_1.54.0_reference_sha256.tsv)
+
+### Historical dispersion-improvement gate
+
 Restore the reviewed full contrast/reference bundle under
 `results/benchmarks/gtex_mode_contrasts/`, or pass its location with `--fixture-root`.
 The checker requires all eleven designs, result and diagnostic references, and
@@ -65,9 +75,9 @@ exact hashes from [the reference manifest](data/gtex_dispersion_reference_sha256
 A missing or changed reference fails rather than triggering regeneration.
 
 ```sh
-cargo build --release --locked -p rsdeseq2
+cargo build --locked --profile local -p rsdeseq2
 RSDESEQ2_NUMERIC_PROFILE=r-host python3 scripts/validation/check_gtex_dispersion_improvement.py \
-  --workers 1 --output-dir results/checks/gtex
+  --binary target/local/rsdeseq2 --workers 1 --output-dir results/checks/gtex
 ```
 
 This runs 121 per-contrast and nine global precision gates, including finite/NA
