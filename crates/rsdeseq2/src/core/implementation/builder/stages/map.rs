@@ -3,17 +3,6 @@ use super::*;
 use crate::errors::{ErrorKind, missing_prerequisite};
 
 impl DeseqBuilder {
-    pub(super) fn leaf_map_dispersions_glm_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_dispersion_trend_glm_mu(counts, design)?;
-            self.attach_map_dispersions(counts, design, fit)
-        })
-    }
-
     pub(super) fn fit_map_dispersions_glm_mu_with_dispersion_function(
         &self,
         counts: &CountMatrix,

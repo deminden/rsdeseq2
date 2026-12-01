@@ -1,7 +1,7 @@
 //! The single `run` entry point (design note 4.2).
 //!
 //! `run` validates an [`Analysis`] once, resolves the design and the result
-//! request to a canonical form, and dispatches to the leaf workflows.
+//! request to a canonical form, and runs the requested stages.
 
 use crate::errors::{ErrorKind, RunConflict, invalid_dimensions, missing_prerequisite};
 use std::borrow::Cow;
@@ -13,7 +13,7 @@ use super::super::{
     Stage, TestRequest, default_results_coefficient, factor_level_contrast_from_model_frame,
     factor_level_contrast_from_sample_levels, resolve_coefficient_index,
 };
-use super::estimated::EstimatedResultInput;
+use super::estimated::{EstimatedResultInput, TestData};
 
 /// A result request after names, defaults and `results()` contrasts are resolved.
 pub(super) enum Column<'a> {
@@ -245,7 +245,7 @@ impl DeseqBuilder {
         reduced: Option<&DesignMatrix>,
     ) -> Result<RunOutput, DeseqError> {
         let counts = analysis.counts;
-        let mut builder = match (analysis.dispersion, analysis.means) {
+        let builder = match (analysis.dispersion, analysis.means) {
             (DispersionRequest::Estimate, MeanModel::Auto) => {
                 self.with_automatic_dispersion_means()
             }
@@ -289,12 +289,16 @@ impl DeseqBuilder {
                         && trend != Some(FitType::Parametric),
                 }))
             }
-            (DispersionRequest::Estimate, Some(replacement)) => {
-                if let Some(fit_type) = trend {
-                    builder = Cow::Owned(builder.into_owned().fit_type(fit_type));
-                }
-                builder.run_glm_mu_replacement(counts, design, reduced, column, replacement)
-            }
+            (DispersionRequest::Estimate, Some(replacement)) => builder.fit_estimated_replacement(
+                TestData {
+                    counts,
+                    full: design,
+                    reduced,
+                },
+                column,
+                trend.unwrap_or(self.fit_type),
+                replacement,
+            ),
         }
     }
 
@@ -385,52 +389,6 @@ impl DeseqBuilder {
                 }
             }
         })
-    }
-
-    fn run_glm_mu_replacement(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        reduced: Option<&DesignMatrix>,
-        column: Column<'_>,
-        options: &CooksReplacementOptions,
-    ) -> Result<RunOutput, DeseqError> {
-        use CooksReplacementTestOutput::{Lrt, Wald};
-        let output = match (reduced, column) {
-            (None, Column::Coefficient(index)) => {
-                Wald(self.leaf_wald_glm_mu_with_cooks_replacement(counts, design, index, options)?)
-            }
-            (None, Column::Numeric(values)) => {
-                Wald(self.leaf_wald_glm_mu_contrast_with_cooks_replacement(
-                    counts, design, values, options,
-                )?)
-            }
-            (None, Column::Spec(spec)) => {
-                Wald(self.leaf_wald_glm_mu_contrast_spec_with_cooks_replacement(
-                    counts, design, &spec, options,
-                )?)
-            }
-            (None, Column::FactorLevel(factor)) => Wald(
-                self.leaf_wald_glm_mu_factor_level_contrast_with_cooks_replacement(
-                    counts, design, factor, options,
-                )?,
-            ),
-            (Some(reduced), Column::Coefficient(index)) => Lrt(self
-                .leaf_lrt_glm_mu_with_cooks_replacement(counts, design, reduced, index, options)?),
-            (Some(reduced), Column::Numeric(values)) => Lrt(self
-                .leaf_lrt_glm_mu_contrast_with_cooks_replacement(
-                    counts, design, reduced, values, options,
-                )?),
-            (Some(reduced), Column::Spec(spec)) => Lrt(self
-                .leaf_lrt_glm_mu_contrast_spec_with_cooks_replacement(
-                    counts, design, reduced, &spec, options,
-                )?),
-            (Some(reduced), Column::FactorLevel(factor)) => Lrt(self
-                .leaf_lrt_glm_mu_factor_level_contrast_with_cooks_replacement(
-                    counts, design, reduced, factor, options,
-                )?),
-        };
-        Ok(replaced(output))
     }
 
     fn run_fixed(

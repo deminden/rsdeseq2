@@ -14,7 +14,7 @@ pub(super) struct EstimatedResultInput<'a> {
     pub filter_factor_levels: bool,
 }
 
-enum ResolvedTarget<'a> {
+pub(super) enum ResolvedTarget<'a> {
     Coefficient(usize),
     Contrast {
         values: Cow<'a, [f64]>,
@@ -24,68 +24,135 @@ enum ResolvedTarget<'a> {
     },
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct TestData<'a> {
+    pub counts: &'a CountMatrix,
+    pub full: &'a DesignMatrix,
+    pub reduced: Option<&'a DesignMatrix>,
+}
+
+impl<'a> ResolvedTarget<'a> {
+    pub(super) fn factor(&self) -> Option<FactorLevelContrast<'a>> {
+        match self {
+            Self::Contrast { factor, .. } => *factor,
+            Self::Coefficient(_) => None,
+        }
+    }
+
+    pub(super) fn original_all_zero(&self) -> Option<&[bool]> {
+        match self {
+            Self::Contrast { all_zero, .. } => all_zero.as_deref(),
+            Self::Coefficient(_) => None,
+        }
+    }
+
+    pub(super) fn all_zero_for(
+        &self,
+        counts: &CountMatrix,
+    ) -> Result<Option<Vec<bool>>, DeseqError> {
+        self.factor()
+            .map(|factor| {
+                contrast_all_zero_factor_levels(
+                    counts,
+                    factor.sample_levels,
+                    factor.numerator,
+                    factor.denominator,
+                )
+            })
+            .transpose()
+    }
+
+    pub(super) fn set_metadata(&self, results: &mut DeseqResults) {
+        if let Self::Contrast {
+            values,
+            metadata: Some((name, comparison)),
+            ..
+        } = self
+        {
+            results.set_resolved_contrast_metadata(name.clone(), comparison.clone(), values);
+        }
+    }
+}
+
 impl DeseqBuilder {
     pub(super) fn fit_estimated_results(
         &self,
         input: EstimatedResultInput<'_>,
     ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
-        let target = resolve_target(input.counts, input.full, input.reduced, input.column)?;
-        let uses_factor_filter = input.filter_factor_levels
-            && matches!(
-                &target,
-                ResolvedTarget::Contrast {
-                    factor: Some(_),
-                    ..
-                }
-            );
-        let mut fit = if input.means == MeanModel::LinearMu {
-            self.leaf_gene_wise_dispersions_linear_mu(input.counts, input.full)?
-        } else {
-            self.leaf_gene_wise_dispersions_glm_mu(input.counts, input.full)?
+        let data = TestData {
+            counts: input.counts,
+            full: input.full,
+            reduced: input.reduced,
         };
-        fit = self.attach_estimated_dispersion_trend(fit, input.fit_type)?;
-        fit = self.attach_map_dispersions(input.counts, input.full, fit)?;
+        let target = resolve_target(data, input.column, false)?;
+        let fit = self.fit_estimated_dispersion(data, input.means, input.fit_type)?;
+        let (fit, mut results) = self.test_estimated_fit(
+            data,
+            &target,
+            target.original_all_zero(),
+            fit,
+            input.filter_factor_levels,
+        )?;
+        target.set_metadata(&mut results);
+        Ok((fit, results))
+    }
+
+    pub(super) fn fit_estimated_dispersion(
+        &self,
+        data: TestData<'_>,
+        means: MeanModel,
+        fit_type: FitType,
+    ) -> Result<DeseqFit, DeseqError> {
+        let fit = if means == MeanModel::LinearMu {
+            self.leaf_gene_wise_dispersions_linear_mu(data.counts, data.full)?
+        } else {
+            self.leaf_gene_wise_dispersions_glm_mu(data.counts, data.full)?
+        };
+        let fit = self.attach_estimated_dispersion_trend(fit, fit_type)?;
+        self.attach_map_dispersions(data.counts, data.full, fit)
+    }
+
+    pub(super) fn test_estimated_fit(
+        &self,
+        data: TestData<'_>,
+        target: &ResolvedTarget<'_>,
+        all_zero: Option<&[bool]>,
+        fit: DeseqFit,
+        filter_factor_levels: bool,
+    ) -> Result<(DeseqFit, DeseqResults), DeseqError> {
         match target {
-            ResolvedTarget::Coefficient(coefficient) => match input.reduced {
+            ResolvedTarget::Coefficient(coefficient) => match data.reduced {
                 Some(reduced) => {
-                    self.attach_native_lrt(input.counts, input.full, reduced, coefficient, fit)
+                    self.attach_native_lrt(data.counts, data.full, reduced, *coefficient, fit)
                 }
-                None => self.attach_native_wald(input.counts, input.full, coefficient, fit),
+                None => self.attach_native_wald(data.counts, data.full, *coefficient, fit),
             },
-            ResolvedTarget::Contrast {
-                values,
-                metadata,
-                factor,
-                all_zero,
-            } => {
-                let (fit, mut results) = match input.reduced {
+            ResolvedTarget::Contrast { values, factor, .. } => {
+                let (fit, mut results) = match data.reduced {
                     Some(reduced) => self.attach_native_lrt_contrast(
-                        input.counts,
-                        input.full,
+                        data.counts,
+                        data.full,
                         reduced,
-                        &values,
-                        all_zero.as_deref(),
+                        values,
+                        all_zero,
                         fit,
                     )?,
                     None => self.attach_native_wald_contrast(
-                        input.counts,
-                        input.full,
-                        &values,
-                        all_zero.as_deref(),
+                        data.counts,
+                        data.full,
+                        values,
+                        all_zero,
                         fit,
                     )?,
                 };
-                if uses_factor_filter {
+                if filter_factor_levels && factor.is_some() {
                     self.filter_factor_results(
-                        input.counts,
-                        input.full,
+                        data.counts,
+                        data.full,
                         &fit,
                         &mut results,
-                        factor,
+                        *factor,
                     )?;
-                }
-                if let Some((name, comparison)) = metadata {
-                    results.set_resolved_contrast_metadata(name, comparison, &values);
                 }
                 Ok((fit, results))
             }
@@ -126,12 +193,16 @@ impl DeseqBuilder {
     }
 }
 
-fn resolve_target<'a>(
-    counts: &CountMatrix,
-    full: &DesignMatrix,
-    reduced: Option<&DesignMatrix>,
+pub(super) fn resolve_target<'a>(
+    data: TestData<'_>,
     column: Column<'a>,
+    replacement: bool,
 ) -> Result<ResolvedTarget<'a>, DeseqError> {
+    let TestData {
+        counts,
+        full,
+        reduced,
+    } = data;
     let validate_reduced = || reduced.map_or(Ok(()), |reduced| validate_lrt_designs(full, reduced));
     Ok(match column {
         Column::Spec(spec) => {
@@ -162,7 +233,9 @@ fn resolve_target<'a>(
             }
         }
         Column::FactorLevel(factor) => {
-            validate_reduced()?;
+            if !replacement {
+                validate_reduced()?;
+            }
             let spec = match factor.reference {
                 Some(reference) => ContrastSpec::factor_level_with_reference(
                     factor.factor,
@@ -175,6 +248,9 @@ fn resolve_target<'a>(
                 }
             };
             let values = resolve_contrast(full, &spec)?;
+            if replacement {
+                validate_reduced()?;
+            }
             let all_zero = contrast_all_zero_factor_levels(
                 counts,
                 factor.sample_levels,

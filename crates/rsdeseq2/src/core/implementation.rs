@@ -49,14 +49,6 @@ mod builder_trends;
 #[path = "implementation/builder/stages/vst.rs"]
 mod builder_vst;
 
-// Builder Wald and LRT orchestration before replacement refits.
-#[path = "implementation/builder/wald_lrt.rs"]
-mod wald_lrt;
-
-// Cook's replacement-refit builder workflows.
-#[path = "implementation/builder/cooks_replacement.rs"]
-mod cooks_replacement;
-
 // Native Wald/LRT fit-state attachment helpers.
 #[path = "implementation/builder/native_attachments.rs"]
 mod native_attachments;
