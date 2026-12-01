@@ -33,8 +33,8 @@ adjusted p-value cutoffs of 0.05 and 0.1.
 Maximum standard-error accuracy was effectively unchanged. The largest
 error increased from `2.834141476e-5` to `2.834141929e-5`, a relative
 increase of `0.000016%`. The exact increase of `4.53e-12` still triggers
-the literal maximum-error gate. The largest error comes from `condition_blocked` and
-`ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
+the literal maximum-error gate. The largest error comes from
+`condition_blocked` and `ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
 gain between `9.90e-7` and `9.91e-7`. Rust reconstructed a rounded gain of
 `1.0058e-6` at the corresponding trial even with the captured DESeq2
 inputs. Its integrated score gave `1.0002e-6`. A 75-digit evaluation of
