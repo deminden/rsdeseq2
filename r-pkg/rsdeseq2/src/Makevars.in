@@ -2,7 +2,7 @@ RUST_BACKEND = rust/target/release/librsdeseq2_r.a
 all: $(SHLIB)
 
 $(RUST_BACKEND): FORCE
-	+cd rust && @CARGO_BUILD_ENV@cargo build --release --locked @CARGO_SOURCE_FLAGS@
+	+cd rust && @CARGO_BUILD_ENV@cargo build --release --locked --target-dir target @CARGO_SOURCE_FLAGS@
 
 FORCE:
 .PHONY: FORCE

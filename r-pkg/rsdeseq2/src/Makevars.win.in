@@ -10,7 +10,7 @@ override LOCAL_LIBS =
 all: $(SHLIB)
 
 $(RUST_BACKEND): FORCE
-	+cd rust && @CARGO_BUILD_ENV@cargo build --release --locked --target $(RUST_TARGET) @CARGO_SOURCE_FLAGS@
+	+cd rust && @CARGO_BUILD_ENV@cargo build --release --locked --target-dir target --target $(RUST_TARGET) @CARGO_SOURCE_FLAGS@
 
 FORCE:
 .PHONY: FORCE
