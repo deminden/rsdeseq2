@@ -7,7 +7,8 @@ projects, licence file names) must sit in a file whose row is resolved
 (`clean` or `notice kept`). The check makes statements traceable; it is not a
 reason to delete or soften them.
 
-Usage: scripts/validation/check_provenance.py [--list] [--report]
+Usage: scripts/validation/check_provenance.py [--workspace PATH] [--list] [--report]
+  --workspace PATH  check a standalone sibling crate with docs/provenance.md
   --list    print every provenance statement with its ledger row
   --report  print unresolved rows and exit 0
 """
@@ -21,7 +22,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LEDGER = ROOT / "docs/provenance/ledger.md"
 RESOLVED = {"clean", "notice kept"}
 STATUSES = RESOLVED | {"to replace", "to remove", "owner to confirm"}
 
@@ -35,6 +35,12 @@ SOURCE_GLOBS = [
     "r-pkg/rsdeseq2/src/rust/src/**/*.rs",
     "r-pkg/rsdeseq2/tests/testthat/*.R",
     "r-pkg/rsdeseq2/inst/COPYRIGHTS",
+]
+
+STANDALONE_SOURCE_GLOBS = [
+    "src/**/*.rs", "tests/**/*.rs", "benches/**/*.rs", "examples/**/*.rs",
+    "scripts/**/*.c", "scripts/**/*.R", "scripts/**/*.py",
+    "fixtures/**/*.R", "LICENSE",
 ]
 
 STATEMENT = re.compile(
@@ -67,17 +73,17 @@ def glob_to_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(out) + r"\Z")
 
 
-def ledger_rows() -> list[dict[str, str]]:
+def ledger_rows(ledger: Path) -> list[dict[str, str]]:
     rows = []
     in_rows = False
-    for line in LEDGER.read_text().splitlines():
+    for line in ledger.read_text().splitlines():
         if line.startswith("## "):
             in_rows = line.strip() == "## Rows"
             continue
         if not in_rows or not line.startswith("|") or line.startswith("|---"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != 5 or cells[0] == "Path":
+        if len(cells) != 5 or cells[0] == "Path" or all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
             continue
         path, computes, source, evidence, status = cells
         if status not in STATUSES:
@@ -93,15 +99,15 @@ def ledger_rows() -> list[dict[str, str]]:
     return rows
 
 
-def tracked_sources() -> list[str]:
+def tracked_sources(root: Path, globs: list[str]) -> list[str]:
     out = subprocess.run(
-        ["git", "ls-files"],
-        cwd=ROOT,
+        ["git", "ls-files", "-z"],
+        cwd=root,
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.split("\n")
-    patterns = [glob_to_regex(g) for g in SOURCE_GLOBS]
+    ).stdout.split("\0")
+    patterns = [glob_to_regex(g) for g in globs]
     return sorted(p for p in out if p and any(r.match(p) for r in patterns))
 
 
@@ -118,18 +124,26 @@ def row_for(path: str, rows: list[dict[str, str]]) -> dict[str, str] | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", type=Path, default=ROOT)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--report", action="store_true")
     args = parser.parse_args()
 
-    rows = ledger_rows()
+    root = args.workspace.resolve()
+    workspace = root == ROOT
+    ledger = root / ("docs/provenance/ledger.md" if workspace else "docs/provenance.md")
+    globs = SOURCE_GLOBS if workspace else STANDALONE_SOURCE_GLOBS
+    rows = ledger_rows(ledger)
     problems = []
-    for path in tracked_sources():
+    sources = tracked_sources(root, globs)
+    if not sources or not rows:
+        raise SystemExit(f"{root}: expected tracked sources and a populated provenance ledger")
+    for path in sources:
         row = row_for(path, rows)
         if row is None:
             problems.append(f"{path}: no ledger row")
             continue
-        text = (ROOT / path).read_text(errors="replace")
+        text = (root / path).read_text(errors="replace")
         hits = [
             (n, m.group(0))
             for n, line in enumerate(text.splitlines(), 1)
