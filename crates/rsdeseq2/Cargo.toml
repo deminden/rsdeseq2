@@ -97,3 +97,7 @@ required-features = ["shrinkage"]
 [[example]]
 name = "benchmark_replacement_rlog"
 path = "tools/validation/benchmark_replacement_rlog.rs"
+
+[[example]]
+name = "probe_precision_stages"
+path = "tools/validation/probe_precision_stages.rs"

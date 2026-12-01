@@ -1,0 +1,155 @@
+//! Export public Rust analysis stages for the GTEx precision panel.
+
+use rsdeseq2::io::{read_labeled_design_matrix_tsv, write_optional_numeric_matrix_tsv};
+use rsdeseq2::prelude::*;
+use std::collections::HashSet;
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn select_genes(
+    panel: &Path,
+    contrast: &str,
+    genes: &[String],
+) -> Result<Vec<usize>, Box<dyn Error>> {
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_path(panel)?;
+    if reader.headers()? != &csv::StringRecord::from(vec!["contrast", "gene", "selection"]) {
+        return Err("invalid precision panel header".into());
+    }
+    let mut selected = HashSet::new();
+    for record in reader.records() {
+        let record = record?;
+        if record.get(0) == Some(contrast) && !selected.insert(record[1].to_owned()) {
+            return Err(format!("duplicate precision panel gene {}", &record[1]).into());
+        }
+    }
+    let indexes = genes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, gene)| selected.remove(gene).then_some(index))
+        .collect::<Vec<_>>();
+    if indexes.is_empty() || !selected.is_empty() {
+        return Err(format!("missing precision panel genes for {contrast}").into());
+    }
+    Ok(indexes)
+}
+
+fn write_selected_matrix(
+    path: &Path,
+    genes: &[String],
+    selected: &[usize],
+    columns: &[String],
+    matrix: &RowMajorMatrix<f64>,
+) -> Result<(), Box<dyn Error>> {
+    let names = selected
+        .iter()
+        .map(|&index| genes[index].clone())
+        .collect::<Vec<_>>();
+    let mut values = Vec::with_capacity(names.len() * columns.len());
+    for &index in selected {
+        values.extend_from_slice(matrix.row(index)?);
+    }
+    let subset = RowMajorMatrix::from_row_major(names.len(), columns.len(), values)?;
+    write_optional_numeric_matrix_tsv(path, Some(&names), Some(columns), &subset)?;
+    Ok(())
+}
+
+fn capture(input: &Path, panel: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    let contrast = input
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("missing contrast name")?;
+    let counts = read_count_matrix_tsv(input.join("counts.tsv"))?;
+    let labeled = read_labeled_design_matrix_tsv(input.join("design_matrix.tsv"))?;
+    let genes = counts.gene_names().ok_or("count matrix needs gene names")?;
+    let samples = counts
+        .sample_names()
+        .ok_or("count matrix needs sample names")?;
+    if labeled.sample_names != samples {
+        return Err("count and design sample order differs".into());
+    }
+    let selected = select_genes(panel, contrast, genes)?;
+    let coefficients = labeled
+        .design
+        .coefficient_names()
+        .ok_or("design needs coefficient names")?;
+    fs::create_dir(output)?;
+
+    let builder = DeseqBuilder::new()
+        .automatic_dispersion_means()
+        .threads(1)
+        .disable_cooks_cutoff()
+        .disable_independent_filtering();
+    let request = Analysis::new(&counts, &labeled.design);
+    let map = builder.run(&request.stop_after(Stage::Map))?;
+    let fit = map.fit();
+    write_size_factors_tsv(
+        output.join("size_factors.tsv"),
+        Some(samples),
+        &fit.size_factors,
+    )?;
+    write_selected_matrix(
+        &output.join("preliminary_means.tsv"),
+        genes,
+        &selected,
+        samples,
+        fit.mu.as_ref().ok_or("MAP fit needs preliminary means")?,
+    )?;
+    let trend = fit
+        .dispersion_trend
+        .as_ref()
+        .ok_or("MAP fit needs a dispersion trend")?;
+    let variance = fit.disp_prior_var.ok_or("MAP fit needs a prior variance")?;
+    let residual = fit
+        .var_log_disp_estimates
+        .ok_or("MAP fit needs a log-residual variance")?;
+    fs::write(
+        output.join("dispersion_prior.tsv"),
+        format!(
+            "fit_type\tprior_variance\tlog_residual_variance\n{}\t{variance}\t{residual}\n",
+            trend.fit_type_label(),
+        ),
+    )?;
+
+    let full = builder.run(&request)?;
+    let fit = full.fit();
+    write_deseq_results_tsv(
+        output.join("results.tsv"),
+        full.results().ok_or("missing results")?,
+    )?;
+    write_deseq_mcols_diagnostics_tsv(
+        output.join("diagnostics.tsv"),
+        Some(genes),
+        &fit.deseq2_mcols_diagnostics(),
+    )?;
+    write_selected_matrix(
+        &output.join("coefficients.tsv"),
+        genes,
+        &selected,
+        coefficients,
+        fit.beta.as_ref().ok_or("Wald fit needs coefficients")?,
+    )?;
+    write_selected_matrix(
+        &output.join("standard_errors.tsv"),
+        genes,
+        &selected,
+        coefficients,
+        fit.beta_se
+            .as_ref()
+            .ok_or("Wald fit needs standard errors")?,
+    )?;
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let args = std::env::args_os()
+        .skip(1)
+        .map(PathBuf::from)
+        .collect::<Vec<_>>();
+    let [input, panel, output] = args.as_slice() else {
+        return Err("usage: probe_precision_stages CONTRAST_DIR PANEL_TSV OUTPUT_DIR".into());
+    };
+    capture(input, panel, output)
+}
