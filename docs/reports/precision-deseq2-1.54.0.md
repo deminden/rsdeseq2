@@ -173,28 +173,24 @@ contribution was 2.16 × 10⁻⁵ from final dispersion in
 
 ## Converged significance checks
 
-The eleven Converged stage exports were byte-identical with one and
-four workers on the M5 Mac. The three-way comparison uses the oracle
-conditioned on the recorded reference inputs, so its workflow gaps can
-include differences introduced at earlier stages.
-[Converged scoreboard](../data/precision_1.54.0_converged_three_way.tsv)
-· [Converged routes](../data/precision_1.54.0_converged_routes.tsv)
+The eleven contrasts use the Converged covariance at the fitted means.
+The three-way scoreboard evaluates the oracle's covariance at its exact
+means, along with the recorded DESeq2 inputs for each model fit. The
+workflow gaps can include differences introduced at earlier stages.
+[Converged scoreboard](../data/precision_1.54.0_converged_covariance_three_way.tsv)
+· [Converged routes](../data/precision_1.54.0_converged_covariance_routes.tsv)
+· [Matched-input covariance check](precision-glm-0.8.0.md#covariance-at-the-fitted-means)
 
-Against DESeq2 1.54.0, 9 gene–contrast
-cases crossed the adjusted p-value threshold at 0.05 and 22 crossed
-at 0.1. Seven cases kept dispersion 61 and changed from a successful
-DESeq2 IRLS fit to a Converged fallback. Their log2 fold changes moved
-by 14.47 to 17.26. The other cases changed by at most 0.000836 in log2
-fold change and had different dispersion estimates. The per-gene
-table preserves the raw and adjusted p-values and the fit diagnostics
-for attribution against the oracle.
-[Converged threshold crossings](../data/precision_1.54.0_converged_flips.tsv)
+Against DESeq2 1.54.0, 25 gene–contrast cases crossed the adjusted
+p-value threshold at 0.05 and 49 crossed at 0.1. These crossings
+cover 53 distinct gene–contrast cases. The fitted-mean covariance
+reduced the combined count from 134,866 in the first smooth-score
+replay, which had evaluated the information with the IRLS mean floor.
 
-In that replay, 21 crossings could be reproduced by changing the
-tested gene's raw p-value alone, and five by changing its peers alone.
-Either change was sufficient for two crossings. Both changes were
-needed for three. The attribution table compares each crossing
-with independent smooth GLM probabilities at both sets of fixed
-inputs. These are the archived fits from before the later
-smooth-score update.
-[Threshold attribution](../data/precision_1.54.0_converged_flip_attribution.tsv)
+The counterfactual adjustment reproduces 54 crossings by changing
+only the tested gene's raw p-value and 17 by changing only its peers.
+Either change is sufficient for one crossing. Both changes are
+needed for two crossings. The per-gene report includes independent
+smooth GLM probabilities at both sets of fixed inputs, along with
+the original p-values, adjusted values and fitted dispersions.
+[Threshold attribution](../data/precision_1.54.0_converged_covariance_flips.tsv)
