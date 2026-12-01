@@ -1,9 +1,16 @@
 //! Export public Rust analysis stages for the GTEx precision panel.
 
+use rsdeseq2::core::{DeseqFit, Stage};
 use rsdeseq2::dispersion::DispersionTrendFit;
 use rsdeseq2::dispersion::gene_est::{DispersionRootDiagnostics, DispersionRootRoute};
+use rsdeseq2::io::{
+    read_count_matrix_tsv, write_deseq_mcols_diagnostics_tsv, write_deseq_results_tsv,
+    write_size_factors_tsv,
+};
 use rsdeseq2::io::{read_labeled_design_matrix_tsv, write_optional_numeric_matrix_tsv};
-use rsdeseq2::prelude::*;
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::options::Precision;
+use rsdeseq2::prelude::{Analysis, DeseqBuilder};
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs;

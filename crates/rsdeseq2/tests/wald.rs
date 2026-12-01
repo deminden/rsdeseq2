@@ -1,5 +1,5 @@
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn toy_fit(beta: Vec<f64>, beta_se: Vec<f64>, n_genes: usize, n_coef: usize) -> NbinomGlmFit {
     let n_samples = 2;

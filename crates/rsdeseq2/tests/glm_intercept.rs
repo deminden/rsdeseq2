@@ -1,7 +1,7 @@
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
 use rsdeseq2::errors::ErrorKind;
 use rsdeseq2::glm::nb::nbinom_log_likelihood;
-use rsdeseq2::prelude::*;
 use std::assert_matches;
 
 #[test]

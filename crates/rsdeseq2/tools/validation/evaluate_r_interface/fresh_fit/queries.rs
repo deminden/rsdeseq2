@@ -1,6 +1,12 @@
 //! Later requests reuse one freshly fitted model; all arithmetic is in the core.
 use super::{bits, floats, numbers};
-use rsdeseq2::{cooks::CooksRefitPlan, prelude::*};
+use rsdeseq2::contrasts::ResultsContrast;
+use rsdeseq2::cooks::CooksRefitPlan;
+use rsdeseq2::core::{CountMatrix, DeseqFit};
+use rsdeseq2::glm::{WaldAlternative, WaldTestOptions};
+use rsdeseq2::independent_filtering::IndependentFilteringOptions;
+use rsdeseq2::options::CooksCutoff;
+use rsdeseq2::results::ResultRequest;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::error::Error;

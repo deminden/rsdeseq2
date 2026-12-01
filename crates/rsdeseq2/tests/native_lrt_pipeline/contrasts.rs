@@ -1,8 +1,8 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::assert_ambiguous_name;
 use crate::support::run::{run_lrt_replacement, run_results};
 use rsdeseq2::errors::{FactorLevelRole, NameScope};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn native_glm_mu_lrt_contrast_keeps_lrt_pvalues_and_reports_contrast_effect() {

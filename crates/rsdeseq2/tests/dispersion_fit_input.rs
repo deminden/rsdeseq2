@@ -1,7 +1,7 @@
 //! `line_search_dispersion` / `grid_search_dispersion` with every
 //! `DispersionFitInput` combination of design, prior and weights.
 
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 fn shown<T: std::fmt::Debug>(value: Result<T, DeseqError>) -> String {
     format!("{value:?}")

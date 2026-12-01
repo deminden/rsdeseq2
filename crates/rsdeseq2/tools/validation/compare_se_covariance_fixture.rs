@@ -6,7 +6,11 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rsdeseq2::prelude::*;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::glm::{GlmInput, IrlsOptions, IrlsSolver, fit_fixed_dispersion_glm};
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::normalization::Offsets;
+use rsdeseq2::prelude::DesignMatrix;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| {

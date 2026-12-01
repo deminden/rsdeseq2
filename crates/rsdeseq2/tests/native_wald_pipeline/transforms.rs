@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, Stage};
 use crate::support::run::run_fit;
-use rsdeseq2::prelude::{Analysis, MeanModel, Stage};
 
 #[test]
 fn fitted_trend_state_drives_norm_and_vst_transforms() {
@@ -153,7 +153,7 @@ fn fitted_trend_state_drives_frozen_rlog_transform() {
     let output = fit
         .frozen_rlog(&counts, &learned.intercept, learned.sample_prior_variance)
         .unwrap();
-    let expected = rsdeseq2::prelude::rlog_frozen(
+    let expected = crate::support::analysis_api::rlog_frozen(
         &counts,
         Offsets::PerSample(&fit.size_factors),
         fit.disp_fit.as_ref().unwrap(),
@@ -202,7 +202,7 @@ fn fitted_trend_state_drives_frozen_rlog_transform_with_normalization_factors() 
     let output = fit
         .frozen_rlog(&counts, &learned.intercept, learned.sample_prior_variance)
         .unwrap();
-    let expected = rsdeseq2::prelude::rlog_frozen(
+    let expected = crate::support::analysis_api::rlog_frozen(
         &counts,
         Offsets::PerCell(fit.normalization_factors.as_ref().unwrap()),
         fit.disp_fit.as_ref().unwrap(),

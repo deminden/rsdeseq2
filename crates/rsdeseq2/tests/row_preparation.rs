@@ -1,8 +1,8 @@
 //! Independently frozen R arithmetic plus shared raw/fitted exclusion policy.
+use crate::support::analysis_api::*;
 use crate::support::json_fixture;
 use crate::support::run::run_results;
 use rsdeseq2::matrix::{CountRows, CountView, MatrixOrder, MatrixView};
-use rsdeseq2::prelude::*;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

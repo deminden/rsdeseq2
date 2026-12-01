@@ -1,6 +1,6 @@
+use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 use std::path::PathBuf;
 
 fn fixture() -> PathBuf {

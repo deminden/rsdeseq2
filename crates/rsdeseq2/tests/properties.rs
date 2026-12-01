@@ -3,11 +3,11 @@
 //! Inputs are small random count matrices, so each case runs in milliseconds;
 //! the case count is kept low because the fits are deterministic per input.
 
+use crate::support::analysis_api::*;
 use crate::support::run::run_results;
 use crate::support::two_group_design;
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
-use rsdeseq2::prelude::*;
 
 const SAMPLES: usize = 6;
 

@@ -2,7 +2,7 @@
 //! `checkFullRank` (reference: tests/data/rank_reference_r462.json, generated
 //! by scripts/references/generate_rank_reference.R).
 
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 use serde_json::Value;
 
 /// Parse C99 `%a` hexadecimal floats as R's `sprintf("%a")` writes them.

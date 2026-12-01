@@ -1,5 +1,9 @@
 //! Standalone Cook/refit policy conformance, independent of R objects/runtime.
-use rsdeseq2::prelude::*;
+use rsdeseq2::design::DesignOrigin;
+use rsdeseq2::matrix::{CountView, MatrixOrder, MatrixView};
+use rsdeseq2::results::{
+    CooksPolicy, LowCountHeuristic, ReplacementRows, RowFlags, low_count_eligible,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::error::Error;

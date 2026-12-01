@@ -1,7 +1,7 @@
 use super::numerical_assertions::*;
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, Stage};
 use crate::support::run::{run_fit, run_results};
-use rsdeseq2::prelude::{Analysis, MeanModel, Stage};
 
 fn distinct_matrix(a: &RowMajorMatrix<f64>, b: &RowMajorMatrix<f64>) -> bool {
     numerically_distinct(

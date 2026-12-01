@@ -127,11 +127,13 @@ struct NormalizationInput {
 }
 
 fn normalization(input: NormalizationInput) -> Result<serde_json::Value, Box<dyn Error>> {
+    use rsdeseq2::core::CountMatrix;
+    use rsdeseq2::matrix::RowMajorMatrix;
     use rsdeseq2::normalization::{
         base_mean, base_mean_with_weights, base_variance, base_variance_with_weights,
         estimate_size_factors_with_options, normalized_counts, normalized_counts_with_factors,
     };
-    use rsdeseq2::prelude::{CountMatrix, RowMajorMatrix, SizeFactorMethod};
+    use rsdeseq2::options::SizeFactorMethod;
     let parse = |values: Vec<String>| {
         values
             .into_iter()
@@ -200,9 +202,9 @@ impl ZeroInput {
         effect: &mut [Option<f64>],
         inference: Option<&mut rsdeseq2::glm::WaldOutput>,
     ) -> Result<(), Box<dyn Error>> {
-        use rsdeseq2::prelude::{
-            ContrastCounts, ContrastZeroPolicy, CountMatrix, MatrixOrder, MatrixView,
-        };
+        use rsdeseq2::contrasts::{ContrastCounts, ContrastZeroPolicy};
+        use rsdeseq2::core::CountMatrix;
+        use rsdeseq2::matrix::{MatrixOrder, MatrixView};
         let counts = CountMatrix::from_row_major_u32(genes, self.samples, self.counts)?;
         let counts = ContrastCounts::from(&counts);
         let design = self

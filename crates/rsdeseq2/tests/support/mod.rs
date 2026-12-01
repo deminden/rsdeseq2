@@ -1,4 +1,5 @@
 //! Shared test inputs, fixture readers and numerical assertions.
+pub(crate) mod analysis_api;
 pub(crate) mod builtin_checks;
 mod formula_reference;
 pub(crate) mod posterior;
@@ -7,9 +8,9 @@ pub(crate) mod run;
 
 pub(crate) use formula_reference::formula_reference;
 
+use crate::support::analysis_api::*;
 use csv::ReaderBuilder;
 use rsdeseq2::errors::NameScope;
-use rsdeseq2::prelude::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

@@ -6,7 +6,7 @@
 //! that equal inputs through `Offsets::PerSample` and expanded
 //! `Offsets::PerCell` agree where DESeq2 uses the same path.
 
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 fn record(tag: &str, value: String) {
     if let Some(path) = std::env::var_os("RSDESEQ2_GLM_INPUT_DUMP") {

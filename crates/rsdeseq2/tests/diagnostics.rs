@@ -1,6 +1,6 @@
+use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn assert_optional_float_vec_eq_with_nan(actual: Option<&Vec<f64>>, expected: Option<&Vec<f64>>) {
     match (actual, expected) {

@@ -1,4 +1,4 @@
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 fn matrix<T>(rows: usize, columns: usize, values: &[T], order: MatrixOrder) -> MatrixView<'_, T> {
     MatrixView::new(rows, columns, values, order).unwrap()

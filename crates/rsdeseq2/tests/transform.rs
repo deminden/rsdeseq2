@@ -1,5 +1,4 @@
-use approx::assert_relative_eq;
-use rsdeseq2::prelude::{
+use crate::support::analysis_api::{
     CountMatrix, DeseqError, DispersionTrendFit, IrlsOptions, LocalDispersionTrend,
     LocalDispersionTrendFit, MeanDispersionTrend, MeanDispersionTrendFit, Offsets,
     ParametricDispersionTrend, ParametricDispersionTrendFit, RLOG_INTERCEPT_PRIOR_VARIANCE,
@@ -12,6 +11,7 @@ use rsdeseq2::prelude::{
     vst_mean, vst_mean_value, vst_parametric, vst_parametric_value, vst_with_dispersion_trend,
     vst_with_dispersion_trend_and_offsets,
 };
+use approx::assert_relative_eq;
 
 #[test]
 fn rlog_design_and_prior_reject_overflowing_sample_dimensions() {
@@ -144,7 +144,7 @@ fn rlog_sample_prior_variance_matches_weighted_log_fold_change_rule() {
             weights.push(weight);
         }
     }
-    let expected = rsdeseq2::prelude::match_weighted_upper_quantile_for_variance(
+    let expected = crate::support::analysis_api::match_weighted_upper_quantile_for_variance(
         &log_fold_changes,
         &weights,
         RLOG_PRIOR_UPPER_QUANTILE,
@@ -157,7 +157,7 @@ fn rlog_sample_prior_variance_matches_weighted_log_fold_change_rule() {
     assert_relative_eq!(
         estimate_rlog_sample_prior_variance_with_quantile(&normalized, &base_mean, &disp_fit, 0.1)
             .unwrap(),
-        rsdeseq2::prelude::match_weighted_upper_quantile_for_variance(
+        crate::support::analysis_api::match_weighted_upper_quantile_for_variance(
             &log_fold_changes,
             &weights,
             0.1
@@ -352,7 +352,8 @@ fn rlog_estimated_prior_size_factor_path_matches_manual_two_step_path() {
     assert_eq!(output.metadata().transformed_rows, counts.n_genes());
     assert_eq!(output.metadata().transformed_cols, counts.n_samples());
     assert_eq!(output.metadata().offset_mode, "sizeFactors");
-    let normalized = rsdeseq2::prelude::normalized_counts(&counts, &size_factors).unwrap();
+    let normalized =
+        crate::support::analysis_api::normalized_counts(&counts, &size_factors).unwrap();
     let expected_prior =
         estimate_rlog_sample_prior_variance(&normalized, &base_mean, &disp_fit).unwrap();
     let expected = rlog_transform(
@@ -404,8 +405,11 @@ fn rlog_estimated_prior_normalization_factor_path_matches_manual_two_step_path()
     )
     .unwrap();
 
-    let normalized =
-        rsdeseq2::prelude::normalized_counts_with_factors(&counts, &normalization_factors).unwrap();
+    let normalized = crate::support::analysis_api::normalized_counts_with_factors(
+        &counts,
+        &normalization_factors,
+    )
+    .unwrap();
     let expected_prior =
         estimate_rlog_sample_prior_variance(&normalized, &base_mean, &disp_fit).unwrap();
     let expected = rlog_transform(

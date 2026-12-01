@@ -278,7 +278,7 @@ pub fn dispersion_log_posterior_second_derivative_with_prior(
     use_cox_reid: bool,
     prior: Option<DispersionPrior>,
 ) -> Result<f64, DeseqError> {
-    dispersion_log_posterior_second_derivative_with_prior_and_weights(
+    dispersion_posterior_curvature_weighted(
         counts,
         mu,
         design,
@@ -290,7 +290,7 @@ pub fn dispersion_log_posterior_second_derivative_with_prior(
 }
 
 /// Second derivative of the dispersion log posterior with optional prior and weights.
-pub fn dispersion_log_posterior_second_derivative_with_prior_and_weights(
+pub fn dispersion_posterior_curvature_weighted(
     counts: &[u32],
     mu: &[f64],
     design: Option<&DesignMatrix>,

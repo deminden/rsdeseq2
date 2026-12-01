@@ -1,8 +1,8 @@
 //! Degenerate inputs must return a typed error or a well-formed result, never
 //! panic. The validation cases check the error fields exposed to callers.
 
+use crate::support::analysis_api::*;
 use crate::support::run::run_results;
-use rsdeseq2::prelude::*;
 
 const GROUPS: [usize; 6] = [0, 0, 0, 1, 1, 1];
 

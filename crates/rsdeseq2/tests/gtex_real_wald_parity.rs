@@ -1,7 +1,7 @@
 use crate::support::run::{run_fit, run_results};
 use crate::support::{self as common, TsvTable};
 
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 use std::path::PathBuf;
 
 fn fixture_dir() -> PathBuf {

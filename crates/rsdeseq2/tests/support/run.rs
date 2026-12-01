@@ -1,5 +1,5 @@
 //! Extract the expected variant of an analysis that has already been run.
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 #[track_caller]
 pub(crate) fn run_fit(output: Result<RunOutput, DeseqError>) -> Result<DeseqFit, DeseqError> {

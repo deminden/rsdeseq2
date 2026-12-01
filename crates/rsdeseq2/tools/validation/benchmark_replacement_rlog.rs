@@ -1,5 +1,8 @@
 //! Measure Cook's replacement and rlog prior estimation at fixed matrix sizes.
-use rsdeseq2::prelude::*;
+use rsdeseq2::cooks::CooksReplacementOptions;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::prelude::DesignMatrix;
 use std::{hint::black_box, time::Instant};
 fn main() {
     let mut args = std::env::args().skip(1);

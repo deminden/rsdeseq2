@@ -1,5 +1,5 @@
 //! Validation and per-run configuration of the analysis entry point.
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 struct Fixture {
     counts: CountMatrix,

@@ -6,7 +6,16 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rsdeseq2::prelude::*;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::dispersion::{
+    DispersionFitInput, DispersionPrior, GeneWiseDispersionOptions, MapDispersionInput,
+    MapDispersionOptions, MapDispersionOutput, cox_reid_adjustment, cox_reid_adjustment_derivative,
+    dispersion_nb_log_likelihood_kernel, dispersion_nb_log_likelihood_kernel_derivative,
+    dispersion_prior_derivative, dispersion_prior_log_density, estimate_map_dispersions,
+    line_search_dispersion,
+};
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::prelude::DesignMatrix;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| {

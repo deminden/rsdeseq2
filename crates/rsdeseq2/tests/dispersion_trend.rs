@@ -1,8 +1,8 @@
+use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
 use crate::support::two_group_design;
 use approx::assert_relative_eq;
 use rsdeseq2::errors::CalculationLocation;
-use rsdeseq2::prelude::*;
 
 fn trend_data() -> (Vec<f64>, Vec<f64>) {
     let means = vec![10.0, 20.0, 40.0, 80.0, 160.0, 320.0];

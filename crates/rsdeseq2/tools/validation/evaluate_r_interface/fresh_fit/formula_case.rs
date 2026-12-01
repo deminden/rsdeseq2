@@ -1,6 +1,9 @@
 //! Public formula workflows, using only primitive model-frame input.
 use super::{Case, numbers};
-use rsdeseq2::{cooks::CooksRefitPlan, prelude::*};
+use rsdeseq2::cooks::{CooksRefitPlan, CooksReplacementOptions};
+use rsdeseq2::core::{Analysis, CountMatrix, DeseqBuilder, DeseqFit, RunOutput};
+use rsdeseq2::design::{FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn};
+use rsdeseq2::results::DeseqResults;
 use serde::Deserialize;
 use std::error::Error;
 

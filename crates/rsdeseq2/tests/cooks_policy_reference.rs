@@ -1,7 +1,7 @@
 //! Frozen original-DESeq2 row decisions with raw p-values supplied exactly.
+use crate::support::analysis_api::*;
 use crate::support::decimal_numbers as numbers;
 use crate::support::optional_bits as bits;
-use rsdeseq2::prelude::*;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

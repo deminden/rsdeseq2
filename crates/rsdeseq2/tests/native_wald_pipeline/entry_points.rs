@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::run::{run_fit, run_results, run_wald_replacement};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn native_linear_mu_parametric_wald_preserves_dispersion_intermediates() {

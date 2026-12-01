@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, Stage};
 use crate::support::run::run_fit;
-use rsdeseq2::prelude::{Analysis, MeanModel, Stage};
 
 #[test]
 fn fitted_state_builds_fast_vst_subset_from_base_mean_and_aligned_inputs() {

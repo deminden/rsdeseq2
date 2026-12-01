@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::run::{run_fit, run_lrt_replacement, run_results};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn top_level_lrt_formula_helpers_build_full_and_reduced_designs() {

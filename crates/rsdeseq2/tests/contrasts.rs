@@ -1,4 +1,4 @@
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 fn named_design() -> DesignMatrix {
     DesignMatrix::from_row_major(

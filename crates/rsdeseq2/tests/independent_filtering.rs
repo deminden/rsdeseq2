@@ -1,4 +1,4 @@
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 use approx::assert_abs_diff_eq;
 

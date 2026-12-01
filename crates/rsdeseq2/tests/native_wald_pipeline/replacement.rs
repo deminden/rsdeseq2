@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::run::{run_fit, run_results, run_wald_replacement};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn top_level_fit_with_results_cooks_replacement_runs_default_automatic_wald() {

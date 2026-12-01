@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn, Stage};
 use crate::support::run::{run_fit, run_results, run_wald_replacement};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn, Stage};
 
 #[test]
 fn native_glm_mu_unit_weights_match_unweighted_wald() {

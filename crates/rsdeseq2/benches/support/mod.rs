@@ -1,5 +1,6 @@
 #![allow(dead_code)]
-use rsdeseq2::prelude::{CountMatrix, DesignMatrix};
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::prelude::DesignMatrix;
 
 pub struct Fixture {
     pub counts: CountMatrix,

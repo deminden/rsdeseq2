@@ -1,5 +1,5 @@
+use crate::support::analysis_api::*;
 use crate::support::optional_bits as bits;
-use rsdeseq2::prelude::*;
 
 fn matrix(rows: usize, columns: usize, values: &[f64]) -> MatrixView<'_, f64> {
     MatrixView::new(rows, columns, values, MatrixOrder::RowMajor).unwrap()

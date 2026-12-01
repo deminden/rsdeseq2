@@ -1,8 +1,8 @@
+use crate::support::analysis_api::*;
 use crate::support::assert_ambiguous_name;
 use crate::support::run::{run_lrt_replacement, run_results};
 use approx::assert_relative_eq;
 use rsdeseq2::errors::NameScope;
-use rsdeseq2::prelude::*;
 
 fn assert_lrt_likelihood_state(fit: &DeseqFit, counts: &CountMatrix) {
     let log_like = fit.log_like.as_ref().unwrap();

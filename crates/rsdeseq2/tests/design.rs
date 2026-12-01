@@ -1,7 +1,7 @@
 //! Integration coverage grouped by workflow; shared fixtures remain in this test crate.
 
+use crate::support::analysis_api::*;
 use rsdeseq2::design::formula_has_offset_terms;
-use rsdeseq2::prelude::*;
 use std::assert_matches;
 
 #[path = "design/matrix_and_expansion.rs"]

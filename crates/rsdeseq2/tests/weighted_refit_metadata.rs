@@ -1,7 +1,8 @@
 //! Original replacement counts and raw-weight base metadata, independent of optimizers.
+use crate::support::analysis_api::*;
+use crate::support::analysis_api::{Analysis, DesignInput, TestRequest};
 use crate::support::run::{run_replacement, run_results};
-use rsdeseq2::prelude::{Analysis, DesignInput, TestRequest};
-use rsdeseq2::{cooks::prepare_cooks_replacement_refit_with_weights, prelude::*};
+use rsdeseq2::cooks::prepare_cooks_replacement_refit_with_weights;
 use serde_json::Value;
 fn number(v: &Value) -> f64 {
     let s = v.as_str().unwrap();

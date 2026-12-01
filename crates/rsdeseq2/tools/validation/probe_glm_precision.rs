@@ -2,8 +2,12 @@
 
 use rayon::prelude::*;
 use rcompat_numeric::probability::normal_log_two_sided_tail;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::errors::DeseqError;
 use rsdeseq2::glm::{GlmInput, IrlsOptions, fit_fixed_dispersion_glm};
-use rsdeseq2::prelude::{CountMatrix, DeseqError, DesignMatrix, Offsets, Precision};
+use rsdeseq2::normalization::Offsets;
+use rsdeseq2::options::Precision;
+use rsdeseq2::prelude::DesignMatrix;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]

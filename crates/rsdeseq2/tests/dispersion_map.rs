@@ -1,6 +1,6 @@
+use crate::support::analysis_api::*;
 use crate::support::two_group_design;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn one_gene_counts() -> CountMatrix {
     CountMatrix::from_row_major_u32(1, 4, vec![10, 30, 10, 30]).unwrap()

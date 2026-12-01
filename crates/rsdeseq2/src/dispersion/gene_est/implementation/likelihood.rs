@@ -372,11 +372,11 @@ pub fn dispersion_nb_log_likelihood_kernel_second_derivative(
     mu: &[f64],
     log_alpha: f64,
 ) -> Result<f64, DeseqError> {
-    dispersion_nb_log_likelihood_kernel_second_derivative_weighted(counts, mu, log_alpha, None)
+    dispersion_nb_kernel_curvature_weighted(counts, mu, log_alpha, None)
 }
 
 /// Second derivative of the weighted NB likelihood kernel with respect to log alpha.
-pub fn dispersion_nb_log_likelihood_kernel_second_derivative_weighted(
+pub fn dispersion_nb_kernel_curvature_weighted(
     counts: &[u32],
     mu: &[f64],
     log_alpha: f64,

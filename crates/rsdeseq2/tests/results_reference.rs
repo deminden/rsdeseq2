@@ -1,8 +1,8 @@
 use crate::support as common;
 use crate::support::run::{run_fit, run_results};
 
+use crate::support::analysis_api::*;
 use common::*;
-use rsdeseq2::prelude::*;
 
 fn assert_result_rows_match_reference(results: &DeseqResults, rows: &[TsvRow], label: &str) {
     assert_eq!(rows.len(), results.rows.len());

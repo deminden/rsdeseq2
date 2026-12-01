@@ -3,9 +3,9 @@ use crate::support as common;
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::support::analysis_api::*;
 use common::*;
 use csv::ReaderBuilder;
-use rsdeseq2::prelude::*;
 
 #[test]
 fn hard_high_dispersion_fixed_dispersions_match_deseq2_se_covariance() {

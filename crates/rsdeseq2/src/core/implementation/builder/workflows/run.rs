@@ -43,6 +43,7 @@ impl DeseqBuilder {
     ///
     /// ```
     /// # use rsdeseq2::prelude::*;
+    /// # use rsdeseq2::{DeseqError, core::CountMatrix};
     /// # fn main() -> Result<(), DeseqError> {
     /// let counts = CountMatrix::from_row_major_u32(
     ///     4,

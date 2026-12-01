@@ -1,8 +1,8 @@
 //! Compare builder presentation with shared stored-query policy on the same fit.
 //! The independent original-DESeq2 origin/row oracle lives in cooks_policy_reference.
+use crate::support::analysis_api::*;
 use crate::support::run::run_results;
 use rsdeseq2::errors::NameScope;
-use rsdeseq2::prelude::*;
 
 fn frame() -> FormulaModelFrame {
     FormulaModelFrame {

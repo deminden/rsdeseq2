@@ -7,19 +7,24 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
 use rcompat_numeric::matrix::try_alloc_matrix;
+use rsdeseq2::cooks::CooksReplacementOptions;
+use rsdeseq2::core::{CountMatrix, DeseqFit, MeanModel, RunOutput, Stage};
+use rsdeseq2::dispersion::{DispersionTrendFit, ParametricDispersionTrend};
+use rsdeseq2::glm::{
+    BetaPriorRefitOptions, BetaPriorVarianceOptions, GlmInput, WaldAlternative, WaldTestOptions,
+    estimate_beta_prior_variance, fit_glms_with_beta_prior, fit_glms_with_estimated_beta_prior,
+    preprocess_observation_weights, wald_test_coefficient_with_options,
+    wald_test_contrast_with_options,
+};
+use rsdeseq2::matrix::RowMajorMatrix;
 use rsdeseq2::matrix::{CountView, MatrixOrder, MatrixView};
-use rsdeseq2::prelude::{
-    Analysis, DeseqFit, GlmInput, MeanModel, Offsets, RunOutput, Stage,
-    fit_glms_with_beta_prior, fit_glms_with_estimated_beta_prior,
-    BetaPriorRefitOptions,
-    BetaPriorVarianceOptions, CooksReplacementOptions, CountMatrix, DeseqBuilder, DesignMatrix,
-    DispersionTrendFit, FitType, ParametricDispersionTrend, RowMajorMatrix, SizeFactorMethod,
-    TestType, WaldAlternative, WaldTestOptions, estimate_beta_prior_variance,
-    estimate_size_factors_with_options,
-    local_vst_inverse_factor_mean,
-    normalized_counts, normalized_counts_with_factors,
-    preprocess_observation_weights, vst_local_from_dispersion_grid, vst_mean, vst_parametric,
-    wald_test_coefficient_with_options, wald_test_contrast_with_options,
+use rsdeseq2::normalization::{
+    Offsets, estimate_size_factors_with_options, normalized_counts, normalized_counts_with_factors,
+};
+use rsdeseq2::options::{FitType, SizeFactorMethod, TestType};
+use rsdeseq2::prelude::{Analysis, DeseqBuilder, DesignMatrix};
+use rsdeseq2::transform::{
+    local_vst_inverse_factor_mean, vst_local_from_dispersion_grid, vst_mean, vst_parametric,
 };
 
 thread_local! {
@@ -234,8 +239,9 @@ fn copy_counts_to_r(counts: &CountMatrix, output: &mut [MaybeUninit<f64>]) -> Re
     }
     for gene in 0..counts.n_genes() {
         for sample in 0..counts.n_samples() {
-            output[gene + sample * counts.n_genes()]
-                .write(f64::from(counts.as_slice()[gene * counts.n_samples() + sample]));
+            output[gene + sample * counts.n_genes()].write(f64::from(
+                counts.as_slice()[gene * counts.n_samples() + sample],
+            ));
         }
     }
     Ok(())

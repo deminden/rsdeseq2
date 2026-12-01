@@ -1,7 +1,7 @@
+use crate::support::analysis_api::*;
 use crate::support::two_group_design;
 use approx::assert_relative_eq;
 use rsdeseq2::errors::{CalculationLocation, ErrorKind, Requirement};
-use rsdeseq2::prelude::*;
 
 #[test]
 fn observation_weights_are_normalized_by_gene_row_max() {

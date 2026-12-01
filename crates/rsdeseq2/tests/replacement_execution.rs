@@ -1,7 +1,7 @@
 //! Execution policy from original DESeq2, shared across fitting/selection routes.
+use crate::support::analysis_api::*;
 use crate::support::json_prefixed_bits as numbers;
 use crate::support::run::run_replacement;
-use rsdeseq2::prelude::*;
 use serde_json::Value;
 
 fn matrix_bits(m: &Option<RowMajorMatrix<f64>>) -> Option<Vec<u64>> {

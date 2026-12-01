@@ -1,9 +1,9 @@
 //! Independent original-R matrix and offset semantics for complete workflows.
+use crate::support::analysis_api::*;
 use crate::support::json_prefixed_bits as numbers;
 use crate::support::{formula_reference, matches_within_ulps};
 use rsdeseq2::{
     NumericProfile, design::formula_design_for_fitting_from_model_frame, numeric_profile,
-    prelude::*,
 };
 use serde_json::Value;
 

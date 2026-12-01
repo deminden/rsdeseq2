@@ -4,7 +4,8 @@ use rsdeseq2::dispersion::{
     ParametricDispersionTrendOptions, estimate_dispersion_prior_variance,
     fit_parametric_dispersion_trend,
 };
-use rsdeseq2::prelude::{DeseqError, Precision};
+use rsdeseq2::errors::DeseqError;
+use rsdeseq2::options::Precision;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]

@@ -1,4 +1,9 @@
-use rsdeseq2::prelude::*;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::normalization::{Offsets, normalized_counts, normalized_counts_with_factors};
+use rsdeseq2::transform::{
+    FrozenLocalDispersion, SavedLocalDispersionFit, local_vst_inverse_factor_mean, vst_frozen_local,
+};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 use std::error::Error;

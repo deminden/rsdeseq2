@@ -1,7 +1,7 @@
+use crate::support::analysis_api::*;
 use crate::support::run::run_fit;
 use crate::support::two_group_design;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn centered_difference<F>(x: f64, f: F) -> f64
 where
@@ -349,13 +349,8 @@ fn weighted_likelihood_second_derivative_matches_finite_difference() {
     let weights = [1.0, 0.25, 1.0, 0.5];
     let log_alpha = 0.25_f64.ln();
 
-    let analytic = dispersion_nb_log_likelihood_kernel_second_derivative_weighted(
-        &counts,
-        &mu,
-        log_alpha,
-        Some(&weights),
-    )
-    .unwrap();
+    let analytic =
+        dispersion_nb_kernel_curvature_weighted(&counts, &mu, log_alpha, Some(&weights)).unwrap();
     let numeric = centered_difference(log_alpha, |value| {
         dispersion_nb_log_likelihood_kernel_derivative_weighted(&counts, &mu, value, Some(&weights))
             .unwrap()
@@ -608,7 +603,7 @@ fn posterior_second_derivative_matches_finite_difference_with_prior_and_weights(
     let prior = DispersionPrior::new(0.05_f64.ln(), 0.2).unwrap();
     let log_alpha = 0.25_f64.ln();
 
-    let analytic = dispersion_log_posterior_second_derivative_with_prior_and_weights(
+    let analytic = dispersion_posterior_curvature_weighted(
         &counts,
         &mu,
         Some(&design),

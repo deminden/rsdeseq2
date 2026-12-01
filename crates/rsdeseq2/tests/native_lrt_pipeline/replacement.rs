@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::run::{run_lrt_replacement, run_results};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn native_glm_mu_lrt_cooks_replacement_refit_merges_refit_rows() {

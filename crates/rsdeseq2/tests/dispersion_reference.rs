@@ -1,7 +1,7 @@
 use crate::support as common;
 
+use crate::support::analysis_api::*;
 use common::*;
-use rsdeseq2::prelude::*;
 
 use common::assert_reference_value as assert_f64_or_missing;
 

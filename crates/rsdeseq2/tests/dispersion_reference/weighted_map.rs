@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, Stage};
 use crate::support::run::run_fit;
-use rsdeseq2::prelude::{Analysis, MeanModel, Stage};
 
 #[test]
 fn native_weighted_glm_mu_map_matches_deseq2_reference() {

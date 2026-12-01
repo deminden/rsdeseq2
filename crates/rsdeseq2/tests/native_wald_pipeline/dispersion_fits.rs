@@ -1,6 +1,6 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn, Stage};
 use crate::support::run::{run_fit, run_results};
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn, Stage};
 
 #[test]
 fn native_wald_parametric_contrast_helpers_ignore_builder_fit_type() {

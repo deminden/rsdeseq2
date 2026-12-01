@@ -1,5 +1,5 @@
 use crate::support as common;
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 
 use std::fs;
 use std::path::{Path, PathBuf};

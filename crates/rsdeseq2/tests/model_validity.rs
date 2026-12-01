@@ -1,7 +1,7 @@
+use crate::support::analysis_api::Analysis;
+use crate::support::analysis_api::{CountMatrix, DeseqBuilder, DesignMatrix};
 use crate::support::run::run_results;
 use rsdeseq2::DeseqError;
-use rsdeseq2::prelude::Analysis;
-use rsdeseq2::prelude::{CountMatrix, DeseqBuilder, DesignMatrix};
 use std::assert_matches;
 
 #[test]

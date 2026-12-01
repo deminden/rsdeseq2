@@ -117,7 +117,8 @@ fn set_columns(results: &mut DeseqResults, log_pvalue: Vec<Option<f64>>) {
 
 #[cfg(test)]
 mod tests {
-    use crate::prelude::*;
+    use crate::core::CountMatrix;
+    use crate::prelude::{Analysis, DeseqBuilder, DesignMatrix};
 
     #[test]
     fn optional_columns_keep_underflowing_wald_and_lrt_results_rankable() {

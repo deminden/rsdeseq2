@@ -1,8 +1,8 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, DesignInput, MeanModel, ResultColumn, TestRequest};
 use crate::support::run::{
     run_fit, run_lrt_replacement, run_replacement, run_results, run_wald_replacement,
 };
-use rsdeseq2::prelude::{Analysis, DesignInput, MeanModel, ResultColumn, TestRequest};
 
 #[test]
 fn top_level_fit_contrast_specs_return_default_automatic_wald_fits() {

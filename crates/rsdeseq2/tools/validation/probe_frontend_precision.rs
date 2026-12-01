@@ -1,7 +1,9 @@
 //! Export the library analysis used by the cross-frontend precision check.
 
-use rsdeseq2::io::{read_design_matrix_tsv, write_deseq_results_tsv};
-use rsdeseq2::prelude::*;
+use rsdeseq2::io::read_design_matrix_tsv;
+use rsdeseq2::io::{read_count_matrix_tsv, write_deseq_results_tsv};
+use rsdeseq2::options::Precision;
+use rsdeseq2::prelude::{Analysis, DeseqBuilder};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();

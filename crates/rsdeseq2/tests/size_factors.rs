@@ -1,6 +1,6 @@
+use crate::support::analysis_api::*;
 use crate::support::run::run_fit;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 use std::f64::consts::{FRAC_1_SQRT_2, SQRT_2};
 
 #[test]

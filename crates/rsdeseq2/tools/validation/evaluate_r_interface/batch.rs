@@ -1,5 +1,11 @@
 //! Prepared standalone batches for direct interface conformance checks.
-use rsdeseq2::prelude::*;
+use rsdeseq2::contrasts::ContrastCounts;
+use rsdeseq2::core::CountMatrix;
+use rsdeseq2::glm::{
+    ContrastZeroRule, CovarianceView, InferenceEstimates, PreparedContrastView, WaldAlternative,
+    WaldTestOptions,
+};
+use rsdeseq2::matrix::{MatrixOrder, MatrixView};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::error::Error;

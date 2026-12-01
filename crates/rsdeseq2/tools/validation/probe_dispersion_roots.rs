@@ -5,7 +5,9 @@ use rsdeseq2::dispersion::gene_est::{
     DispersionFitInput, DispersionPrior, DispersionRootRoute, GeneWiseDispersionOptions,
     line_search_dispersion,
 };
-use rsdeseq2::prelude::{DeseqError, DesignMatrix, Precision};
+use rsdeseq2::errors::DeseqError;
+use rsdeseq2::options::Precision;
+use rsdeseq2::prelude::DesignMatrix;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]

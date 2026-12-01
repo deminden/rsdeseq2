@@ -2,12 +2,18 @@
 //! test in `fuzz_smoke.rs`. Each body takes arbitrary bytes and must return
 //! without panicking; errors are expected and ignored.
 
+use rsdeseq2::core::CountMatrix;
 use rsdeseq2::design::formula_has_offset_terms;
-use rsdeseq2::io::{
-    read_count_matrix_tsv_from_reader, read_labeled_design_matrix_tsv_from_reader,
-    read_labeled_sample_numeric_tsv_from_reader, read_sample_levels_tsv_from_reader,
+use rsdeseq2::design::{
+    FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn,
+    expanded_formula_design_with_offsets_from_model_frame,
 };
-use rsdeseq2::prelude::*;
+use rsdeseq2::io::read_count_matrix_tsv_from_reader;
+use rsdeseq2::io::{
+    read_labeled_design_matrix_tsv_from_reader, read_labeled_sample_numeric_tsv_from_reader,
+    read_sample_levels_tsv_from_reader,
+};
+use rsdeseq2::prelude::{Analysis, DeseqBuilder, DesignMatrix, ResultColumn};
 
 /// TSV readers for counts, designs, sample values and sample levels.
 pub fn tsv_readers(data: &[u8]) {

@@ -1,5 +1,5 @@
 //! Independent probability references and fitted/primitive inference conformance.
-use rsdeseq2::prelude::*;
+use crate::support::analysis_api::*;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

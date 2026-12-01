@@ -1,6 +1,6 @@
 use crate::support as common;
+use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
-use rsdeseq2::prelude::*;
 
 fn assert_numbers(a: &[f64], b: &[f64], label: &str) {
     assert_eq!(a.len(), b.len(), "{label}");

@@ -1,6 +1,8 @@
 //! Standalone offset products and normal-shrink row policy; no R runtime.
+use rsdeseq2::glm::NormalShrinkageRows;
 use rsdeseq2::matrix::{CountRows, MatrixOrder, MatrixView};
-use rsdeseq2::prelude::{NormalShrinkageRows, RowFlags, normalization_factors_with_offsets};
+use rsdeseq2::normalization::normalization_factors_with_offsets;
+use rsdeseq2::results::RowFlags;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::error::Error;

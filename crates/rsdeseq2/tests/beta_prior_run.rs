@@ -4,10 +4,10 @@
 
 use std::path::PathBuf;
 
+use crate::support::analysis_api::*;
 use rsdeseq2::design::{FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn};
 use rsdeseq2::errors::RunConflict;
 use rsdeseq2::io::{read_count_matrix_tsv, read_labeled_design_matrix_tsv};
-use rsdeseq2::prelude::*;
 
 use crate::support as common;
 

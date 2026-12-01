@@ -39,6 +39,7 @@ BRIDGE = ROOT / 'r-pkg/rsdeseq2/src/rust/src'
 CLONE_WINDOW = 10
 PLATFORM_CFG = re.compile(r'all\(\s*target_os\s*=\s*"linux"\s*,\s*target_arch\s*=\s*"x86_64"\s*\)')
 CRATE_REF = re.compile(r'\bcrate::([a-z_][a-z0-9_]*)')
+PUBLIC_FUNCTION = re.compile(r'\bpub\s+(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)')
 
 
 def integration_test_binaries() -> int:
@@ -211,7 +212,8 @@ def collect() -> dict:
         production_expect=len(re.findall(r'\.expect\(', all_code)),
         production_unreachable=len(re.findall(r'\bunreachable!', all_code)),
         include_sites=sum(len(re.findall(r'\binclude!\s*\(', t)) for t in stripped_all.values()),
-        pub_fn=sum(len(re.findall(r'\bpub\s+(?:const\s+)?(?:unsafe\s+)?fn\b', t)) for t in sources.values()),
+        pub_fn=sum(len(PUBLIC_FUNCTION.findall(t)) for t in sources.values()),
+        pub_fn_over_60=sum(len(name) > 60 for t in sources.values() for name in PUBLIC_FUNCTION.findall(t)),
         builder_fit_methods=sum(len(re.findall(r'\bpub\s+fn\s+fit(?!_type\b)[a-z0-9_]*\s*[<(]', t))
                                 for p, t in sources.items() if builder_dir in p.parents),
         integration_test_binaries=integration_test_binaries(),
@@ -231,8 +233,17 @@ def collect() -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--json', action='store_true', help='print JSON instead of a table')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--json', action='store_true', help='print JSON instead of a table')
+    output.add_argument('--public-api', action='store_true', help='list production pub fn declarations')
     args = parser.parse_args()
+    if args.public_api:
+        print('source\tline\tfunction')
+        for path, source in production_sources().items():
+            for match in PUBLIC_FUNCTION.finditer(source):
+                line = source.count('\n', 0, match.start()) + 1
+                print(f'{path.relative_to(ROOT)}\t{line}\t{match[1]}')
+        return 0
     metrics = collect()
     if args.json:
         print(json.dumps(metrics, indent=2))

@@ -1,6 +1,11 @@
 //! Full fresh-fit transport for independent native/wrapped bit comparisons.
 use super::{bits, heavy_tail::Matrix, parse_numeric_inputs as numbers};
-use rsdeseq2::{cooks::CooksRefitPlan, prelude::*};
+use rsdeseq2::cooks::{CooksRefitPlan, CooksReplacementOptions};
+use rsdeseq2::core::{Analysis, CountMatrix, DeseqBuilder, DeseqFit, RunOutput};
+use rsdeseq2::design::DesignMatrix;
+use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::options::FitType;
+use rsdeseq2::results::DeseqResults;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::error::Error;

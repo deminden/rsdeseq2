@@ -1,7 +1,8 @@
 //! Criterion benchmarks of whole pipelines on small and large synthetic fixtures.
 
 use criterion::{BenchmarkId, Criterion, SamplingMode, criterion_group, criterion_main};
-use rsdeseq2::prelude::*;
+use rsdeseq2::options::{FitType, Precision};
+use rsdeseq2::prelude::{Analysis, DeseqBuilder};
 use std::hint::black_box;
 mod support;
 

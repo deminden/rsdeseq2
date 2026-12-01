@@ -1,7 +1,11 @@
 //! Criterion benchmarks of the dispersion stages on a synthetic 512 x 16 fixture.
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use rsdeseq2::prelude::*;
+use rsdeseq2::dispersion::{
+    GeneWiseDispersionInput, GeneWiseDispersionOptions, estimate_gene_wise_dispersions_linear_mu,
+};
+use rsdeseq2::normalization::{base_mean, base_variance, normalized_counts};
+use rsdeseq2::prelude::DeseqBuilder;
 use std::hint::black_box;
 mod support;
 

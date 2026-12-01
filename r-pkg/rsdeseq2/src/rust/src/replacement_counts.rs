@@ -1,6 +1,6 @@
 //! Short-lived owned output; never contains a pointer into R storage.
 use super::{copy_counts_to_r, guard_value, output_slice, run_backend};
-use rsdeseq2::prelude::CountMatrix;
+use rsdeseq2::core::CountMatrix;
 use std::ptr;
 
 /// Opaque across the ABI. C may query/copy it, then must consume its owner slot.

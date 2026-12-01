@@ -1,5 +1,5 @@
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 #[test]
 fn samples_for_cooks_matches_model_matrix_cells() {

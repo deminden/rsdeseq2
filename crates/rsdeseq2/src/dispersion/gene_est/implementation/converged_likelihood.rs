@@ -34,9 +34,7 @@ pub(super) fn dispersion_likelihood_with_scale(
         let evaluate = match order {
             LikelihoodOrder::Value => dispersion_nb_log_likelihood_kernel_weighted,
             LikelihoodOrder::Score => dispersion_nb_log_likelihood_kernel_derivative_weighted,
-            LikelihoodOrder::Curvature => {
-                dispersion_nb_log_likelihood_kernel_second_derivative_weighted
-            }
+            LikelihoodOrder::Curvature => dispersion_nb_kernel_curvature_weighted,
         };
         return evaluate(input.counts, input.mu, log_alpha, input.weights)
             .map(|value| (value, value.abs()));

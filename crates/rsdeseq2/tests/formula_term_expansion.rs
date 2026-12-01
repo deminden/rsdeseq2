@@ -1,8 +1,8 @@
 //! Formula term expansion edge cases.
 
+use crate::support::analysis_api::*;
 use crate::support::assert_name_not_found;
 use rsdeseq2::errors::NameScope;
-use rsdeseq2::prelude::*;
 
 fn frame() -> FormulaModelFrame {
     FormulaModelFrame {

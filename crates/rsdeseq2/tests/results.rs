@@ -1,7 +1,7 @@
 //! Integration coverage grouped by workflow; shared fixtures remain in this test crate.
 
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn toy_fit(beta: Vec<f64>, beta_se: Vec<f64>, beta_converged: Vec<bool>) -> NbinomGlmFit {
     let n_genes = beta_converged.len();

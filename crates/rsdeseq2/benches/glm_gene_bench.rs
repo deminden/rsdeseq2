@@ -1,7 +1,11 @@
 //! Criterion benchmarks of the GLM stages on a synthetic 512 x 16 fixture.
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use rsdeseq2::prelude::*;
+use rsdeseq2::contrasts::ResultsContrast;
+use rsdeseq2::glm::{GlmInput, IrlsOptions, fit_fixed_dispersion_glm};
+use rsdeseq2::normalization::Offsets;
+use rsdeseq2::options::FitType;
+use rsdeseq2::prelude::{Analysis, DeseqBuilder};
 use std::hint::black_box;
 mod support;
 

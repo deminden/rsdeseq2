@@ -1,9 +1,9 @@
 //! Numerical coverage grouped by responsibility; shared fixtures stay in this test crate.
 
 use crate::support as common;
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
 use common::{assert_matrix_close_or_nan, assert_slice_close_or_nan};
-use rsdeseq2::prelude::*;
 
 fn assert_wald_likelihood_state(fit: &DeseqFit, counts: &CountMatrix) {
     let log_like = fit.log_like.as_ref().unwrap();

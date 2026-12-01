@@ -1,8 +1,8 @@
+use crate::support::analysis_api::*;
 use crate::support::run::{run_fit, run_results};
 use crate::support::two_group_design;
 use approx::assert_relative_eq;
 use rsdeseq2::errors::{CalculationLocation, ErrorKind};
-use rsdeseq2::prelude::*;
 
 #[test]
 fn normalized_counts_and_base_mean() {

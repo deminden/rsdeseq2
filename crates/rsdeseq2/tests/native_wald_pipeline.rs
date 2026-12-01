@@ -1,7 +1,7 @@
 //! Integration coverage grouped by workflow; shared fixtures remain in this test crate.
 
+use crate::support::analysis_api::*;
 use approx::assert_relative_eq;
-use rsdeseq2::prelude::*;
 
 fn two_group_design() -> DesignMatrix {
     crate::support::two_group_design(8, Some("condition_B_vs_A"))

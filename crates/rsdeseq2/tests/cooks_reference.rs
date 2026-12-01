@@ -1,7 +1,7 @@
 use crate::support as common;
 
+use crate::support::analysis_api::*;
 use common::*;
-use rsdeseq2::prelude::*;
 
 fn read_count_matrix(name: &str) -> CountMatrix {
     rsdeseq2::io::read_count_matrix_tsv(reference_file(name)).unwrap()

@@ -1,8 +1,8 @@
 use super::*;
+use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::assert_ambiguous_name;
 use crate::support::run::run_wald_replacement;
 use rsdeseq2::errors::NameScope;
-use rsdeseq2::prelude::{Analysis, MeanModel, ResultColumn};
 
 #[test]
 fn fixed_dispersion_wald_list_contrast_replacement_accepts_cleaned_positive_and_negative_aliases() {
