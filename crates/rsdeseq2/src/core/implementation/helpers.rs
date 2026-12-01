@@ -1,7 +1,7 @@
 use super::*;
 use crate::errors::{ErrorKind, missing_prerequisite, validate_matrix_shape};
 use crate::glm::beta::fit_intercept_only_glm_rows;
-use crate::glm::irls::fit_selected_irls;
+use crate::glm::irls::{fit_seeded_irls, fit_selected_irls};
 use crate::matrix::try_alloc_matrix;
 // Validate global LRT subspaces before any expensive fitting stage.
 pub(super) fn validate_lrt_designs(
@@ -143,6 +143,7 @@ pub(super) fn fit_fixed_dispersion_model(
     all_zero: &[bool],
     nonzero: &[usize],
     irls_options: IrlsOptions,
+    initial_beta: Option<&RowMajorMatrix<f64>>,
 ) -> Result<NbinomGlmFit, DeseqError> {
     if nonzero.is_empty() {
         return all_zero_glm_fit(input.counts, design);
@@ -152,6 +153,8 @@ pub(super) fn fit_fixed_dispersion_model(
         && irls_options.uses_intercept_shortcut_for_coefficients(design.n_coefficients())?
     {
         fit_intercept_only_glm_rows(input, selected)?
+    } else if let Some(initial_beta) = initial_beta {
+        fit_seeded_irls(input, design, irls_options, selected, initial_beta)?
     } else if let Some(genes) = selected {
         fit_selected_irls(input, design, irls_options, genes)?
     } else {

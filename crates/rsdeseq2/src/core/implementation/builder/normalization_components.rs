@@ -177,6 +177,7 @@ impl DeseqBuilder {
             observation_weights: input.observation_weights,
             all_zero: input.all_zero,
             dispersions: input.dispersions,
+            initial_beta: input.initial_beta,
         })?;
         let mut wald = wald_test_coefficient_with_options(
             &glm_fit,
@@ -333,6 +334,7 @@ impl DeseqBuilder {
             input.all_zero,
             &nonzero,
             self.irls_options.clone(),
+            input.initial_beta,
         )?;
         let expanded_dispersions =
             mask_all_zero_values_with_nan_rows(input.dispersions, input.all_zero)?;

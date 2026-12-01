@@ -3,6 +3,62 @@ use crate::support::analysis_api::{Analysis, MeanModel, ResultColumn};
 use crate::support::run::{run_fit, run_results, run_wald_replacement};
 
 #[test]
+fn converged_replacement_starts_from_the_previous_full_model() {
+    let original = native_wald_counts_with_zero_row();
+    let mut values = original.as_slice().to_vec();
+    values[..16].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1000, 18, 8, 14, 12, 16, 17, 11, 2000]);
+    let counts = CountMatrix::from_row_major_u32(8, 8, values).unwrap();
+    let design = two_group_design();
+    let dispersions = [0.2; 8];
+    let replacement = CooksReplacementOptions {
+        min_replicates: 4,
+        which_samples: Some(vec![false, false, false, false, false, false, false, true]),
+        ..CooksReplacementOptions::new(5.0)
+    };
+    let builder = native_wald_builder();
+    let analysis_for = |counts| {
+        Analysis::new(counts, &design)
+            .fixed_dispersion(&dispersions)
+            .precision(Precision::Converged)
+            .result(ResultColumn::Coefficient(1))
+    };
+    let output =
+        run_wald_replacement(builder.run(&analysis_for(&counts).cooks_replacement(&replacement)))
+            .unwrap();
+    assert!(output.refit_plan.refit_rows.contains(&1));
+    let warm = output.refit_fit.as_ref().unwrap();
+    assert!(warm.all_zero[0]);
+    let (cold, cold_results) = run_results(builder.run(&analysis_for(
+        &output.refit_plan.replacement.replaced_counts,
+    )))
+    .unwrap();
+
+    let iterations = |fit: &DeseqFit| fit.beta_iter.as_ref().unwrap().iter().sum::<usize>();
+    assert!(iterations(warm) < iterations(&cold));
+    for (warm, cold) in output
+        .refit_results
+        .as_ref()
+        .unwrap()
+        .rows
+        .iter()
+        .zip(&cold_results.rows)
+    {
+        for (warm, cold) in [
+            (warm.log2_fold_change, cold.log2_fold_change),
+            (warm.lfc_se, cold.lfc_se),
+            (warm.pvalue, cold.pvalue),
+        ] {
+            match (warm, cold) {
+                (Some(warm), Some(cold)) => {
+                    assert_relative_eq!(warm, cold, epsilon = 1e-14, max_relative = 1e-12)
+                }
+                _ => assert_eq!(warm, cold),
+            }
+        }
+    }
+}
+
+#[test]
 fn top_level_fit_with_results_cooks_replacement_runs_default_automatic_wald() {
     let counts = native_wald_counts_with_zero_row();
     let design = two_group_design();

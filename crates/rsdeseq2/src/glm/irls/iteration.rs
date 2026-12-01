@@ -93,16 +93,25 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     };
     let weight_row = input.rows.weights(source_gene)?;
     let dispersion = input.rows.input.dispersions[source_gene];
-    input.initial_beta.initialize(y, nf, z, beta)?;
-    fitted_mu_into(
-        input.x,
-        beta,
-        nf,
-        Some(input.options.min_mu),
-        Some(log_nf),
-        input.mean_rows,
-        mu,
-    )?;
+    let fitted_from = |beta: &[f64], mu: &mut Vec<f64>| {
+        fitted_mu_into(
+            input.x,
+            beta,
+            nf,
+            Some(input.options.min_mu),
+            Some(log_nf),
+            input.mean_rows,
+            mu,
+        )
+    };
+    let seeded =
+        input
+            .rows
+            .initialize_from_previous(source_gene, input.options.max_beta_abs, beta)?;
+    if !seeded || fitted_from(beta, mu).is_err() {
+        input.initial_beta.initialize(y, nf, z, beta)?;
+        fitted_from(beta, mu)?;
+    }
     let refine = input.options.precision == Precision::Converged;
     let likelihood = FixedDispersionLikelihood::new(
         count_row,

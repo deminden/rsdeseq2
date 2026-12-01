@@ -306,11 +306,54 @@ pub(crate) fn fit_offsets_irls_for_output(
             input,
             selection: &[],
             offset_scales: None,
+            initial_beta: None,
         },
         design,
         options,
         requirements,
     )
+}
+
+pub(crate) fn fit_seeded_irls(
+    input: GlmInput<'_>,
+    design: &DesignMatrix,
+    options: IrlsOptions,
+    genes: Option<&[usize]>,
+    initial_beta: &RowMajorMatrix<f64>,
+) -> Result<NbinomGlmFit, DeseqError> {
+    if let Offsets::PerSample(factors) = input.offsets {
+        validate_size_factor_offsets(input.counts, factors)?;
+    }
+    crate::errors::validate_matrix_shape(
+        "refit initial coefficients",
+        (input.counts.n_genes(), design.n_coefficients()),
+        (initial_beta.n_rows(), initial_beta.n_cols()),
+    )?;
+    match genes {
+        Some(genes) => fit_irls_rows(
+            IrlsRows::<true> {
+                input,
+                selection: genes,
+                offset_scales: None,
+                initial_beta: Some(initial_beta),
+            },
+            design,
+            options,
+            OutputRequirements::Inference,
+        ),
+        None => fit_irls_rows(
+            IrlsRows::<false> {
+                input,
+                selection: &[],
+                offset_scales: None,
+                initial_beta: Some(initial_beta),
+            },
+            design,
+            options,
+            OutputRequirements::Inference,
+        ),
+    }
+    .and_then(IrlsOutput::into_inference)
 }
 
 pub(crate) fn fit_selected_irls_means(
@@ -348,6 +391,7 @@ pub(crate) fn fit_selected_irls_output(
             input,
             selection: genes,
             offset_scales: None,
+            initial_beta: None,
         },
         design,
         options,
@@ -375,6 +419,7 @@ pub(crate) fn fit_irls_with_offset_scales(
                 input,
                 selection: genes,
                 offset_scales: Some(scales),
+                initial_beta: None,
             },
             design,
             options,
@@ -385,6 +430,7 @@ pub(crate) fn fit_irls_with_offset_scales(
                 input,
                 selection: &[],
                 offset_scales: Some(scales),
+                initial_beta: None,
             },
             design,
             options,
@@ -400,6 +446,7 @@ struct IrlsRows<'a, const SELECTED: bool> {
     selection: &'a [usize],
     /// Already validated positive multipliers in fit order.
     offset_scales: Option<&'a [f64]>,
+    initial_beta: Option<&'a RowMajorMatrix<f64>>,
 }
 
 impl<'a, const SELECTED: bool> IrlsRows<'a, SELECTED> {
@@ -413,6 +460,21 @@ impl<'a, const SELECTED: bool> IrlsRows<'a, SELECTED> {
 
     fn source(self, gene: usize) -> usize {
         if SELECTED { self.selection[gene] } else { gene }
+    }
+
+    fn initialize_from_previous(
+        self,
+        source_gene: usize,
+        bound: f64,
+        beta: &mut [f64],
+    ) -> Result<bool, DeseqError> {
+        let Some(previous) = self.initial_beta else {
+            return Ok(false);
+        };
+        for (beta, &previous) in beta.iter_mut().zip(previous.row(source_gene)?) {
+            *beta = previous * std::f64::consts::LN_2;
+        }
+        Ok(beta.iter().all(|value| value.abs() < bound))
     }
 
     fn factors<'scratch>(

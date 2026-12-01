@@ -61,6 +61,7 @@ pub(super) struct WaldPipelineInput<'a> {
     pub(super) base_mean: &'a [f64],
     pub(super) all_zero: &'a [bool],
     pub(super) dispersions: &'a [f64],
+    pub(super) initial_beta: Option<&'a RowMajorMatrix<f64>>,
     pub(super) coefficient: usize,
 }
 
@@ -73,6 +74,7 @@ pub(super) struct FixedDispersionGlmInput<'a> {
     pub(super) observation_weights: Option<&'a RowMajorMatrix<f64>>,
     pub(super) all_zero: &'a [bool],
     pub(super) dispersions: &'a [f64],
+    pub(super) initial_beta: Option<&'a RowMajorMatrix<f64>>,
 }
 
 impl<'a> FixedDispersionGlmInput<'a> {

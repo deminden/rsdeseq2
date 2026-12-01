@@ -10,6 +10,7 @@ pub(super) struct ModelTest<'a> {
     pub target: &'a ResolvedTarget<'a>,
     pub all_zero: Option<&'a [bool]>,
     pub cooks_factor: Option<FactorLevelContrast<'a>>,
+    pub initial_beta: Option<&'a RowMajorMatrix<f64>>,
 }
 
 impl DeseqBuilder {
@@ -48,6 +49,7 @@ impl DeseqBuilder {
             observation_weights: fit.observation_weights.as_ref(),
             all_zero: &fit.all_zero,
             dispersions,
+            initial_beta: tests.initial_beta,
         };
         let results = match reduced {
             Some(reduced_design) => {
@@ -98,6 +100,7 @@ impl DeseqBuilder {
                     base_mean,
                     all_zero: model.all_zero,
                     dispersions: model.dispersions,
+                    initial_beta: model.initial_beta,
                     coefficient: *coefficient,
                 })
             }
@@ -142,6 +145,7 @@ impl DeseqBuilder {
             model.all_zero,
             &nonzero,
             self.irls_options.clone(),
+            model.initial_beta,
         )?;
         let reduced_fit = fit_fixed_dispersion_model(
             model.glm_input(),
@@ -149,6 +153,7 @@ impl DeseqBuilder {
             model.all_zero,
             &nonzero,
             self.irls_options.clone(),
+            None,
         )?;
         let expanded_dispersions =
             mask_all_zero_values_with_nan_rows(model.dispersions, model.all_zero)?;

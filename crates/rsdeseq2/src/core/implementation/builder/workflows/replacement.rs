@@ -23,6 +23,7 @@ impl DeseqBuilder {
                 target: &target,
                 all_zero: target.original_all_zero(),
                 cooks_factor: target.factor(),
+                initial_beta: None,
             },
             dispersions,
         )?;
@@ -42,11 +43,17 @@ impl DeseqBuilder {
                 ..data
             };
             let all_zero = target.all_zero_for(refit_data.counts)?;
+            let initial_beta = if self.irls_options.precision == crate::Precision::Converged {
+                original_fit.beta.as_ref()
+            } else {
+                None
+            };
             let tests = ModelTest {
                 data: refit_data,
                 target: &target,
                 all_zero: all_zero.as_deref(),
                 cooks_factor: target.factor(),
+                initial_beta,
             };
             let (fit, results) = match dispersions {
                 ResultDispersions::Estimated { .. } => {

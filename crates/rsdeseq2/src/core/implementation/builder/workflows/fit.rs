@@ -106,6 +106,7 @@ impl DeseqBuilder {
                 target: &target,
                 all_zero: target.original_all_zero(),
                 cooks_factor: target.factor(),
+                initial_beta: None,
             },
             dispersions,
         )?;

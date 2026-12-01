@@ -265,6 +265,7 @@ impl DeseqBuilder {
             observation_weights: fit.observation_weights.as_ref(),
             all_zero: &fit.all_zero,
             dispersions,
+            initial_beta: None,
         };
         let FixedDispersionGlmOutput {
             glm_fit: mle,
