@@ -96,9 +96,9 @@ fn top_level_fit_with_results_cooks_replacement_runs_default_automatic_wald() {
         formula_offset_output.refit_plan,
         explicit_offset_output.refit_plan
     );
-    assert_eq!(
-        formula_offset_output.original_fit.normalization_factors,
-        Some(normalization_factors.clone())
+    assert!(
+        matches!(formula_offset_output.original_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_wald_fit_state_matches(
         &formula_offset_output.original_fit,

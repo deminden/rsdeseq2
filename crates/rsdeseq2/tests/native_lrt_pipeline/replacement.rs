@@ -477,9 +477,9 @@ fn top_level_fit_lrt_with_results_cooks_replacement_runs_default_automatic_lrt()
         formula_offset_output.refit_plan,
         explicit_offset_output.refit_plan
     );
-    assert_eq!(
-        formula_offset_output.original_fit.normalization_factors,
-        Some(normalization_factors)
+    assert!(
+        matches!(formula_offset_output.original_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_lrt_fit_state_matches(
         &formula_offset_output.original_fit,

@@ -120,9 +120,9 @@ fn top_level_results_contrast_request_routes_character_list_and_numeric_forms() 
         &Analysis::formula(&counts, "~ condition + offset(exposure)"),
     ))
     .unwrap();
-    assert_eq!(
-        formula_offset_fit.normalization_factors,
-        Some(normalization_factors)
+    assert!(
+        matches!(formula_offset_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_wald_fit_state_matches(
         &formula_offset_fit,
@@ -670,9 +670,9 @@ fn top_level_formula_contrast_replacement_uses_formula_derived_factor_metadata()
     let CooksReplacementTestOutput::Wald(formula_offset_output) = formula_offset_output else {
         panic!("formula-offset formula-derived contrast replacement should route to Wald");
     };
-    assert_eq!(
-        formula_offset_output.original_fit.normalization_factors,
-        Some(normalization_factors.clone())
+    assert!(
+        matches!(formula_offset_output.original_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_wald_fit_state_matches(
         &formula_offset_output.original_fit,

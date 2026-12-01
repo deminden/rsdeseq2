@@ -20,9 +20,9 @@ baseline for the migration.
 
 Use the existing typed normalization inputs and `Offsets` view. Share
 normalized values across downstream stages. When offsets are supplied per
-sample, keep them in that representation throughout fitting. Preserve
-explicit normalization-factor output where the current formula API exposes
-it. A later boundary change can give that output a view.
+sample, keep them in that representation throughout fitting and in the
+returned fit. Formula offsets on per-sample factors use one effective
+factor per sample. Borrow either representation through `DeseqFit::offsets()`.
 
 The `SizeFactors` stop returns after Normalized. `GeneWise`, `Trend` and
 `Map` stop at the corresponding checkpoint within Dispersions and keep

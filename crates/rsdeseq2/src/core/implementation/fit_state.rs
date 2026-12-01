@@ -19,7 +19,7 @@ pub struct DeseqFit {
     /// and R-cleaned alias behavior without asking callers to repeat the same
     /// metadata for later result or replacement/refit requests.
     pub model_frame: Option<FormulaModelFrame>,
-    /// Estimated or supplied size factors.
+    /// Effective per-sample size factors, with any formula offsets folded in.
     pub size_factors: Vec<f64>,
     /// Optional gene/sample normalization factors.
     pub normalization_factors: Option<RowMajorMatrix<f64>>,
@@ -161,9 +161,10 @@ pub struct DeseqBuilder {
 }
 
 impl DeseqFit {
-    /// The fit's normalization offsets: its normalization factors when it has
-    /// them, its size factors otherwise.
-    pub(super) fn offsets(&self) -> Offsets<'_> {
+    /// Borrow the effective offsets used by the fit.
+    ///
+    /// Formula offsets on per-sample size factors remain per-sample.
+    pub fn offsets(&self) -> Offsets<'_> {
         match &self.normalization_factors {
             Some(factors) => Offsets::PerCell(factors),
             None => Offsets::PerSample(&self.size_factors),

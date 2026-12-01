@@ -86,9 +86,9 @@ fn top_level_lrt_formula_contrast_request_uses_cleaned_stored_model_frame_factor
         ),
     )
     .unwrap();
-    assert_eq!(
-        formula_offset_fit.normalization_factors,
-        Some(normalization_factors.clone())
+    assert!(
+        matches!(formula_offset_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_lrt_fit_state_matches(
         &formula_offset_fit,
@@ -179,11 +179,9 @@ fn top_level_lrt_formula_contrast_request_uses_cleaned_stored_model_frame_factor
                 && prerequisite == "stored formula model-frame metadata; use lrt_results_factor_level_contrast when supplying explicit sample levels"
     );
     assert_eq!(formula_replacement.results, explicit_replacement.results);
-    assert_eq!(
-        formula_offset_replacement
-            .original_fit
-            .normalization_factors,
-        Some(normalization_factors)
+    assert!(
+        matches!(formula_offset_replacement.original_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_lrt_fit_state_matches(
         &formula_offset_replacement.original_fit,

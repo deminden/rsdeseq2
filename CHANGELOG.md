@@ -12,6 +12,9 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - R's `results(logProbabilities = TRUE)` includes natural log p-values
   and adjusted p-values for Wald, Student t, and likelihood-ratio tests.
   The log columns retain the ordering of p-values that underflow.
+- Formula fits with per-sample normalization keep the effective size
+  factors in one vector. Use `DeseqFit::offsets()` to borrow either the
+  vector or supplied per-gene normalization factors.
 
 ## 0.7.0
 

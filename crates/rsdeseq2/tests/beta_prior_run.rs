@@ -197,8 +197,9 @@ fn formula_sample_offsets_match_cell_factors_at_early_stage_and_beta_prior() {
         let sample = by_sample.run(&sample_request).unwrap();
         let cell = by_cell.run(&cell_request).unwrap();
         let fit = sample.fit();
-        assert_eq!(fit.size_factors, vec![1.0; counts.n_samples()]);
-        assert_eq!(fit.normalization_factors.as_ref(), Some(&effective));
+        assert!(matches!(fit.offsets(), Offsets::PerSample(factors)
+            if factors == effective.row(0).unwrap()));
+        assert!(fit.normalization_factors.is_none());
         assert_eq!(fit.base_mean, cell.fit().base_mean);
         assert_eq!(fit.base_var, cell.fit().base_var);
         let as_bits = |values: Option<&[f64]>| {

@@ -63,9 +63,9 @@ fn top_level_lrt_formula_helpers_build_full_and_reduced_designs() {
             .run(&Analysis::formula(&counts, "~ condition + offset(exposure)").lrt_formula("~ 1")),
     )
     .unwrap();
-    assert_eq!(
-        formula_offset_fit.normalization_factors,
-        Some(normalization_factors.clone())
+    assert!(
+        matches!(formula_offset_fit.offsets(), Offsets::PerSample(factors)
+        if factors == normalization_factors.row(0).unwrap())
     );
     assert_lrt_fit_state_matches(
         &formula_offset_fit,

@@ -243,10 +243,9 @@ fn formula_offsets_use_effective_factors_without_dividing_by_tiny_base_factors()
     )
     .unwrap();
     assert_eq!(actual.rows, expected.rows);
-    assert_eq!(fit.normalization_factors.as_ref(), Some(&factors));
-    // Complete formula workflows consume sample scales into the effective
-    // matrix, matching wrapped fits. Explicit matrix inputs retain their
-    // supplied sample-scale metadata even though the matrix takes precedence.
-    assert_eq!(fit.size_factors, vec![1.; 6]);
+    assert!(matches!(fit.offsets(), Offsets::PerSample(effective)
+        if effective == factors.row(0).unwrap()));
+    // Explicit matrix inputs retain their supplied size-factor metadata.
+    assert_eq!(matrix_fit.normalization_factors.as_ref(), Some(&factors));
     assert_eq!(matrix_fit.size_factors, vec![1e-310; 6]);
 }
