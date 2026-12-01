@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural metrics tracked by docs/reports/hardening-progress.md.
+"""Measure repository structure for the development checks.
 
 All counts are static and dependency-free, so they are reproducible from any
 checkout. They are trend indicators, not proofs: the parser strips comments,

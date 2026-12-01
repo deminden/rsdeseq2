@@ -1,8 +1,8 @@
 # Hardening baseline: 0.5.0
 
 Measured on 2026-11-17 from source commit `ede9157` (the 0.5.0 tree) before any
-hardening change. Later phases report against these numbers in the
-[hardening progress report](hardening-progress.md).
+hardening change. Later phases report against these numbers.
+[Archived hardening report](https://github.com/deminden/rsdeseq2/blob/98c8ac95b1a5bdcdf9154bb09191a9cc921458ad/docs/reports/hardening-progress.md)
 
 ## Environment
 

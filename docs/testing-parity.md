@@ -1,12 +1,17 @@
 # Testing and numerical parity
 
 Independent original R references check accuracy, and separate standalone and
-wrapped runs check interface equality. The [0.6.0 development report](reports/hardening-progress.md)
-records provenance for the local checks.
+wrapped runs check interface equality.
 
 <a id="ci-status"></a>
 
 ## Validation status
+
+The 0.7.0 precision baseline records the Portable comparison across eleven
+frozen GTEx contrasts and the paired single-worker timings.
+[0.7.0 precision baseline](reports/precision-baseline-0.7.0.md)
+
+### Historical 0.6.0 acceptance
 
 The local 0.6.0 acceptance run checked source revision `a0808b2`.
 
@@ -20,8 +25,9 @@ The local 0.6.0 acceptance run checked source revision `a0808b2`.
 | Rust source archives | Four archives reproduced byte for byte and passed 226 offline library tests |
 
 The R 4.6.2 package check reported the Rust runtime's `_abort` import.
-R 4.5.3 reported `Status: OK`. The [acceptance report](reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
-records the checked artifacts and exact interface comparisons.
+R 4.5.3 reported `Status: OK`. The archived acceptance report records the
+checked artifacts and exact interface comparisons.
+[0.6.0 acceptance report](https://github.com/deminden/rsdeseq2/blob/98c8ac95b1a5bdcdf9154bb09191a9cc921458ad/docs/reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
 
 The [release procedure](release.md#ci-and-artifact-binding) defines the
 hosted gates for publication. Native Intel macOS and Windows x64 runtime

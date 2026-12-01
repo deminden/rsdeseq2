@@ -11,7 +11,7 @@ These guides describe the 0.7.0 source and its supported behavior.
 | Review precision, speed and memory | [Current validation](testing-parity.md#ci-status), [0.7.0 precision baseline](reports/precision-baseline-0.7.0.md), [benchmark procedure](benchmarks.md) |
 | Reproduce data and independent references | [Reproducibility](reproducibility.md) |
 | Run tests or review validation | [Testing and parity](testing-parity.md) |
-| Read development history | [Hardening progress](reports/hardening-progress.md), [0.5.0 baseline](reports/baseline-0.5.0.md), [GTEx comparison](reports/gtex-native-wald-benchmark.md) |
+| Read project and development status | [Current state](current-state.md), [0.5.0 baseline](reports/baseline-0.5.0.md), [Historical GTEx comparison](reports/gtex-native-wald-benchmark.md) |
 | Change or package the code | [Development](development.md), [release procedure](release.md), [0.7.0 notes](releases/0.7.0.md) |
 | Plan the next release | [0.8.0 plan](plans/0.8.0.md) |
 

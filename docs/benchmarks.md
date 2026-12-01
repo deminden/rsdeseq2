@@ -1,9 +1,10 @@
 # Benchmark procedure
 
-The [0.6.0 acceptance report](reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
-records the current eleven-contrast GTEx replay and paired Rust timings.
-The [earlier DESeq2 comparison](reports/gtex-native-wald-benchmark.md)
-preserves its own binary and environment provenance.
+The 0.7.0 precision baseline records the eleven-contrast GTEx replay and
+paired single-worker timings. The historical comparison preserves its
+original binary and environment provenance.
+[0.7.0 baseline](reports/precision-baseline-0.7.0.md)
+· [Historical comparison](reports/gtex-native-wald-benchmark.md)
 
 ## Full quantification
 
