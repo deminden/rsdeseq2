@@ -107,3 +107,25 @@ accumulation unchanged. A gene with unique counts skips the cache.
 The count assignment and values belong to the solve, so neither the
 ordering nor the cache contents depend on the worker count. Retain the
 scalar evaluation when the optional cache allocation fails.
+
+## Extending the finite recurrence
+
+For a fixed inverse dispersion and family, retain the two-word
+accumulator as the integer recurrence advances. When asked for a count
+within the finite-recurrence cutoff, advance only through the terms
+introduced by that count. Save the rounded prefix at every step so
+later requests can read smaller counts without subtracting two prefixes.
+The sample that first requests a count can appear anywhere in the input.
+
+Do not continue from a rounded prefix. Extend the original accumulator
+with the same term and residual operations used by scalar evaluation.
+Return the same non-finite value from the first non-finite term or sum.
+Apply the small-shape log-gamma product correction to the requested count
+where the scalar recurrence would apply it. Reset all prefix lengths
+when the inverse dispersion changes. Requests beyond the cutoff still
+use the scalar asymptotic expression and its existing head correction.
+
+The accumulation over samples keeps the original sample order. In
+addition to the oracle checks above, require bitwise agreement with
+independent scalar evaluations for increasing, decreasing and repeated
+counts on either side of the recurrence cutoff.
