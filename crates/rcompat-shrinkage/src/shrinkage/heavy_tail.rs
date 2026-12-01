@@ -11,6 +11,7 @@ mod density;
 mod fit;
 mod grid;
 mod negative_binomial;
+mod posterior_newton;
 mod prior;
 mod random;
 mod regression;

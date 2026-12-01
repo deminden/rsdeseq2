@@ -9,7 +9,7 @@ use super::{
 use crate::errors::{PosteriorArray, PosteriorArrayAxis, scoped_invalid_options};
 use crate::numeric::math::ProfileMath;
 use crate::{
-    Error,
+    Error, Precision,
     matrix::{MatrixView, RowMajorMatrix},
     probability::normal_upper_tail,
     shrinkage::svalues,
@@ -76,6 +76,8 @@ pub struct NegativeBinomialPosteriorInput<'a> {
 #[derive(Clone, Debug)]
 /// Options of an `apeglm`-style negative-binomial posterior fit.
 pub struct NegativeBinomialPosteriorOptions {
+    /// Convergence target for the negative-binomial posterior mode.
+    pub precision: Precision,
     /// The Cauchy coefficient prior (scale adapted when `mle` is supplied).
     pub prior: CauchyCoefficientPrior,
     /// Coefficient whose sign and threshold probabilities are reported.
@@ -102,6 +104,7 @@ pub struct NegativeBinomialPosteriorOptions {
 impl Default for NegativeBinomialPosteriorOptions {
     fn default() -> Self {
         Self {
+            precision: Precision::Compatible,
             prior: Default::default(),
             coefficient: None,
             threshold: None,
@@ -624,23 +627,45 @@ impl<'a> RowLikelihood<'a> {
                 if optimization.convergence < 0 {
                     warnings.primary.push(optimization.message.clone());
                 }
-                let opposite_start_disagrees = if options.check_opposite_start {
+                let second = if options.check_opposite_start {
                     let second = optimize(row, initial.into_iter().map(|v| -v).collect())?;
                     if second.convergence < 0 {
                         warnings.opposite.push(second.message.clone());
                     }
+                    Some(second)
+                } else {
+                    None
+                };
+                let opposite_start_disagrees = second.as_ref().is_some_and(|second| {
                     optimization
                         .par
                         .iter()
-                        .zip(second.par)
+                        .zip(&second.par)
                         .any(|(a, b)| (a - b).abs() > 0.01)
-                } else {
-                    false
-                };
+                });
                 let refined = !options.map_only
                     && (optimization.convergence != 0 || opposite_start_disagrees);
                 if refined {
                     optimization = refine(row, optimization.par, options)?;
+                }
+                if options.precision == Precision::Converged {
+                    let bounds = if refined
+                        && matches!(
+                            options.refinement.method,
+                            super::compiled_refinement::NegativeBinomialRefinementMethod::Lbfgsb
+                        ) {
+                        regression::RegressionOptimizer::r_bounds(
+                            "L-BFGS-B",
+                            options.refinement.bounds.as_deref().unwrap_or_default(),
+                        )
+                    } else {
+                        (f64::NEG_INFINITY, f64::INFINITY)
+                    };
+                    optimization = row.polish_posterior_candidates(
+                        optimization,
+                        second.filter(|_| opposite_start_disagrees),
+                        bounds,
+                    )?;
                 }
                 return Ok(MapFit {
                     optimization,
@@ -675,7 +700,17 @@ impl<'a> RowLikelihood<'a> {
                     };
                     start[0] = if mean == 0.0 { 0.0 } else { mean.ln_p() };
                 }
-                regression::optimize_nb_r(row, config, start)?
+                let optimization = regression::optimize_nb_r(row, config, start)?;
+                if options.precision == Precision::Converged {
+                    let bounds = if config.optimizer == regression::RegressionOptimizer::Lbfgsb {
+                        config.bounds
+                    } else {
+                        (f64::NEG_INFINITY, f64::INFINITY)
+                    };
+                    row.polish_posterior_candidates(optimization, None, bounds)?
+                } else {
+                    optimization
+                }
             }
         };
         Ok(MapFit {
@@ -730,6 +765,12 @@ fn fit_laplace(
 ) -> Result<LaplaceFit, Error> {
     let result = &mut map.optimization;
     let covariance = match likelihood {
+        RowLikelihood::CompiledNegativeBinomial(row)
+        | RowLikelihood::NegativeBinomialRegression(row, _)
+            if options.precision == Precision::Converged =>
+        {
+            invert_finite_hessian(row.posterior_hessian(&result.par)?)?
+        }
         RowLikelihood::General(general) => {
             let hessian = general.hessian(&result.par, options.hessian_step)?;
             if let Some(error) = general.take_error() {

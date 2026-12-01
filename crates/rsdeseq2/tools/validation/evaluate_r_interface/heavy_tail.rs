@@ -1,7 +1,7 @@
 //! Primitive conformance transport for standalone Cauchy/NB posterior batches.
 use super::{bits, parse_numeric_input as number, parse_numeric_inputs as numbers};
 use rsdeseq2::{
-    DeseqError,
+    DeseqError, Precision,
     matrix::{MatrixOrder, MatrixView},
     shrinkage::{
         CauchyCoefficientPrior, CoefficientMle, CoefficientScale, NegativeBinomialPosterior,
@@ -59,6 +59,13 @@ pub struct Case {
     pub rng_state: Option<Vec<String>>,
 }
 pub fn run(c: &Case) -> Result<NegativeBinomialPosterior, Box<dyn Error>> {
+    run_with_precision(c, Precision::Compatible)
+}
+
+pub fn run_with_precision(
+    c: &Case,
+    precision: Precision,
+) -> Result<NegativeBinomialPosterior, Box<dyn Error>> {
     let y = numbers(&c.counts.values)?;
     let x = numbers(&c.design.values)?;
     let d = numbers(&c.dispersions)?;
@@ -72,6 +79,7 @@ pub fn run(c: &Case) -> Result<NegativeBinomialPosterior, Box<dyn Error>> {
     let weights = c.weights.as_ref().map(|m| numbers(&m.values)).transpose()?;
     let mle = c.mle.as_ref().map(|m| numbers(&m.values)).transpose()?;
     let options = NegativeBinomialPosteriorOptions {
+        precision,
         prior: CauchyCoefficientPrior {
             nuisance: c.nuisance.clone(),
             scale: number(&c.scale)?,

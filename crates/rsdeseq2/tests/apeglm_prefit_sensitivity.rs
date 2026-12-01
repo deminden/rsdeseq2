@@ -104,3 +104,85 @@ fn sensitive_gtex_prefits_and_refined_posteriors_match_original_apeglm() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+#[test]
+fn converged_negative_binomial_posteriors_match_the_independent_oracle() {
+    use rsdeseq2::Precision;
+
+    let report = std::env::var_os("RSDESEQ2_REPORT_APEGLM_PRECISION").is_some();
+    let fixture = include_str!("data/converged_apeglm_oracle.tsv");
+    let captures = [
+        include_str!("data/cauchy_posterior_r462.json"),
+        include_str!("data/gtex_apeglm_prefit_r462.json"),
+    ];
+    let mut failures = Vec::new();
+    for capture in captures {
+        let capture: serde_json::Value = serde_json::from_str(capture).unwrap();
+        for case in capture["cases"].as_array().unwrap() {
+            let input: heavy_tail::Case = serde_json::from_value(case.clone()).unwrap();
+            let lines = fixture.lines().skip(1).filter_map(|line| {
+                let columns = line.split('\t').collect::<Vec<_>>();
+                (columns[0] == input.name).then_some((line, columns))
+            });
+            let mut lines = lines.peekable();
+            if lines.peek().is_none() {
+                continue;
+            }
+            let output = heavy_tail::run_with_precision(&input, Precision::Converged).unwrap();
+            let compatible = report.then(|| heavy_tail::run(&input).unwrap());
+            for (line, columns) in lines {
+                let row = columns[1].parse::<usize>().unwrap();
+                let coefficient = columns[3].parse::<usize>().unwrap();
+                let actual = *output.mode.get(row, coefficient).unwrap();
+                let expected = columns[4].parse::<f64>().unwrap();
+                let expected_sd = columns[5].parse::<f64>().unwrap();
+                let sd = output
+                    .standard_deviation
+                    .as_ref()
+                    .map(|matrix| *matrix.get(row, coefficient).unwrap());
+                let mode_tolerance = if expected == 0.0 {
+                    8.0 * f64::EPSILON
+                } else {
+                    1e-10 * expected.abs()
+                };
+                if !actual.is_finite()
+                    || (actual - expected).abs() > mode_tolerance
+                    || sd.is_some_and(|sd| {
+                        !sd.is_finite() || (sd - expected_sd).abs() > 1e-10 * expected_sd
+                    })
+                    || output.diagnostics[row].convergence != Some(0)
+                {
+                    failures.push(format!(
+                        "{line}: mode {actual:.17e}, sd {sd:?}, convergence {:?}",
+                        output.diagnostics[row].convergence
+                    ));
+                }
+                if let Some(compatible) = &compatible {
+                    let before = compatible.mode.get(row, coefficient).unwrap();
+                    let index = row + coefficient * input.counts.rows;
+                    let r_mode = case["mode"][index].as_str().unwrap();
+                    let r_mode = parse_numeric_input(r_mode).unwrap();
+                    let old_sd = compatible
+                        .standard_deviation
+                        .as_ref()
+                        .map(|matrix| *matrix.get(row, coefficient).unwrap());
+                    let r_sd = case["sd"]
+                        .get(index)
+                        .and_then(serde_json::Value::as_str)
+                        .and_then(|value| parse_numeric_input(value).ok());
+                    println!(
+                        "apeglm\t{line}\t{before:.17e}\t{actual:.17e}\t{r_mode:.17e}\t{}\t{}\t{}",
+                        metric_number(old_sd),
+                        metric_number(sd),
+                        metric_number(r_sd)
+                    );
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn metric_number(value: Option<f64>) -> String {
+    value.map_or_else(|| "NA".into(), |value| format!("{value:.17e}"))
+}
