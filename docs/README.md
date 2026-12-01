@@ -1,6 +1,6 @@
 # Documentation
 
-These guides describe the 0.7.0 source and its supported behavior.
+These guides describe the 0.8.0 development version and its supported behavior.
 
 | Task | Guide |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides describe the 0.7.0 source and its supported behavior.
 | Reproduce data and independent references | [Reproducibility](reproducibility.md) |
 | Run tests or review validation | [Testing and parity](testing-parity.md) |
 | Read project and development status | [Current state](current-state.md), [0.5.0 baseline](reports/baseline-0.5.0.md), [Historical GTEx comparison](reports/gtex-native-wald-benchmark.md) |
-| Change or package the code | [Development](development.md), [release procedure](release.md), [0.7.0 notes](releases/0.7.0.md) |
+| Change or package the code | [Development](development.md), [release procedure](release.md), [0.8.0 notes](releases/0.8.0.md) |
 | Plan the next release | [0.8.0 plan](plans/0.8.0.md) |
 
 `data/` contains the raw evidence used by these guides and active validation

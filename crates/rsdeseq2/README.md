@@ -4,20 +4,20 @@ Run DESeq2-compatible RNA-seq differential expression in Rust. Use the crate
 in your application or run the standalone command-line tool. Both run without
 R or DESeq2.
 
-In a single-worker benchmark on an Apple M5, the 0.6.0 CLI ran **4× as fast as
-DESeq2** and used **86% less peak RAM** for an end-to-end analysis of 56,200
-genes across 61 GTEx samples. [Benchmark details][benchmark]
+Compatible mode uses DESeq2 1.54.0 as its reference. Converged mode is
+available for fits that meet tighter numerical convergence criteria.
+[Validation and performance][benchmark]
 
 ## Install
 
-The 0.7.0 release requires **Rust 1.96.0 or newer**.
+The crate requires **Rust 1.96.0 or newer**.
 
 ```sh
 # Add the library to your Rust project.
-cargo add rsdeseq2@0.7.0
+cargo add rsdeseq2
 
 # Install the standalone command.
-cargo install rsdeseq2 --version 0.7.0 --locked
+cargo install rsdeseq2 --locked
 ```
 
 Building from a checkout? Follow the [source installation instructions][source-install].

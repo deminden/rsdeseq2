@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "rcompat-formula"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rcompat-collate",
  "rcompat-numeric",
@@ -757,7 +757,7 @@ checksum = "242a0ea0fc186cafd47b36676c3f6393a81683463174decd0163a9ceefa4d94b"
 
 [[package]]
 name = "rcompat-numeric"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "approx",
  "libm",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "rcompat-shrinkage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libm",
  "rcompat-formula",
@@ -807,7 +807,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "rsdeseq2"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "approx",
  "clap",

@@ -9,11 +9,11 @@ The CLI and Rust library run without R or DESeq2.
 In two paired single-worker runs on an Apple M5, the rsdeseq2 0.7.0 CLI ran
 **4.4× as fast as DESeq2** and used **85% less peak RAM** for a differential
 expression analysis of 56,200 genes across 61 GTEx samples.
-[Benchmark details](#single-worker-benchmark)
+[0.7.0 benchmark measurements](docs/reports/precision-baseline-0.7.0.md#release-measurements)
 
 ## Installation
 
-The steps below build **0.7.0** from this repository. You’ll need
+The steps below build the **0.8.0 development version**. You’ll need
 **Rust 1.96.0 or newer** with Cargo. For published versions, see
 [crates.io](https://crates.io/crates/rsdeseq2) and
 [GitHub Releases](https://github.com/deminden/rsdeseq2/releases).
@@ -179,7 +179,7 @@ fitting and writing results. All result files matched byte for byte.
 
 ## Documentation
 
-- [0.7.0 release notes](docs/releases/0.7.0.md)
+- [0.8.0 development notes](docs/releases/0.8.0.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)
