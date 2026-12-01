@@ -14,7 +14,7 @@ fn converged_dispersion_preserves_the_score_near_the_poisson_limit() {
         prior: None,
         weights: None,
         weight_threshold: 0.0,
-        prepared_cox: None,
+        prepared_cox: CoxReidPreparation::default(),
         count_cache: None,
     };
     let log_alpha = -25.0;
@@ -102,7 +102,7 @@ fn map_gain_recovery_prefers_a_shorter_step_across_the_optimum() {
         }),
         weights: None,
         weight_threshold: 0.0,
-        prepared_cox: None,
+        prepared_cox: CoxReidPreparation::default(),
         count_cache: None,
     };
     let start = -2.5;

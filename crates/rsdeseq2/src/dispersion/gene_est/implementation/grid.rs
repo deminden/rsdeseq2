@@ -33,7 +33,8 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
     }
     let max_disp = max_dispersion(options, n_samples);
     validate_dispersion_bounds(options.min_disp, max_disp)?;
-    let prepared_cox = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
+    let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
+    let subset = prepare_weighted_cox_reid_subset(design, weights, options);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
         counts,
@@ -43,7 +44,10 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
         prior,
         weights,
         weight_threshold: options.weight_threshold,
-        prepared_cox: prepared_cox.as_deref(),
+        prepared_cox: CoxReidPreparation {
+            products: products.as_deref(),
+            subset: subset.as_ref(),
+        },
         count_cache: None,
     };
     let min_log = options.min_disp.ln_p();

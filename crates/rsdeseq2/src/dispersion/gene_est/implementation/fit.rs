@@ -81,7 +81,7 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
                     prior: None,
                     weights,
                     weight_threshold: options.weight_threshold,
-                    prepared_cox: None,
+                    prepared_cox: CoxReidPreparation::default(),
                     count_cache: None,
                 },
                 dispersion.ln_p(),
@@ -190,7 +190,7 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) prior: Option<DispersionPrior>,
     pub(super) weights: Option<&'a [f64]>,
     pub(super) weight_threshold: f64,
-    pub(super) prepared_cox: Option<&'a PreparedCoxReidDesign>,
+    pub(super) prepared_cox: CoxReidPreparation<'a>,
     pub(super) count_cache: Option<&'a std::cell::RefCell<super::count_cache::CountCache>>,
 }
 
@@ -290,7 +290,8 @@ fn solve_dispersion<T>(
         ));
     }
 
-    let prepared_cox = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
+    let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
+    let subset = prepare_weighted_cox_reid_subset(design, weights, options);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
         counts,
@@ -300,7 +301,10 @@ fn solve_dispersion<T>(
         prior,
         weights,
         weight_threshold: options.weight_threshold,
-        prepared_cox: prepared_cox.as_deref(),
+        prepared_cox: CoxReidPreparation {
+            products: products.as_deref(),
+            subset: subset.as_ref(),
+        },
         count_cache: None,
     };
     let estimate = if options.precision == Precision::Converged {

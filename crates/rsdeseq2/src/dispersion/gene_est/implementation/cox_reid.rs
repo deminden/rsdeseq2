@@ -2,9 +2,48 @@ use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::matrix::{try_alloc_matrix, try_zero_matrix};
 use crate::numeric::math::ProfileMath;
+use std::cell::RefCell;
+
+#[cfg(test)]
+mod tests;
 // Fixed design products for the unweighted optimizer path. Products are
 // checked at their original evaluation point, after the mean/weight checks.
-pub(super) type PreparedCoxReidDesign = crate::design::SharedDesignProducts;
+type PreparedCoxReidDesign = crate::design::SharedDesignProducts;
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct CoxReidPreparation<'a> {
+    pub(super) products: Option<&'a PreparedCoxReidDesign>,
+    pub(super) subset: Option<&'a CoxReidSubset>,
+}
+
+pub(super) struct CoxReidSubset {
+    samples: Vec<usize>,
+    columns: Vec<usize>,
+    active_columns: RefCell<Vec<(usize, f64)>>,
+}
+
+pub(super) fn prepare_weighted_cox_reid_subset(
+    design: Option<&DesignMatrix>,
+    weights: Option<&[f64]>,
+    options: GeneWiseDispersionOptions,
+) -> Option<CoxReidSubset> {
+    if !options.use_cox_reid {
+        return None;
+    }
+    let design = design?;
+    let weights = weights?;
+    validate_observation_weight_slice(Some(weights), design.n_samples(), "Cox-Reid weights")
+        .ok()?;
+    let samples =
+        cox_reid_sample_indices(Some(weights), design.n_samples(), options.weight_threshold);
+    let columns = cox_reid_column_indices(design, &samples).ok()?;
+    let active_columns = try_alloc_matrix(columns.len(), 1, "Cox-Reid active columns").ok()?;
+    Some(CoxReidSubset {
+        samples,
+        columns,
+        active_columns: RefCell::new(active_columns),
+    })
+}
 
 pub(super) fn prepare_unweighted_cox_reid_design(
     design: Option<&DesignMatrix>,
@@ -90,7 +129,7 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold(
         log_alpha,
         weights,
         weight_threshold,
-        None,
+        CoxReidPreparation::default(),
     )
 }
 
@@ -100,7 +139,7 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
     log_alpha: f64,
     weights: Option<&[f64]>,
     weight_threshold: f64,
-    prepared: Option<&PreparedCoxReidDesign>,
+    prepared: CoxReidPreparation<'_>,
 ) -> Result<f64, DeseqError> {
     if design.n_samples() != mu.len() {
         return Err(invalid_dimensions(
@@ -245,7 +284,7 @@ pub(super) fn cox_reid_weighted_design_matrices_prepared(
     weights: Option<&[f64]>,
     weight_threshold: f64,
     order: CoxReidMatrixOrder,
-    prepared: Option<&PreparedCoxReidDesign>,
+    prepared: CoxReidPreparation<'_>,
 ) -> Result<CoxReidDesignMatrices, DeseqError> {
     match order {
         CoxReidMatrixOrder::Value => cox_reid_design_matrices_impl::<false, false>(
@@ -284,7 +323,7 @@ pub(super) fn cox_reid_design_matrices_impl<
     alpha: f64,
     weights: Option<&[f64]>,
     weight_threshold: f64,
-    prepared: Option<&PreparedCoxReidDesign>,
+    prepared: CoxReidPreparation<'_>,
 ) -> Result<CoxReidDesignMatrices, DeseqError> {
     if design.n_samples() != mu.len() {
         return Err(invalid_dimensions(
@@ -302,9 +341,19 @@ pub(super) fn cox_reid_design_matrices_impl<
     }
     validate_observation_weight_slice(weights, mu.len(), "Cox-Reid weights")?;
     validate_weight_threshold(weight_threshold, "Cox-Reid weight threshold")?;
-    if let Some(prepared) = prepared {
+    if let Some(products) = prepared.products {
         return cox_reid_prepared_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
-            design, mu, alpha, prepared,
+            design, mu, alpha, products,
+        );
+    }
+    if let Some(subset) = prepared.subset {
+        return cox_reid_selected_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
+            design,
+            mu,
+            alpha,
+            &subset.samples,
+            &subset.columns,
+            &mut subset.active_columns.borrow_mut(),
         );
     }
     let selected_samples = cox_reid_sample_indices(weights, mu.len(), weight_threshold);
@@ -312,6 +361,25 @@ pub(super) fn cox_reid_design_matrices_impl<
         Some(_) => cox_reid_column_indices(design, &selected_samples)?,
         None => (0..design.n_coefficients()).collect(),
     };
+    let mut active_columns = Vec::new();
+    cox_reid_selected_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
+        design,
+        mu,
+        alpha,
+        &selected_samples,
+        &selected_columns,
+        &mut active_columns,
+    )
+}
+
+fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(
+    design: &DesignMatrix,
+    mu: &[f64],
+    alpha: f64,
+    selected_samples: &[usize],
+    selected_columns: &[usize],
+    active_columns: &mut Vec<(usize, f64)>,
+) -> Result<CoxReidDesignMatrices, DeseqError> {
     if selected_samples.is_empty() || selected_columns.is_empty() {
         return Err(DeseqError::InvalidDimensions {
             context: "Cox-Reid weighted design subset".to_string(),
@@ -323,8 +391,10 @@ pub(super) fn cox_reid_design_matrices_impl<
     // are zero on the retained sample subset before building determinant terms.
     let p = selected_columns.len();
     let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
-    let mut active_columns = try_alloc_matrix(p, 1, "Cox-Reid active columns")?;
-    for sample in selected_samples {
+    if active_columns.capacity() < p {
+        *active_columns = try_alloc_matrix(p, 1, "Cox-Reid active columns")?;
+    }
+    for &sample in selected_samples {
         let mu = mu[sample];
         validate_positive_mu(mu, sample)?;
 
@@ -483,7 +553,7 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold(
         log_alpha,
         weights,
         weight_threshold,
-        None,
+        CoxReidPreparation::default(),
     )
 }
 
@@ -493,7 +563,7 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
     log_alpha: f64,
     weights: Option<&[f64]>,
     weight_threshold: f64,
-    prepared: Option<&PreparedCoxReidDesign>,
+    prepared: CoxReidPreparation<'_>,
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
     let matrices = cox_reid_weighted_design_matrices_prepared(
@@ -564,7 +634,7 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold(
         log_alpha,
         weights,
         weight_threshold,
-        None,
+        CoxReidPreparation::default(),
     )
 }
 
@@ -574,7 +644,7 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
     log_alpha: f64,
     weights: Option<&[f64]>,
     weight_threshold: f64,
-    prepared: Option<&PreparedCoxReidDesign>,
+    prepared: CoxReidPreparation<'_>,
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
     let matrices = cox_reid_weighted_design_matrices_prepared(

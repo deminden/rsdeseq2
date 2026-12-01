@@ -1,0 +1,97 @@
+use super::*;
+
+#[test]
+fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
+    let design = DesignMatrix::from_row_major(
+        5,
+        3,
+        vec![1., 0., 0., 1., 1., 0., 1., 1., 0., 1., 0., 1., 1., 0., 1.],
+        None,
+    )
+    .unwrap();
+    let weights = [1., 0.6, 0.4, 0.25, 0.];
+    let options = GeneWiseDispersionOptions {
+        use_cox_reid: true,
+        weight_threshold: 0.25,
+        ..Default::default()
+    };
+    let subset = prepare_weighted_cox_reid_subset(Some(&design), Some(&weights), options).unwrap();
+    let prepared = CoxReidPreparation {
+        subset: Some(&subset),
+        ..Default::default()
+    };
+    assert_eq!(subset.samples, [0, 1, 2]);
+    assert_eq!(subset.columns, [0, 1]);
+
+    let assemble = |alpha, preparation| {
+        cox_reid_weighted_design_matrices_prepared(
+            &design,
+            &[0.5, 1.25, 23., 957., 3.],
+            alpha,
+            Some(&weights),
+            options.weight_threshold,
+            CoxReidMatrixOrder::SecondDerivative,
+            preparation,
+        )
+        .unwrap()
+    };
+    for alpha in [0.125, 3.5] {
+        let (baseline, before) =
+            allocations::count(|| assemble(alpha, CoxReidPreparation::default()));
+        let (candidate, after) = allocations::count(|| assemble(alpha, prepared));
+        assert_eq!((before, after), (6, 3));
+        for (left, right) in [
+            (baseline.xtwx, candidate.xtwx),
+            (baseline.d_xtwx.unwrap(), candidate.d_xtwx.unwrap()),
+            (baseline.d2_xtwx.unwrap(), candidate.d2_xtwx.unwrap()),
+        ] {
+            assert!(
+                left.as_slice()
+                    .iter()
+                    .zip(right.as_slice())
+                    .all(|(a, b)| a.to_bits() == b.to_bits())
+            );
+        }
+    }
+}
+
+#[allow(unsafe_code)]
+mod allocations {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    thread_local! {
+        static ACTIVE_COUNT: Cell<Option<usize>> = const { Cell::new(None) };
+    }
+
+    struct CountingAllocator;
+
+    // SAFETY: the allocator forwards the input pointer and layout to System.
+    unsafe impl GlobalAlloc for CountingAllocator {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let _ = ACTIVE_COUNT.try_with(|count| {
+                if let Some(value) = count.get() {
+                    count.set(Some(value + 1));
+                }
+            });
+            // SAFETY: the caller satisfies the layout contract of GlobalAlloc.
+            unsafe { System.alloc(layout) }
+        }
+
+        unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+            // SAFETY: the caller passes the pointer and layout returned by System.
+            unsafe { System.dealloc(pointer, layout) }
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+    pub(super) fn count<T>(operation: impl FnOnce() -> T) -> (T, usize) {
+        ACTIVE_COUNT.with(|count| {
+            count.set(Some(0));
+            let result = operation();
+            (result, count.replace(None).unwrap())
+        })
+    }
+}
