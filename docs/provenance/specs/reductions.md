@@ -136,3 +136,20 @@ subset preparation fails, defer to the normal validation and construction
 path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
+
+## In-place determinant for the Cox–Reid objective
+
+The objective owns its Cox–Reid crossproduct, so the determinant may use
+that matrix as elimination storage. For orders up to three, retain the
+existing closed forms. At larger orders, share the LU column step from
+Golub and Van Loan (2013, §3.4), including the use of the first largest
+pivot, the reciprocal scaling and the column order of elimination.
+
+Once step `k` finishes, subsequent steps cannot change the diagonal entry
+at `k`. Multiply this entry into the determinant in ascending order and
+negate the running product after each row interchange, as the existing
+LU determinant does. Preserve the existing zero-pivot handling. The
+determinant needs only the current row interchange, so it need not store
+an interchange vector or copy the matrix. Check bits on matrices with
+pivot permutations and singularities, then check both Portable manifests
+and paired weighted and unweighted compact fits.
