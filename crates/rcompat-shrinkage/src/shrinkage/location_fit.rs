@@ -176,7 +176,10 @@ pub(super) fn fit_location(
             weights.as_deref(),
             &grid.dirichlet,
             Some(&grid.initial_weights),
-            options.fit_options,
+            super::MixtureFitOptions {
+                precision: options.precision,
+                ..options.fit_options
+            },
         )?;
         if !f.converged {
             if options.fit_options.optimizer.is_sqp() {

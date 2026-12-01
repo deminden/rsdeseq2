@@ -3,7 +3,7 @@ use crate::errors::{CalculationLocation, ErrorKind, invalid_calculation, scoped_
 use crate::numeric::math::ProfileMath;
 pub(super) const ERROR_SCOPE: &str = "mixture prior fit";
 use crate::{
-    Error,
+    Error, Precision,
     errors::invalid_dimensions,
     matrix::{MatrixView, try_alloc_matrix},
 };
@@ -28,6 +28,8 @@ fn invalid_mixture_value(
 /// R package's optimizer-specific control list.
 #[derive(Clone, Copy, Debug)]
 pub struct MixtureFitOptions {
+    /// Convergence target for the optimization.
+    pub precision: Precision,
     /// Maximum outer iterations.
     pub max_iterations: usize,
     /// Convergence tolerance on the dual (KKT) residual.
@@ -53,6 +55,7 @@ pub struct MixtureFitOptions {
 impl Default for MixtureFitOptions {
     fn default() -> Self {
         Self {
+            precision: Precision::Compatible,
             max_iterations: 1000,
             gradient_tolerance: 1e-8,
             em_iterations: 20,
@@ -77,7 +80,8 @@ pub struct MixtureFit {
     pub penalized_log_likelihood: f64,
     /// Whether the convergence test passed.
     pub converged: bool,
-    /// Convex dual/KKT residual, or last fixed-point residual for EM.
+    /// Full simplex KKT residual at the returned Converged convex weights.
+    /// Compatible reports the optimizer's own convergence residual.
     pub dual_residual: f64,
     /// Sum of the optimizer's unnormalized weights.
     pub optimizer_weight_sum: f64,
@@ -104,6 +108,7 @@ struct Problem {
     low_rank: bool,
 }
 mod controls;
+mod converged;
 mod low_rank;
 pub use controls::MixtureSqpOptions;
 mod em;
@@ -228,17 +233,23 @@ pub fn fit_mixture_proportions(
     initial_weights: Option<&[f64]>,
     options: MixtureFitOptions,
 ) -> Result<MixtureFit, Error> {
-    if !options.optimizer.is_sqp()
+    let em_fit = if !options.optimizer.is_sqp()
         && !matches!(options.optimizer, MixtureOptimizer::InteriorPoint(_))
     {
-        return em::fit(
+        let fit = em::fit(
             log_likelihoods,
             observation_weights,
             dirichlet,
             initial_weights,
             options.optimizer,
-        );
-    }
+        )?;
+        if options.precision == Precision::Compatible || options.optimizer.is_variational() {
+            return Ok(fit);
+        }
+        Some(fit)
+    } else {
+        None
+    };
     let n = log_likelihoods.n_rows();
     if options.optimizer.is_sqp() {
         options.sqp.validate()?;
@@ -394,10 +405,10 @@ pub fn fit_mixture_proportions(
         prior_counts,
         mass,
         components: k,
-        offset: if matches!(options.optimizer, MixtureOptimizer::InteriorPoint(_)) {
-            0.0
-        } else {
+        offset: if options.optimizer.is_sqp() {
             options.likelihood_offset
+        } else {
+            0.0
         },
         low_rank: false,
     };
@@ -416,8 +427,17 @@ pub fn fit_mixture_proportions(
         MixtureOptimizer::InteriorPoint(o) => Some(o),
         _ => None,
     };
-    let (mut raw_weights, converged, residual, evaluations, message, interior_iterations) =
-        if let Some(o) = interior {
+    let (mut raw_weights, mut converged, mut residual, mut evaluations, mut message, iterations) =
+        if let Some(f) = em_fit {
+            (
+                f.weights,
+                f.converged,
+                f.dual_residual,
+                f.function_evaluations,
+                f.message,
+                f.iterations,
+            )
+        } else if let Some(o) = interior {
             let f = problem.solve_interior_point(start, o)?;
             (
                 f.weights,
@@ -440,6 +460,19 @@ pub fn fit_mixture_proportions(
     }
     for w in &mut raw_weights {
         *w /= total;
+    }
+    if options.precision == Precision::Converged {
+        let polished = problem.polish_simplex(raw_weights, options.max_iterations)?;
+        raw_weights = polished.weights;
+        residual = polished.residual;
+        evaluations += polished.evaluations;
+        converged = residual <= converged::TOLERANCE;
+        message = if converged {
+            "Simplex KKT convergence reached"
+        } else {
+            "Simplex KKT convergence was not reached"
+        }
+        .into();
     }
     let weights = raw_weights;
     let dual_residual = residual;
@@ -471,7 +504,7 @@ pub fn fit_mixture_proportions(
         optimizer_weight_sum: total,
         function_evaluations: evaluations,
         message,
-        iterations: interior_iterations,
+        iterations,
         posterior_concentrations: None,
         optimizer_objective: interior.map(|_| objective),
     })
