@@ -18,3 +18,22 @@ representations, and black-box checks of the fitted rows.
 
 Use the converted start in both precision modes. Keep the existing
 fallback objective, bounds, inference arithmetic and routing.
+
+## Accepting the result
+
+The bounded finite-difference fit supplies the Compatible coefficients
+when the solver reports success. A separate analytic fit can recover
+from an unsuccessful search, using the existing objective and
+coefficient disagreement checks for that recovery. Both precision
+modes use this same acceptance rule. Converged can then refine the
+accepted coefficients under its own stopping rule.
+
+In the 40-gene mixed Cook's replacement probe, DESeq2 1.54.0 returned
+after 33 gradient evaluations on the gene expressed in just one
+sample. The Rust finite-difference fit returned at the same evaluation
+count with a close result. The prior unconditional analytic retry
+displaced those coefficients and moved the original fitted mean and
+the retained Cook's distance. Validate the successful result using the
+original fit as well as the replacement output. Compare the eleven
+frozen GTEx contrasts and the independent full fixed-dispersion panel
+before accepting the change.
