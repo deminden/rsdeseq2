@@ -39,4 +39,17 @@ Compatible checks for a small objective change and a grid fallback
 belong to its stopping and recovery policy. Exact and approximate
 score evaluations can remain separate when scanning and refining.
 
+## Estimates and single-gene diagnostics
+
+The batch gene-wise and MAP callers use the selected dispersion,
+objective endpoints, route, and iteration diagnostics. Computing the first
+and second derivative again after the optimizer has selected a point has
+no effect on that selection. Report the extra derivatives only for the
+single-gene diagnostic entry point. The batch path still computes the
+same objective endpoints and performs every derivative evaluation used to
+make an optimizer decision. Compatible iteration counts still count
+Armijo trials. Converged iteration counts report the score evaluations
+that the requested path actually made, including the two additional
+scores in the single-gene trace.
+
 - [DLMF 3.8, Newton iteration and bisection](https://dlmf.nist.gov/3.8)
