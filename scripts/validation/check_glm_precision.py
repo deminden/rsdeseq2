@@ -78,11 +78,11 @@ def floored_fit(case, start):
     )
 
 
-def exact_glm(case, reference, fit):
+def exact_glm(case, reference, fit, smooth):
     log2 = mp.log(2)
     coefficients = tuple(mp.mpf(value) / log2 for value in reference["coefficients"])
     standard_errors = tuple(mp.sqrt(mp.mpf(row[i])) / log2 for i, row in enumerate(reference["covariance"]))
-    if not fit["fallback"] and reference["means_below_information_floor"]:
+    if not smooth and not fit["fallback"] and reference["means_below_information_floor"]:
         return floored_fit(case, fit["coefficients"])
     if any(abs(value) < mp.mpf("1e-3") for value in coefficients):
         gene = Gene.prepare(case["counts"], case["offsets"], case["design"])
@@ -101,6 +101,8 @@ def main():
     parser.add_argument("--fixture-root", type=Path, default=ROOT / "results/benchmarks/gtex_mode_contrasts")
     parser.add_argument("--panel", type=Path, default=ROOT / "docs/data/precision_oracle_panel.tsv")
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
+    parser.add_argument("--smooth", action="store_true",
+                        help="require the same smooth coefficient equation on every row")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--details", type=Path, required=True)
     args = parser.parse_args()
@@ -127,11 +129,12 @@ def main():
                 raise SystemExit("Fixed-dispersion GLM results differ from the oracle panel order")
             reference = oracle[contrast][gene]["glm"]
             current, baseline = results["converged"], results["compatible"]
-            for fit in (current, results["fallback_polished"]):
+            fits = (current,) if args.smooth else (current, results["fallback_polished"])
+            for fit in fits:
                 if fit is None:
                     continue
                 route = "fallback" if fit["fallback"] else "irls"
-                coeff, se = exact_glm(case, reference, fit)
+                coeff, se = exact_glm(case, reference, fit, args.smooth)
                 for field, targets in (("coefficients", coeff), ("standard_errors", se)):
                     for mode, result in (("compatible", baseline), ("converged", fit)):
                         if len(result[field]) != len(targets):
@@ -155,13 +158,14 @@ def main():
     write_rows(args.details, details)
     failed = []
     for row in summary:
-        if row["mode"] == "converged" and row["field"] == "coefficients":
-            threshold = Decimal("1e-10" if row["route"] == "fallback" else "1e-12")
-            print(f"{row['route']}: max relative {row['max_rel']:.4g} ({row['worst_rel']})")
+        if row["mode"] == "converged" and (args.smooth or row["field"] == "coefficients"):
+            threshold = Decimal("1e-10" if not args.smooth and row["route"] == "fallback" else "1e-12")
+            label = f"{row['route']} {row['field']}"
+            print(f"{label}: max relative {row['max_rel']:.4g} ({row['worst_rel']})")
             if row["max_rel"] > threshold:
-                failed.append(row["route"])
+                failed.append(label)
     if failed:
-        raise SystemExit(f"Converged coefficient precision gate failed for {', '.join(failed)}")
+        raise SystemExit(f"Converged GLM precision gate failed for {', '.join(failed)}")
 
 
 if __name__ == "__main__":
