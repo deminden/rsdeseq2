@@ -40,3 +40,33 @@ panel uses its original genes and recomputes adjusted p-values within
 that panel. The upstream version change is reflected in 832 of the
 8,032 Portable golden fields, including downstream results and fit
 diagnostics.
+
+## Fixed-dispersion fold-change outlier
+
+The maximum comes from `ENSG00000217228.1` at dispersion `61`.
+IRLS reaches its 100-iteration limit and the bounded GLM fallback
+returns the coefficient after 44 evaluations. The next-largest absolute
+error in this check is `8.64e-9`. The median and 99th percentile are
+`6.66e-16` and `4.00e-15`.
+
+| Fit for the outlier | Log2 fold change |
+| --- | ---: |
+| DESeq2, full cohort | -1.29458007578909 |
+| rsdeseq2 Compatible, full cohort with supplied dispersions | -1.29458286139942 |
+| DESeq2, one-row replay with full-precision size factors | -1.29458007578909 |
+| DESeq2, one-row replay with the fixture's 15-digit size factors | -1.29458168978976 |
+| 80-digit penalized GLM solution with the same inputs | -1.29527641844635 |
+
+DESeq2's one-row replay uses the same counts, numeric model matrix,
+dispersion and full-precision size factors and reproduces the full-cohort
+coefficient. Rounding just the size factors to the fixture's 15 digits
+moves DESeq2's coefficient by `1.61e-6`. Supplying the full-precision
+size factors to Rust shrinks the gap to `2.62e-6`. The finite-difference
+fallback is sensitive to inputs at that scale, and size-factor rounding
+accounts for only part of the Rust–R gap. Compensated summation in the
+Compatible objective increased the worst gap to
+`3.15e-6` and was discarded. Tighter convergence would improve
+agreement with the estimating equations while increasing the gap to the
+full-cohort DESeq2 result. The investigation left the production fit as it
+was.
+[DESeq2 replay script](../../scripts/provenance/probe_fixed_wald_fallback.R)
