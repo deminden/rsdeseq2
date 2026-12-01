@@ -310,37 +310,19 @@ pub(super) fn shrink_location_batch_with_outputs(
     } else {
         vec![]
     };
-    if let Some(f) = super::likelihood_diagnostics::WarningLikelihood::new(&options.likelihood) {
-        let raw = super::likelihood_diagnostics::Diagnostics::new(f, &grid.components, &x, &se);
-        if outputs.flash_data {
-            warnings.extend_from_slice(&raw.likelihood);
-            warnings.extend_from_slice(&raw.mean);
-            warnings.extend_from_slice(&raw.second);
-        }
-        if outputs.log_likelihood {
-            warnings.extend_from_slice(&raw.likelihood);
-        }
-        if outputs.log_likelihood_ratio {
-            warnings.extend_from_slice(&raw.likelihood);
-            warnings.extend_from_slice(&raw.null);
-        }
-        let summary =
-            super::likelihood_diagnostics::Diagnostics::new(f, &summary_grid.components, &x, &se);
-        summary.append_selected_summary(&mut warnings, outputs, &sign_warnings, &null_warnings);
-        for &cutoff in &options.thresholds {
-            warnings.extend_from_slice(&raw.likelihood);
-            warnings.extend(super::likelihood_diagnostics::cdf(
-                f,
-                &grid.components,
-                &x,
-                &se,
-                cutoff,
-            ));
-        }
-    } else {
-        warnings.extend(sign_warnings);
-        warnings.extend(null_warnings);
-    }
+    append_likelihood_warnings(
+        LikelihoodWarningInput {
+            raw: &grid.components,
+            summary: &summary_grid.components,
+            estimates: &x,
+            standard_errors: &se,
+        },
+        options,
+        outputs,
+        &mut warnings,
+        sign_warnings,
+        null_warnings,
+    );
     Ok(LocationShrinkage {
         fitted_grid: grid,
         fitted_weights,
@@ -357,4 +339,61 @@ pub(super) fn shrink_location_batch_with_outputs(
         log_likelihood,
         warnings,
     })
+}
+
+struct LikelihoodWarningInput<'a> {
+    raw: &'a MixtureComponents,
+    summary: &'a MixtureComponents,
+    estimates: &'a [f64],
+    standard_errors: &'a [f64],
+}
+
+fn append_likelihood_warnings(
+    input: LikelihoodWarningInput<'_>,
+    options: &LocationShrinkageOptions,
+    outputs: AdaptiveOutputSelection,
+    warnings: &mut Vec<String>,
+    sign_warnings: Vec<String>,
+    null_warnings: Vec<String>,
+) {
+    if let Some(f) = super::likelihood_diagnostics::WarningLikelihood::new(&options.likelihood) {
+        let raw = super::likelihood_diagnostics::Diagnostics::new(
+            f,
+            input.raw,
+            input.estimates,
+            input.standard_errors,
+        );
+        if outputs.flash_data {
+            warnings.extend_from_slice(&raw.likelihood);
+            warnings.extend_from_slice(&raw.mean);
+            warnings.extend_from_slice(&raw.second);
+        }
+        if outputs.log_likelihood {
+            warnings.extend_from_slice(&raw.likelihood);
+        }
+        if outputs.log_likelihood_ratio {
+            warnings.extend_from_slice(&raw.likelihood);
+            warnings.extend_from_slice(&raw.null);
+        }
+        let summary = super::likelihood_diagnostics::Diagnostics::new(
+            f,
+            input.summary,
+            input.estimates,
+            input.standard_errors,
+        );
+        summary.append_selected_summary(warnings, outputs, &sign_warnings, &null_warnings);
+        for &cutoff in &options.thresholds {
+            warnings.extend_from_slice(&raw.likelihood);
+            warnings.extend(super::likelihood_diagnostics::cdf(
+                f,
+                input.raw,
+                input.estimates,
+                input.standard_errors,
+                cutoff,
+            ));
+        }
+    } else {
+        warnings.extend(sign_warnings);
+        warnings.extend(null_warnings);
+    }
 }

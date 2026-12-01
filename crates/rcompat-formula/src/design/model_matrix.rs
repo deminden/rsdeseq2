@@ -209,36 +209,7 @@ impl<'a> ModelMatrixPlan<'a> {
         intercept: bool,
         response: Option<usize>,
     ) -> Result<Self, Error> {
-        if let Some(index) = response {
-            let problem = match variables.get(index) {
-                None => Some(ModelMatrixResponseProblem::OutOfBounds),
-                Some(ModelMatrixVariable::Factor { .. }) => {
-                    Some(ModelMatrixResponseProblem::NonNumeric)
-                }
-                Some(ModelMatrixVariable::Numeric { .. }) => None,
-            };
-            if let Some(problem) = problem {
-                return Err(Error::InvalidModelMatrixResponse {
-                    index,
-                    variables: variables.len(),
-                    problem,
-                });
-            }
-        }
-        if samples == 0 {
-            return Err(missing_prerequisite(
-                ErrorKind::Options,
-                "model matrix",
-                "samples",
-            ));
-        }
-        for term in terms {
-            if term.len() != variables.len() || term.iter().any(|c| !(0..=2).contains(c)) {
-                return Err(invalid_options(
-                    "model matrix terms must contain one code (0, 1 or 2) per variable",
-                ));
-            }
-        }
+        validate_plan_shape(samples, variables, terms, response)?;
         let promoted = if intercept {
             None
         } else {
@@ -491,6 +462,45 @@ fn numeric_suffixes(columns: usize, names: Option<&[String]>) -> Result<Vec<Stri
             .map(<[String]>::to_vec)
             .unwrap_or_else(|| (1..=columns).map(|n| n.to_string()).collect())
     })
+}
+
+fn validate_plan_shape(
+    samples: usize,
+    variables: &[ModelMatrixVariable<'_>],
+    terms: &[Vec<i32>],
+    response: Option<usize>,
+) -> Result<(), Error> {
+    if let Some(index) = response {
+        let problem = match variables.get(index) {
+            None => Some(ModelMatrixResponseProblem::OutOfBounds),
+            Some(ModelMatrixVariable::Factor { .. }) => {
+                Some(ModelMatrixResponseProblem::NonNumeric)
+            }
+            Some(ModelMatrixVariable::Numeric { .. }) => None,
+        };
+        if let Some(problem) = problem {
+            return Err(Error::InvalidModelMatrixResponse {
+                index,
+                variables: variables.len(),
+                problem,
+            });
+        }
+    }
+    if samples == 0 {
+        return Err(missing_prerequisite(
+            ErrorKind::Options,
+            "model matrix",
+            "samples",
+        ));
+    }
+    for term in terms {
+        if term.len() != variables.len() || term.iter().any(|c| !(0..=2).contains(c)) {
+            return Err(invalid_options(
+                "model matrix terms must contain one code (0, 1 or 2) per variable",
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

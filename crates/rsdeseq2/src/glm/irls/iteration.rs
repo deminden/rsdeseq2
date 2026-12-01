@@ -207,38 +207,11 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         output.covariance.is_some(),
     )?;
 
-    for (col, (out, value)) in output.beta.iter_mut().zip(beta.iter().copied()).enumerate() {
-        *out = checked_log2_scale(value, col, "IRLS beta log2 scale")?;
+    let singular_covariance = covariance.is_none();
+    let variance_positive = write_irls_inference(&mut output, beta, covariance)?;
+    if singular_covariance {
+        iter = input.options.maxit;
     }
-    let variance_positive = match covariance {
-        Some(FitCovariance::PositiveDiagonal) => true,
-        Some(FitCovariance::Full(covariance)) => {
-            if let Some(beta_se) = output.beta_se {
-                for (diagonal, out) in beta_se.iter_mut().enumerate() {
-                    let value = covariance[(diagonal, diagonal)];
-                    *out =
-                        checked_log2_standard_error(value, diagonal, "IRLS beta standard error")?;
-                }
-            }
-            retain_covariance_on_log2_scale(
-                covariance,
-                output.covariance.as_deref_mut(),
-                0,
-                "IRLS beta covariance log2 scale",
-            )?
-        }
-        None => {
-            iter = input.options.maxit;
-            if let Some(covariance) = output.covariance {
-                covariance.fill(f64::NAN);
-            }
-            // Computing the hat diagonal can fail partway through a row.
-            if let Some(hat) = output.hat {
-                hat.fill(f64::NAN);
-            }
-            false
-        }
-    };
     fitted_mu_into(input.x, beta, nf, None, Some(log_nf), mu)?;
     output.mu.copy_from_slice(mu);
     let converged = converged && iter < input.options.maxit;
@@ -256,6 +229,45 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
                 input.options.force_optim,
             ),
     })
+}
+
+fn write_irls_inference(
+    output: &mut IrlsRowOutput<'_>,
+    beta: &[f64],
+    covariance: Option<FitCovariance<'_>>,
+) -> Result<bool, DeseqError> {
+    for (col, (out, value)) in output.beta.iter_mut().zip(beta.iter().copied()).enumerate() {
+        *out = checked_log2_scale(value, col, "IRLS beta log2 scale")?;
+    }
+    let variance_positive = match covariance {
+        Some(FitCovariance::PositiveDiagonal) => true,
+        Some(FitCovariance::Full(covariance)) => {
+            if let Some(beta_se) = output.beta_se.as_deref_mut() {
+                for (diagonal, out) in beta_se.iter_mut().enumerate() {
+                    let value = covariance[(diagonal, diagonal)];
+                    *out =
+                        checked_log2_standard_error(value, diagonal, "IRLS beta standard error")?;
+                }
+            }
+            retain_covariance_on_log2_scale(
+                covariance,
+                output.covariance.as_deref_mut(),
+                0,
+                "IRLS beta covariance log2 scale",
+            )?
+        }
+        None => {
+            if let Some(covariance) = output.covariance.as_deref_mut() {
+                covariance.fill(f64::NAN);
+            }
+            // Computing the hat diagonal can fail partway through a row.
+            if let Some(hat) = output.hat.as_deref_mut() {
+                hat.fill(f64::NAN);
+            }
+            false
+        }
+    };
+    Ok(variance_positive)
 }
 
 #[derive(Default)]

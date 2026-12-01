@@ -441,6 +441,62 @@ impl<'a, const SELECTED: bool> IrlsRows<'a, SELECTED> {
     }
 }
 
+struct IrlsBuffers {
+    beta_values: Vec<f64>,
+    beta_var_values: Vec<f64>,
+    beta_optim_start_values: Vec<f64>,
+    beta_covariance_values: Vec<f64>,
+    mu_values: Vec<f64>,
+    hat_values: Vec<f64>,
+    diagnostics: Option<FitDiagnostics>,
+    covariance_columns: usize,
+}
+
+impl IrlsBuffers {
+    fn new(genes: usize, samples: usize, p: usize, inference: bool) -> Result<Self, DeseqError> {
+        let n_beta = checked_output_elements(genes, p)?;
+        let n_inference_beta = if inference { n_beta } else { 0 };
+        let covariance_columns = checked_output_elements(p, p)?;
+        let n_covariance = if inference {
+            checked_output_elements(genes, covariance_columns)?
+        } else {
+            0
+        };
+        let n_means = checked_output_elements(genes, samples)?;
+        // The sizes are checked above; these report a failed allocation as an
+        // error instead of aborting.
+        let mut beta_values = try_alloc_matrix(n_beta, 1, "IRLS output")?;
+        beta_values.resize(n_beta, 0.0);
+        let mut beta_var_values = try_alloc_matrix(n_inference_beta, 1, "IRLS output")?;
+        beta_var_values.resize(n_inference_beta, f64::NAN);
+        let mut beta_optim_start_values = try_alloc_matrix(n_inference_beta, 1, "IRLS output")?;
+        beta_optim_start_values.resize(n_inference_beta, f64::NAN);
+        let mut beta_covariance_values = try_alloc_matrix(n_covariance, 1, "IRLS output")?;
+        beta_covariance_values.resize(n_covariance, f64::NAN);
+        let mut mu_values = try_alloc_matrix(n_means, 1, "IRLS output")?;
+        mu_values.resize(n_means, 0.0);
+        let hat_values = if inference {
+            let mut values = try_alloc_matrix(n_means, 1, "IRLS hat diagonal")?;
+            values.resize(n_means, f64::NAN);
+            values
+        } else {
+            Vec::new()
+        };
+        let diagnostics = inference.then(|| FitDiagnostics::new(genes)).transpose()?;
+
+        Ok(Self {
+            beta_values,
+            beta_var_values,
+            beta_optim_start_values,
+            beta_covariance_values,
+            mu_values,
+            hat_values,
+            diagnostics,
+            covariance_columns,
+        })
+    }
+}
+
 fn fit_irls_rows<const SELECTED: bool>(
     rows: IrlsRows<'_, SELECTED>,
     design: &DesignMatrix,
@@ -465,35 +521,16 @@ fn fit_irls_rows<const SELECTED: bool>(
     let p = design.n_coefficients();
     let ridge_lambda = options.ridge_lambdas_for_coefficients(p)?;
     let inference = requirements == OutputRequirements::Inference;
-    let n_beta = checked_output_elements(genes, p)?;
-    let n_inference_beta = if inference { n_beta } else { 0 };
-    let covariance_columns = checked_output_elements(p, p)?;
-    let n_covariance = if inference {
-        checked_output_elements(genes, covariance_columns)?
-    } else {
-        0
-    };
-    let n_means = checked_output_elements(genes, samples)?;
-    // The sizes are checked above; these report a failed allocation as an
-    // error instead of aborting.
-    let mut beta_values = try_alloc_matrix(n_beta, 1, "IRLS output")?;
-    beta_values.resize(n_beta, 0.0);
-    let mut beta_var_values = try_alloc_matrix(n_inference_beta, 1, "IRLS output")?;
-    beta_var_values.resize(n_inference_beta, f64::NAN);
-    let mut beta_optim_start_values = try_alloc_matrix(n_inference_beta, 1, "IRLS output")?;
-    beta_optim_start_values.resize(n_inference_beta, f64::NAN);
-    let mut beta_covariance_values = try_alloc_matrix(n_covariance, 1, "IRLS output")?;
-    beta_covariance_values.resize(n_covariance, f64::NAN);
-    let mut mu_values = try_alloc_matrix(n_means, 1, "IRLS output")?;
-    mu_values.resize(n_means, 0.0);
-    let mut hat_values = if inference {
-        let mut values = try_alloc_matrix(n_means, 1, "IRLS hat diagonal")?;
-        values.resize(n_means, f64::NAN);
-        values
-    } else {
-        Vec::new()
-    };
-    let mut diagnostics = inference.then(|| FitDiagnostics::new(genes)).transpose()?;
+    let IrlsBuffers {
+        mut beta_values,
+        mut beta_var_values,
+        mut beta_optim_start_values,
+        mut beta_covariance_values,
+        mut mu_values,
+        mut hat_values,
+        mut diagnostics,
+        covariance_columns,
+    } = IrlsBuffers::new(genes, samples, p, inference)?;
 
     let covariance_rows = if inference {
         rayon::iter::Either::Left(

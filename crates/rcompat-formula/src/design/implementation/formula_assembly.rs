@@ -116,74 +116,10 @@ pub(super) fn expanded_formula_design_from_state<'a>(
         Some(expanded_names.clone()),
     )?;
 
-    let mut standard_names = Vec::new();
-    let mut standard_expanded_names = Vec::new();
-    if state.has_intercept {
-        standard_names.push("Intercept".to_string());
-        standard_expanded_names.push("Intercept".to_string());
-    }
-    for (factor_idx, factor) in state.selected_factors.iter().enumerate() {
-        let levels = formula_factor_levels(factor.factor, &used_factors, &factor_levels)?;
-        let use_all_levels = !state.has_intercept && factor_idx == 0;
-        for level in levels
-            .iter()
-            .filter(|level| use_all_levels || level.as_str() != factor.reference)
-        {
-            if use_all_levels {
-                standard_names.push(expanded_factor_coefficient_name(factor.factor, level));
-            } else {
-                standard_names.push(standard_factor_coefficient_name(
-                    factor.factor,
-                    level,
-                    factor.reference,
-                ));
-            }
-            standard_expanded_names.push(expanded_factor_coefficient_name(factor.factor, level));
-        }
-    }
-    for covariate in &state.selected_numeric_covariates {
-        standard_names.push(covariate.name.to_string());
-        standard_expanded_names.push(covariate.name.to_string());
-    }
-    for interaction in &state.factor_interactions {
-        push_formula_factor_interaction_standard_names(
-            interaction,
-            &used_factors,
-            &factor_levels,
-            state,
-            &mut standard_names,
-            &mut standard_expanded_names,
-        )?;
-    }
-    for interaction in &state.factor_numeric_interactions {
-        push_formula_factor_numeric_standard_names(
-            interaction,
-            &used_factors,
-            &factor_levels,
-            state,
-            &mut standard_names,
-            &mut standard_expanded_names,
-        )?;
-    }
-    for interaction in &state.numeric_interactions {
-        let name = numeric_interaction_coefficient_name(
-            interaction.left_numeric,
-            interaction.right_numeric,
-        );
-        standard_names.push(name.clone());
-        standard_expanded_names.push(name);
-    }
-    for interaction in &state.higher_order_interactions {
-        push_formula_higher_order_standard_names(
-            interaction,
-            &used_factors,
-            &factor_levels,
-            state,
-            &mut standard_names,
-            &mut standard_expanded_names,
-        )?;
-    }
-    validate_unique_coefficient_names(&standard_names, "standard formula design")?;
+    let StandardFormulaNames {
+        standard_names,
+        standard_expanded_names,
+    } = standard_formula_names(state, &used_factors, &factor_levels)?;
 
     let mut standard_values = try_alloc_matrix(
         n_samples,
@@ -233,6 +169,91 @@ pub(super) fn expanded_formula_design_from_state<'a>(
         standard_design,
         coefficient_groups,
     ))
+}
+
+struct StandardFormulaNames {
+    standard_names: Vec<String>,
+    standard_expanded_names: Vec<String>,
+}
+
+fn standard_formula_names(
+    state: &ExpandedFormulaDesignState<'_>,
+    used_factors: &[ExpandedFactorSpec<'_>],
+    factor_levels: &[Vec<String>],
+) -> Result<StandardFormulaNames, Error> {
+    let mut standard_names = Vec::new();
+    let mut standard_expanded_names = Vec::new();
+    if state.has_intercept {
+        standard_names.push("Intercept".to_string());
+        standard_expanded_names.push("Intercept".to_string());
+    }
+    for (factor_idx, factor) in state.selected_factors.iter().enumerate() {
+        let levels = formula_factor_levels(factor.factor, used_factors, factor_levels)?;
+        let use_all_levels = !state.has_intercept && factor_idx == 0;
+        for level in levels
+            .iter()
+            .filter(|level| use_all_levels || level.as_str() != factor.reference)
+        {
+            if use_all_levels {
+                standard_names.push(expanded_factor_coefficient_name(factor.factor, level));
+            } else {
+                standard_names.push(standard_factor_coefficient_name(
+                    factor.factor,
+                    level,
+                    factor.reference,
+                ));
+            }
+            standard_expanded_names.push(expanded_factor_coefficient_name(factor.factor, level));
+        }
+    }
+    for covariate in &state.selected_numeric_covariates {
+        standard_names.push(covariate.name.to_string());
+        standard_expanded_names.push(covariate.name.to_string());
+    }
+    for interaction in &state.factor_interactions {
+        push_formula_factor_interaction_standard_names(
+            interaction,
+            used_factors,
+            factor_levels,
+            state,
+            &mut standard_names,
+            &mut standard_expanded_names,
+        )?;
+    }
+    for interaction in &state.factor_numeric_interactions {
+        push_formula_factor_numeric_standard_names(
+            interaction,
+            used_factors,
+            factor_levels,
+            state,
+            &mut standard_names,
+            &mut standard_expanded_names,
+        )?;
+    }
+    for interaction in &state.numeric_interactions {
+        let name = numeric_interaction_coefficient_name(
+            interaction.left_numeric,
+            interaction.right_numeric,
+        );
+        standard_names.push(name.clone());
+        standard_expanded_names.push(name);
+    }
+    for interaction in &state.higher_order_interactions {
+        push_formula_higher_order_standard_names(
+            interaction,
+            used_factors,
+            factor_levels,
+            state,
+            &mut standard_names,
+            &mut standard_expanded_names,
+        )?;
+    }
+    validate_unique_coefficient_names(&standard_names, "standard formula design")?;
+
+    Ok(StandardFormulaNames {
+        standard_names,
+        standard_expanded_names,
+    })
 }
 
 pub(super) fn formula_design_output(

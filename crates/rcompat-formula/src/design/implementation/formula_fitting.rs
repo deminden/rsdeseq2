@@ -91,28 +91,7 @@ pub(super) fn formula_fitting_design<'a>(
                 .collect::<Result<Vec<_>, _>>()
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // poly() is one matrix-valued variable even though the compatibility
-    // parser materializes its columns separately. Preserve that grouping so
-    // interaction columns vary in the same order as the primitive R plan.
-    let mut groups: Vec<FittingNumericGroup<'_>> = Vec::new();
-    for v in &used_numeric {
-        let group = derived_numeric
-            .iter()
-            .find(|d| d.name == v.name)
-            .and_then(|d| d.group);
-        let index = groups
-            .iter()
-            .position(|g| g.group == group && (group.is_some() || g.key == v.name));
-        if let Some(index) = index {
-            groups[index].columns.push(v);
-        } else {
-            groups.push(FittingNumericGroup {
-                key: v.name.to_owned(),
-                group,
-                columns: vec![v],
-            });
-        }
-    }
+    let groups = fitting_numeric_groups(&used_numeric, derived_numeric);
     let values = groups
         .iter()
         .map(|g| {
@@ -258,6 +237,35 @@ pub(super) fn formula_fitting_design<'a>(
         )?,
         groups,
     ))
+}
+
+fn fitting_numeric_groups<'a>(
+    used_numeric: &'a [ExpandedNumericSpec<'a>],
+    derived_numeric: &[FormulaDerivedNumericCovariate],
+) -> Vec<FittingNumericGroup<'a>> {
+    // poly() is one matrix-valued variable even though the compatibility
+    // parser materializes its columns separately. Preserve that grouping so
+    // interaction columns vary in the same order as the primitive R plan.
+    let mut groups: Vec<FittingNumericGroup<'_>> = Vec::new();
+    for v in used_numeric {
+        let group = derived_numeric
+            .iter()
+            .find(|d| d.name == v.name)
+            .and_then(|d| d.group);
+        let index = groups
+            .iter()
+            .position(|g| g.group == group && (group.is_some() || g.key == v.name));
+        if let Some(index) = index {
+            groups[index].columns.push(v);
+        } else {
+            groups.push(FittingNumericGroup {
+                key: v.name.to_owned(),
+                group,
+                columns: vec![v],
+            });
+        }
+    }
+    groups
 }
 
 struct FittingTermMemberships(Vec<Vec<usize>>);
