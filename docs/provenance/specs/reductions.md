@@ -137,13 +137,15 @@ path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
 
-Batch fits can retain the three selector buffers across genes. Clear the
-sample and column indices for every weighted row, and refill them from
-that row's weights and design using the same ordered checks. The scratch
-belongs to the current parallel producer or the serial fitting loop.
-Only the capacity carries over after an error or between searches.
-Test a second row with different active samples and columns, and measure
-allocations after warming the buffers to the design size.
+An allocation trial retained the three selector buffers across genes.
+It cleared the sample and column indices for every weighted row and
+refilled them from that row's weights and design using the same checks.
+The scratch belonged to the parallel producer or the serial fitting loop.
+Only the capacity carried over after an error or between searches.
+A second row with different active samples and columns reused every
+buffer. The trial measurably slowed the unweighted default and was
+discarded.
+[Paired timings](../../reports/0.8.0-fit-reuse-and-result-export.md#cross-gene-selector-buffer-trials)
 
 ## In-place determinant for the Cox–Reid objective
 
