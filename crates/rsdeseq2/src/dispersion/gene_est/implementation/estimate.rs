@@ -257,9 +257,9 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                         .copied()
                         .map(|value| value.max(options.min_mu))
                         .collect::<Vec<_>>();
-                    // DESeq2 passes the full non-all-zero weight matrix into fitDisp
-                    // even when counts/mu are subset by fitidx; the C++ then indexes
-                    // weights by compact row position.
+                        // The reference refits pair active count and mean rows with
+                        // weights at the same compact position in the original sequence
+                        // of nonzero genes.
                     let weight_row = input
                         .observation_weights
                         .map(|weights| weights.row(fitting_gene_order[compact_row]))

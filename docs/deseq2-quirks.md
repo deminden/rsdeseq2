@@ -1,12 +1,12 @@
 # DESeq2 compatibility quirks
 
-Deliberate behaviours that reproduce DESeq2 1.52.0 even where they look
-surprising. Each row names the DESeq2 source, the Rust location and the test
-that pins it. Do not "fix" a row without a NUMERIC task and new references.
+Compatible targets DESeq2 1.54.0. These behaviours are recorded through
+reference runs, with the Rust implementation and its regression checks listed
+below. [Compatibility measurements](reports/precision-deseq2-1.54.0.md)
 
-| Behaviour | DESeq2 source | Rust location | Pinning test |
+| Behaviour | Reference workflow | Rust location | Regression check |
 | --- | --- | --- | --- |
-| Gene-wise dispersion with observation weights: `fitDisp` receives the full non-all-zero weight matrix while counts and means are subset by `fitidx`, and the C++ indexes weights by compact row position. Rust passes `weights.row(fitting_gene_order[compact_row])` to reproduce the same pairing. | `R/core.R` `estimateDispersionsGeneEst` → `fitDispWrapper`; `src/DESeq2.cpp` `fitDisp` | `crates/rsdeseq2/src/dispersion/gene_est/implementation/estimate.rs` (refit loop) | `tests/observation_weights.rs`, golden `wald_weights` / `lrt_weights` |
-| Geometric means for ratio and poscounts size factors use a compensated sum of logs to reproduce `rowMeans(log(x))`'s extended-precision accumulation, so near-boundary genes keep their optimizer routes. | `R/core.R` `estimateSizeFactorsForMatrix` (`rowMeans(log(counts))`) | `crates/rsdeseq2/src/normalization.rs` `checked_compensated_sum` | `tests/size_factors.rs`, GTEx compact panel |
-| Local VST with normalization factors uses DESeq2's mean-of-inverse-size-factor approximation rather than per-cell factors. | `R/vst.R` `getVarianceStabilizedData` (`fitType == "local"`) | `crates/rsdeseq2/src/transform/vst.rs` | `tests/transform.rs` |
-| Cook's replacement refits use the replaced counts with the original size factors and do not rebuild normalization, as `refitWithoutOutliers` does. | `R/core.R` `refitWithoutOutliers` | `crates/rsdeseq2/src/results/implementation/cooks_replacement.rs` | `tests/replacement_execution.rs` |
+| In repeated weighted gene-wise dispersion fits, samples come from the active gene and the weights come from the same compact row in the original sequence of expressed genes. Rust preserves this pairing when some rows stop refitting. | `estimateDispersionsGeneEst()` | `crates/rsdeseq2/src/dispersion/gene_est/implementation/estimate.rs` | `tests/observation_weights.rs`, golden `wald_weights` and `lrt_weights` |
+| Geometric means for ratio and poscounts size factors use a compensated sum of logs to reproduce the observed `rowMeans(log(x))` accuracy and optimizer routes near a boundary. | `estimateSizeFactorsForMatrix()` | `crates/rsdeseq2/src/normalization.rs` | `tests/size_factors.rs`, GTEx compact panel |
+| Local VST uses the mean of inverse size factors when normalization factors are supplied. | `varianceStabilizingTransformation()` with a local trend | `crates/rsdeseq2/src/transform/vst.rs` | `tests/transform.rs` |
+| Cook's replacement refits combine the replaced counts with the original normalization. | `DESeq()` with Cook's replacement | `crates/rsdeseq2/src/core/implementation/builder/workflows/replacement.rs` | `tests/replacement_execution.rs` |

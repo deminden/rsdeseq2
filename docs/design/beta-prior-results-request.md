@@ -21,16 +21,18 @@ with the expanded model matrix (`fitGLMsWithPrior`, `estimateBetaPriorVar`,
   early stages, interaction terms (DESeq2 rejects these too), Cook's
   replacement, and sample-level factor contrasts.
 
-Independent R 4.6.2 / DESeq2 1.52.0 fixtures cover `~ condition` on
-`three_vs_three` and `~ batch + condition` on the 500-sample design.
+Reference fixtures cover `~ condition` on `three_vs_three` and
+`~ batch + condition` on the 500-sample design.
 [The beta-prior tests](../../crates/rsdeseq2/tests/beta_prior_run.rs)
 check prior variances, full result fields, missingness and significance.
 
 ## Expanded-matrix fits
 
-The `fit_expanded_*_beta_prior_wald_*` primitives and the CLI's
-`--beta-prior-expanded-design` path take an explicit expanded design.
-They estimate prior variances from that design's MLE fit and average
-expanded coefficients when reporting a collapsed column. Use the formula
-workflow above for DESeq2's standard-design prior estimation and expanded
-contrasts.
+`Analysis::expanded_beta_prior(&counts, design, data)` runs the
+supplied-dispersion workflow. `ExpandedDesign` accepts explicit matrices,
+a factor, additive terms, a formula with predictors, or a formula with a
+typed model frame. `SuppliedBetaPrior` supplies offsets, dispersions,
+base means, trend dispersions and fitting options. This workflow estimates
+the prior from the expanded design's MLE fit and averages expanded
+coefficients when reporting a collapsed column. The CLI's
+`--beta-prior-expanded-design` option uses this entry point.
