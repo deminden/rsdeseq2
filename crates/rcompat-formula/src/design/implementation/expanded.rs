@@ -165,270 +165,22 @@ pub fn expanded_additive_design_with_all_interactions(
         })
         .collect::<Vec<_>>();
 
-    let mut expanded_names = vec!["Intercept".to_string()];
-    for (factor, levels) in factors.iter().zip(&factor_levels) {
-        expanded_names.extend(
-            levels
-                .iter()
-                .map(|level| expanded_factor_coefficient_name(factor.factor, level)),
-        );
-    }
-    expanded_names.extend(
-        numeric_covariates
-            .iter()
-            .map(|covariate| covariate.name.to_string()),
+    let mut columns = AdditiveColumns::new();
+    columns.add_main_effects(factors, numeric_covariates, &factor_levels);
+    columns.add_factor_pairs(factors, &factor_levels, &interaction_indices);
+    columns.add_factor_numeric(
+        factors,
+        &factor_levels,
+        numeric_covariates,
+        &factor_numeric_indices,
     );
-    for (left_idx, right_idx) in &interaction_indices {
-        let left = &factors[*left_idx];
-        let right = &factors[*right_idx];
-        for left_level in &factor_levels[*left_idx] {
-            for right_level in &factor_levels[*right_idx] {
-                expanded_names.push(interaction_coefficient_name(
-                    left.factor,
-                    left_level,
-                    right.factor,
-                    right_level,
-                ));
-            }
-        }
-    }
-    for (factor_idx, numeric_idx) in &factor_numeric_indices {
-        let factor = &factors[*factor_idx];
-        let numeric = &numeric_covariates[*numeric_idx];
-        for level in &factor_levels[*factor_idx] {
-            expanded_names.push(factor_numeric_interaction_coefficient_name(
-                factor.factor,
-                level,
-                numeric.name,
-            ));
-        }
-    }
-    for (left_idx, right_idx) in &numeric_interaction_indices {
-        expanded_names.push(numeric_interaction_coefficient_name(
-            numeric_covariates[*left_idx].name,
-            numeric_covariates[*right_idx].name,
-        ));
-    }
-    validate_unique_coefficient_names(&expanded_names, "expanded additive design")?;
-    let mut expanded_values =
-        try_alloc_matrix(n_samples, expanded_names.len(), "expanded additive design")?;
-    for sample in 0..n_samples {
-        expanded_values.push(1.0);
-        for (factor, levels) in factors.iter().zip(&factor_levels) {
-            let sample_level = factor.sample_levels[sample].as_str();
-            for level in levels {
-                expanded_values.push((sample_level == level) as u8 as f64);
-            }
-        }
-        for covariate in numeric_covariates {
-            expanded_values.push(covariate.values[sample]);
-        }
-        for (left_idx, right_idx) in &interaction_indices {
-            let left = &factors[*left_idx];
-            let right = &factors[*right_idx];
-            let left_sample_level = left.sample_levels[sample].as_str();
-            let right_sample_level = right.sample_levels[sample].as_str();
-            for left_level in &factor_levels[*left_idx] {
-                for right_level in &factor_levels[*right_idx] {
-                    expanded_values.push(
-                        (left_sample_level == left_level && right_sample_level == right_level) as u8
-                            as f64,
-                    );
-                }
-            }
-        }
-        for (factor_idx, numeric_idx) in &factor_numeric_indices {
-            let factor = &factors[*factor_idx];
-            let numeric = &numeric_covariates[*numeric_idx];
-            let sample_level = factor.sample_levels[sample].as_str();
-            let numeric_value = numeric.values[sample];
-            for level in &factor_levels[*factor_idx] {
-                expanded_values.push(((sample_level == level) as u8 as f64) * numeric_value);
-            }
-        }
-        for (left_idx, right_idx) in &numeric_interaction_indices {
-            expanded_values.push(
-                numeric_covariates[*left_idx].values[sample]
-                    * numeric_covariates[*right_idx].values[sample],
-            );
-        }
-    }
-    let expanded_design = DesignMatrix::from_row_major(
-        n_samples,
-        expanded_names.len(),
-        expanded_values,
-        Some(expanded_names),
-    )?;
+    columns.add_numeric_pairs(numeric_covariates, &numeric_interaction_indices);
 
-    let mut standard_names = vec!["Intercept".to_string()];
-    for (factor, levels) in factors.iter().zip(&factor_levels) {
-        standard_names.extend(
-            levels
-                .iter()
-                .filter(|level| level.as_str() != factor.reference)
-                .map(|level| {
-                    standard_factor_coefficient_name(factor.factor, level, factor.reference)
-                }),
-        );
-    }
-    standard_names.extend(
-        numeric_covariates
-            .iter()
-            .map(|covariate| covariate.name.to_string()),
-    );
-    for (left_idx, right_idx) in &interaction_indices {
-        let left = &factors[*left_idx];
-        let right = &factors[*right_idx];
-        for left_level in factor_levels[*left_idx]
-            .iter()
-            .filter(|level| level.as_str() != left.reference)
-        {
-            for right_level in factor_levels[*right_idx]
-                .iter()
-                .filter(|level| level.as_str() != right.reference)
-            {
-                standard_names.push(standard_interaction_coefficient_name(
-                    left.factor,
-                    left_level,
-                    left.reference,
-                    right.factor,
-                    right_level,
-                    right.reference,
-                ));
-            }
-        }
-    }
-    for (factor_idx, numeric_idx) in &factor_numeric_indices {
-        let factor = &factors[*factor_idx];
-        let numeric = &numeric_covariates[*numeric_idx];
-        for level in factor_levels[*factor_idx]
-            .iter()
-            .filter(|level| level.as_str() != factor.reference)
-        {
-            standard_names.push(standard_factor_numeric_interaction_coefficient_name(
-                factor.factor,
-                level,
-                factor.reference,
-                numeric.name,
-            ));
-        }
-    }
-    for (left_idx, right_idx) in &numeric_interaction_indices {
-        standard_names.push(numeric_interaction_coefficient_name(
-            numeric_covariates[*left_idx].name,
-            numeric_covariates[*right_idx].name,
-        ));
-    }
-    validate_unique_coefficient_names(&standard_names, "standard additive design")?;
-    let mut standard_values =
-        try_alloc_matrix(n_samples, standard_names.len(), "standard additive design")?;
-    for sample in 0..n_samples {
-        standard_values.push(1.0);
-        for (factor, levels) in factors.iter().zip(&factor_levels) {
-            let sample_level = factor.sample_levels[sample].as_str();
-            for level in levels
-                .iter()
-                .filter(|level| level.as_str() != factor.reference)
-            {
-                standard_values.push((sample_level == level) as u8 as f64);
-            }
-        }
-        for covariate in numeric_covariates {
-            standard_values.push(covariate.values[sample]);
-        }
-        for (left_idx, right_idx) in &interaction_indices {
-            let left = &factors[*left_idx];
-            let right = &factors[*right_idx];
-            let left_sample_level = left.sample_levels[sample].as_str();
-            let right_sample_level = right.sample_levels[sample].as_str();
-            for left_level in factor_levels[*left_idx]
-                .iter()
-                .filter(|level| level.as_str() != left.reference)
-            {
-                for right_level in factor_levels[*right_idx]
-                    .iter()
-                    .filter(|level| level.as_str() != right.reference)
-                {
-                    standard_values.push(
-                        (left_sample_level == left_level && right_sample_level == right_level) as u8
-                            as f64,
-                    );
-                }
-            }
-        }
-        for (factor_idx, numeric_idx) in &factor_numeric_indices {
-            let factor = &factors[*factor_idx];
-            let numeric = &numeric_covariates[*numeric_idx];
-            let sample_level = factor.sample_levels[sample].as_str();
-            let numeric_value = numeric.values[sample];
-            for level in factor_levels[*factor_idx]
-                .iter()
-                .filter(|level| level.as_str() != factor.reference)
-            {
-                standard_values.push(((sample_level == level) as u8 as f64) * numeric_value);
-            }
-        }
-        for (left_idx, right_idx) in &numeric_interaction_indices {
-            standard_values.push(
-                numeric_covariates[*left_idx].values[sample]
-                    * numeric_covariates[*right_idx].values[sample],
-            );
-        }
-    }
-    let standard_design = DesignMatrix::from_row_major(
-        n_samples,
-        standard_names.len(),
-        standard_values,
-        Some(standard_names),
-    )?;
-
-    let mut coefficient_groups = Vec::with_capacity(standard_design.n_coefficients());
-    coefficient_groups.push(vec![0]);
-    let mut expanded_offset = 1;
-    for (factor, levels) in factors.iter().zip(&factor_levels) {
-        for (level_idx, level) in levels.iter().enumerate() {
-            if level.as_str() != factor.reference {
-                coefficient_groups.push(vec![expanded_offset + level_idx]);
-            }
-        }
-        expanded_offset += levels.len();
-    }
-    for idx in 0..numeric_covariates.len() {
-        coefficient_groups.push(vec![expanded_offset + idx]);
-    }
-    expanded_offset += numeric_covariates.len();
-    for (left_idx, right_idx) in &interaction_indices {
-        let left_levels = &factor_levels[*left_idx];
-        let right_levels = &factor_levels[*right_idx];
-        for (left_level_idx, left_level) in left_levels.iter().enumerate() {
-            if left_level.as_str() == factors[*left_idx].reference {
-                continue;
-            }
-            for (right_level_idx, right_level) in right_levels.iter().enumerate() {
-                if right_level.as_str() == factors[*right_idx].reference {
-                    continue;
-                }
-                let expanded_column =
-                    expanded_offset + left_level_idx * right_levels.len() + right_level_idx;
-                coefficient_groups.push(vec![expanded_column]);
-            }
-        }
-        expanded_offset += left_levels.len() * right_levels.len();
-    }
-    for (factor_idx, numeric_idx) in &factor_numeric_indices {
-        let levels = &factor_levels[*factor_idx];
-        let factor = &factors[*factor_idx];
-        for (level_idx, level) in levels.iter().enumerate() {
-            if level.as_str() != factor.reference {
-                coefficient_groups.push(vec![expanded_offset + level_idx]);
-            }
-        }
-        let _ = numeric_idx;
-        expanded_offset += levels.len();
-    }
-    for idx in 0..numeric_interaction_indices.len() {
-        coefficient_groups.push(vec![expanded_offset + idx]);
-    }
+    let AdditiveMatrices {
+        expanded: expanded_design,
+        reported: standard_design,
+        coefficient_groups,
+    } = columns.materialize(n_samples)?;
 
     let variables = factors
         .iter()
@@ -461,4 +213,252 @@ pub fn expanded_additive_design_with_all_interactions(
             .collect(),
         higher_order_interactions: Vec::new(),
     })
+}
+
+#[derive(Clone, Copy)]
+struct FactorLevel<'a> {
+    samples: &'a [String],
+    level: &'a str,
+}
+
+impl FactorLevel<'_> {
+    fn present(self, sample: usize) -> bool {
+        self.samples[sample] == self.level
+    }
+}
+
+enum ColumnValues<'a> {
+    Intercept,
+    Factor(FactorLevel<'a>),
+    Numeric(&'a [f64]),
+    FactorPair(FactorLevel<'a>, FactorLevel<'a>),
+    FactorNumeric(FactorLevel<'a>, &'a [f64]),
+    NumericPair(&'a [f64], &'a [f64]),
+}
+
+impl ColumnValues<'_> {
+    fn at(&self, sample: usize) -> f64 {
+        match *self {
+            Self::Intercept => 1.0,
+            Self::Factor(level) => f64::from(level.present(sample)),
+            Self::Numeric(values) => values[sample],
+            Self::FactorPair(left, right) => {
+                f64::from(left.present(sample) && right.present(sample))
+            }
+            Self::FactorNumeric(level, values) => f64::from(level.present(sample)) * values[sample],
+            Self::NumericPair(left, right) => left[sample] * right[sample],
+        }
+    }
+}
+
+struct AdditiveColumn<'a> {
+    expanded_name: String,
+    reported_name: Option<String>,
+    values: ColumnValues<'a>,
+}
+
+struct AdditiveColumns<'a> {
+    columns: Vec<AdditiveColumn<'a>>,
+}
+
+struct AdditiveMatrices {
+    expanded: DesignMatrix,
+    reported: DesignMatrix,
+    coefficient_groups: Vec<Vec<usize>>,
+}
+
+impl<'a> AdditiveColumns<'a> {
+    fn new() -> Self {
+        Self {
+            columns: vec![AdditiveColumn {
+                expanded_name: "Intercept".into(),
+                reported_name: Some("Intercept".into()),
+                values: ColumnValues::Intercept,
+            }],
+        }
+    }
+
+    fn add_main_effects(
+        &mut self,
+        factors: &[ExpandedFactorSpec<'a>],
+        numeric: &[ExpandedNumericSpec<'a>],
+        levels: &'a [Vec<String>],
+    ) {
+        for (factor, levels) in factors.iter().zip(levels) {
+            for level in levels {
+                let expanded_name = expanded_factor_coefficient_name(factor.factor, level);
+                let reported_name = (level != factor.reference).then(|| {
+                    standard_factor_coefficient_name(factor.factor, level, factor.reference)
+                });
+                self.columns.push(AdditiveColumn {
+                    expanded_name,
+                    reported_name,
+                    values: ColumnValues::Factor(FactorLevel {
+                        samples: factor.sample_levels,
+                        level,
+                    }),
+                });
+            }
+        }
+        for covariate in numeric {
+            self.columns.push(AdditiveColumn {
+                expanded_name: covariate.name.to_owned(),
+                reported_name: Some(covariate.name.to_owned()),
+                values: ColumnValues::Numeric(covariate.values),
+            });
+        }
+    }
+
+    fn add_factor_pairs(
+        &mut self,
+        factors: &[ExpandedFactorSpec<'a>],
+        levels: &'a [Vec<String>],
+        indices: &[(usize, usize)],
+    ) {
+        for &(left_index, right_index) in indices {
+            let left = &factors[left_index];
+            let right = &factors[right_index];
+            for left_level in &levels[left_index] {
+                for right_level in &levels[right_index] {
+                    let expanded_name = interaction_coefficient_name(
+                        left.factor,
+                        left_level,
+                        right.factor,
+                        right_level,
+                    );
+                    let reported_name = (left_level != left.reference
+                        && right_level != right.reference)
+                        .then(|| {
+                            standard_interaction_coefficient_name(
+                                left.factor,
+                                left_level,
+                                left.reference,
+                                right.factor,
+                                right_level,
+                                right.reference,
+                            )
+                        });
+                    self.columns.push(AdditiveColumn {
+                        expanded_name,
+                        reported_name,
+                        values: ColumnValues::FactorPair(
+                            FactorLevel {
+                                samples: left.sample_levels,
+                                level: left_level,
+                            },
+                            FactorLevel {
+                                samples: right.sample_levels,
+                                level: right_level,
+                            },
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
+    fn add_factor_numeric(
+        &mut self,
+        factors: &[ExpandedFactorSpec<'a>],
+        levels: &'a [Vec<String>],
+        numeric: &[ExpandedNumericSpec<'a>],
+        indices: &[(usize, usize)],
+    ) {
+        for &(factor_index, numeric_index) in indices {
+            let factor = &factors[factor_index];
+            let numeric = &numeric[numeric_index];
+            for level in &levels[factor_index] {
+                let expanded_name =
+                    factor_numeric_interaction_coefficient_name(factor.factor, level, numeric.name);
+                let reported_name = (level != factor.reference).then(|| {
+                    standard_factor_numeric_interaction_coefficient_name(
+                        factor.factor,
+                        level,
+                        factor.reference,
+                        numeric.name,
+                    )
+                });
+                self.columns.push(AdditiveColumn {
+                    expanded_name,
+                    reported_name,
+                    values: ColumnValues::FactorNumeric(
+                        FactorLevel {
+                            samples: factor.sample_levels,
+                            level,
+                        },
+                        numeric.values,
+                    ),
+                });
+            }
+        }
+    }
+
+    fn add_numeric_pairs(
+        &mut self,
+        numeric: &[ExpandedNumericSpec<'a>],
+        indices: &[(usize, usize)],
+    ) {
+        for &(left_index, right_index) in indices {
+            let left = &numeric[left_index];
+            let right = &numeric[right_index];
+            let name = numeric_interaction_coefficient_name(left.name, right.name);
+            self.columns.push(AdditiveColumn {
+                reported_name: Some(name.clone()),
+                expanded_name: name,
+                values: ColumnValues::NumericPair(left.values, right.values),
+            });
+        }
+    }
+
+    fn materialize(self, samples: usize) -> Result<AdditiveMatrices, Error> {
+        let n_expanded = self.columns.len();
+        let mut expanded_names = Vec::with_capacity(n_expanded);
+        let mut terms = Vec::with_capacity(n_expanded);
+        let mut reported_names = Vec::new();
+        let mut reported_indices = Vec::new();
+        for (index, column) in self.columns.into_iter().enumerate() {
+            expanded_names.push(column.expanded_name);
+            terms.push(column.values);
+            if let Some(name) = column.reported_name {
+                reported_names.push(name);
+                reported_indices.push(index);
+            }
+        }
+        validate_unique_coefficient_names(&expanded_names, "expanded additive design")?;
+        let mut expanded_values =
+            try_alloc_matrix(samples, n_expanded, "expanded additive design")?;
+        for sample in 0..samples {
+            expanded_values.extend(terms.iter().map(|term| term.at(sample)));
+        }
+        let expanded = DesignMatrix::from_row_major(
+            samples,
+            n_expanded,
+            expanded_values,
+            Some(expanded_names),
+        )?;
+
+        validate_unique_coefficient_names(&reported_names, "standard additive design")?;
+        let n_reported = reported_indices.len();
+        let mut reported_values =
+            try_alloc_matrix(samples, n_reported, "standard additive design")?;
+        for sample in 0..samples {
+            let row = expanded.matrix().row(sample)?;
+            reported_values.extend(reported_indices.iter().map(|&index| row[index]));
+        }
+        let reported = DesignMatrix::from_row_major(
+            samples,
+            n_reported,
+            reported_values,
+            Some(reported_names),
+        )?;
+        let coefficient_groups = reported_indices
+            .into_iter()
+            .map(|index| vec![index])
+            .collect();
+        Ok(AdditiveMatrices {
+            expanded,
+            reported,
+            coefficient_groups,
+        })
+    }
 }
