@@ -16,17 +16,19 @@ The benchmark covers process startup, input parsing, Wald fitting and
 TSV output. Cook's replacement, masking and independent filtering were
 disabled.
 
-| Workers | 0.7.0 wall time | 0.8.0 wall time | 0.7.0 peak RSS | 0.8.0 peak RSS |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 47.42 s | 47.75 s | 257.55 MiB | 252.66 MiB |
-| 4 | 16.41 s | 16.14 s | 259.66 MiB | 253.03 MiB |
+| Workers and run | 0.7.0 wall time | 0.8.0 wall time | 0.7.0 peak RSS | 0.8.0 peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 1 worker | 47.42 s | 47.75 s | 257.55 MiB | 252.66 MiB |
+| 1 worker, repeat | 57.23 s | 57.82 s | 261.22 MiB | 255.56 MiB |
+| 4 workers | 16.41 s | 16.14 s | 259.66 MiB | 253.03 MiB |
 
 Wall times sum the per-contrast medians. Peak RSS is the largest
-measurement per binary and worker count. The median of the 33
-within-pair time ratios was 0.998 with one worker and 0.982 with
-four. A paired bootstrap within each contrast put the summed-time
-ratio's 95% resampling interval at 0.935–1.053 with one worker
-and 0.966–0.988 with four. All 66 candidate output files matched
+measurement per binary and run. The median of the 33 within-pair
+time ratios was 0.998 and 0.957 in the two one-worker runs and 0.982
+with four workers. A paired bootstrap within each contrast put the
+summed-time ratio's 95% resampling interval at 0.935–1.053 for the
+first one-worker run and 0.966–0.988 for the four-worker run.
+All 99 candidate output files matched
 the hashes from the verified DESeq2 1.54.0 comparison.
 [Paired release timings](data/precision_0.8.0_release_timings.tsv)
 · [Numerical comparison](reports/precision-deseq2-1.54.0.md)
