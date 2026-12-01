@@ -180,7 +180,7 @@ fn check_wald(compact: bool) {
     let columns = ["baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue"];
     let indexes = columns.map(|name| reference.column(name));
     let mut max_errors = [0.0_f64; 6];
-    let mut max_probability_log_errors = [0.0_f64; 2];
+    let mut numeric_pairs: [Vec<(f64, f64)>; 6] = Default::default();
     let padj = reference_padj(&reference);
     let mut actual_padj = Vec::new();
     let mut expected_padj = Vec::new();
@@ -222,14 +222,13 @@ fn check_wald(compact: bool) {
                 [1e-6, 1e-5, 1e-6, 1e-5, 1e-6, 1e-6][slot],
                 &label,
             ));
-            if slot >= 4
-                && let (Some(actual), Some(expected)) =
-                    (actual_values[slot], expected_values_all[slot])
+            if let (Some(actual), Some(expected)) = (actual_values[slot], expected_values_all[slot])
             {
-                let error = common::probability_log10_error(actual, expected);
-                assert!(error <= 1e-5, "{label}: log10 error {error:e} > 1e-5");
-                let max_error = &mut max_probability_log_errors[slot - 4];
-                *max_error = max_error.max(error);
+                numeric_pairs[slot].push((actual, expected));
+                if slot >= 4 {
+                    let error = common::probability_log10_error(actual, expected);
+                    assert!(error <= 1e-5, "{label}: log10 error {error:e} > 1e-5");
+                }
             }
         }
         if expected_values[1].is_some()
@@ -249,10 +248,31 @@ fn check_wald(compact: bool) {
         max_errors[4],
         max_size_factor_relative_error
     );
-    eprintln!(
-        "padj max absolute error={:.3e}; max log10 errors pvalue={:.3e}, padj={:.3e}",
-        max_errors[5], max_probability_log_errors[0], max_probability_log_errors[1]
-    );
+    for (slot, (name, pairs)) in ["baseMean", "log2FC", "lfcSE", "stat", "pvalue", "padj"]
+        .into_iter()
+        .zip(&numeric_pairs)
+        .enumerate()
+    {
+        let errors = common::summarize_numeric_errors(pairs, slot >= 4);
+        eprintln!(
+            "{name} median / p99 / maximum: absolute {:.3e} / {:.3e} / {:.3e}; relative {:.3e} / {:.3e} / {:.3e}; ulps {} / {} / {}",
+            errors.absolute.median,
+            errors.absolute.p99,
+            errors.absolute.maximum,
+            errors.relative.median,
+            errors.relative.p99,
+            errors.relative.maximum,
+            errors.ulps.median,
+            errors.ulps.p99,
+            errors.ulps.maximum,
+        );
+        if let Some(log10) = errors.log10_probability {
+            eprintln!(
+                "{name} log10 median / p99 / maximum: {:.3e} / {:.3e} / {:.3e}",
+                log10.median, log10.p99, log10.maximum
+            );
+        }
+    }
     for alpha in [0.05, 0.1] {
         let flips = common::significance_flips(&actual_padj, &expected_padj, alpha);
         assert_eq!(

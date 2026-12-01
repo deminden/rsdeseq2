@@ -9,6 +9,14 @@ This directory contains records and inputs used by validation tools:
   checks, measured workflow costs and their original source/measurement scope.
 - `gtex_dispersion_reference_sha256.tsv`, `gtex_dispersion_improvement.tsv` and
   `release_0.4.0_gtex_*`: unchanged input/reference, precision and export acceptance gates.
+- `release_0.7.0_gtex_*` records the release's eleven-contrast Portable precision
+  and result hashes and the paired single-worker benchmark.
+- `precision_oracle_panel.tsv` and `precision_oracle.jsonl.gz` contain the
+  frozen 2,000-gene selection and arbitrary-precision solutions. The first
+  compressed JSON line records inputs and precisions. Each subsequent line
+  gives one gene–contrast case.
+- `precision_reference_stages.tar.gz` preserves the DESeq2 1.52.0 black-box
+  stage observations used to condition the oracle and compare matched inputs.
 - `wald_frozen_worst100_r461.tsv`: fixed genes/columns for the hard-row scorer.
 
 Names, generation versions and hashes identify the recorded observations and

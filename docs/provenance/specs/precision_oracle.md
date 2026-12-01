@@ -91,9 +91,13 @@ H = X' diag(w mu (1 + a y) / (1 + a mu)^2) X + diag(lambda)
 ```
 
 Use damped Newton updates with an objective check until the coefficient
-correction is below the requested accuracy. Once the predicted improvement
-is comparable to the rounding in the objective, use the score and coefficient
-correction to resolve convergence. Compute the deviance from the unpenalized
+correction is below the requested accuracy. Evaluate the objective gain
+directly. For a predictor change `d = X delta`, the logarithm in the changed
+negative-binomial term is `log1p(q expm1(d))`, where
+`q = a mu / (1 + a mu)`. The linear term changes by `y d` and the
+ridge contribution changes by `-sum(lambda delta (beta + delta/2))`.
+This expression evaluates small accepted gains without subtracting two
+rounded totals. Compute the deviance from the unpenalized
 log probability at the solution. A mean floor used by a working-weight
 implementation is a numerical policy. Report when it would bind, alongside
 the solution for the published log link.
@@ -122,6 +126,43 @@ coefficients, a one-column Cox–Reid determinant, and equal-model likelihoods
 on the positive-degree-of-freedom tail calculation. Retain the decimal
 solutions in the generated oracle panel so that neither display rounding
 nor underflow in binary64 erases the reference.
+
+## GTEx panel
+
+The selection contains 2,000 distinct gene identifiers. Use the committed
+512-gene compact selection in the blocked condition contrast and retain every
+distinct contrast–gene pair named as a maximum in the committed dispersion
+comparison. If the same gene is a maximum in several contrasts, keep the
+separate cases for that gene. Record each selection reason.
+
+Fill the remaining slots from the full blocked-condition counts. Stratify
+unselected genes by the number of decimal digits in the total count and
+whether expression is absent, present in up to one tenth of samples, present
+in up to half, or present in more than half. Order each stratum by a SHA-256
+hash of a fixed selection seed and gene ID. Visit strata in round-robin
+order. Assign each newly selected gene a contrast by rotating through the
+11 frozen designs. Verify the input and reference hashes before fitting.
+
+The R observation script records preliminary means, iteration metadata,
+size factors, and the dispersion prior for the selected cases. It fits the
+full cohort to preserve size-factor and trend inputs, then exports only
+the selected rows. The new observations are written separately from the
+frozen reference and include the session identification.
+
+The Rust observation program uses the public analysis entry point on the
+same full count and design tables, once stopping after MAP for preliminary
+means and once completing the Wald test. It writes the fitted outputs
+without changing the analysis options used by the frozen comparison.
+
+For the conditional baseline, supply the observed preliminary means and
+parametric-trend prior to the dispersion equations and the observed final
+dispersion to the GLM. Use the same offset vector for both model fits.
+The reduced design omits the last, tested column. Apply the documented
+default small coefficient ridge to each model and record the effect of the
+0.5 information floor on the covariance. The panel output stores provenance
+hashes of the selection and stage inputs. Each nonzero row is solved twice
+with different decimal precisions and dispersion grids. Compare the chosen
+routes and values to at least 40 decimal places on the natural output scale.
 
 ## References
 

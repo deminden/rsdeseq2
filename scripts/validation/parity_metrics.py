@@ -13,11 +13,95 @@ Absolute differences alone hide what matters downstream. These metrics add:
 from __future__ import annotations
 
 import math
+import struct
+from decimal import Decimal, localcontext
 from typing import Iterable, Mapping
 
 SMALL_P = 1e-3
 TOP_K = (100, 500, 2000)
 ALPHAS = (0.05, 0.1)
+
+
+def _ordered_bits(value: float) -> int:
+    bits, = struct.unpack(">Q", struct.pack(">d", value))
+    sign = 1 << 63
+    magnitude = bits & (sign - 1)
+    return sign - magnitude if bits & sign else sign + magnitude
+
+
+def ulp_distance(actual: float, reference: float) -> int | None:
+    """Signed-order distance between finite binary64 values."""
+    if not math.isfinite(actual) or not math.isfinite(reference):
+        return None
+    return abs(_ordered_bits(actual) - _ordered_bits(reference))
+
+
+def _decimal(value):
+    if value in (None, '', 'NA', 'NaN'):
+        return None
+    number = Decimal(value)
+    return None if number.is_nan() else number
+
+
+def _errors(actual, reference, probability, log_probability):
+    difference = abs(actual - reference)
+    relative = difference / abs(reference) if reference else (Decimal("Infinity") if difference else Decimal(0))
+    errors = dict(abs=difference, rel=relative, ulps=ulp_distance(float(actual), float(reference)))
+    if log_probability:
+        if actual > 0 or reference > 0:
+            raise ValueError("log probabilities must be nonpositive")
+        errors["log10_p"] = difference / Decimal(10).ln()
+    elif probability:
+        if not (0 <= actual <= 1 and 0 <= reference <= 1):
+            raise ValueError("probabilities must lie between zero and one")
+        if actual == reference:
+            errors["log10_p"] = Decimal(0)
+        elif not actual or not reference:
+            errors["log10_p"] = Decimal("Infinity")
+        else:
+            errors["log10_p"] = abs(actual.log10() - reference.log10())
+    return errors
+
+
+def summarize_numeric_errors(pairs, *, probability=False, log_probability=False):
+    """Summarize labeled actual/reference pairs, preserving decimal oracle values."""
+    metrics = {name: [] for name in ("abs", "rel", "ulps")}
+    if probability or log_probability:
+        metrics["log10_p"] = []
+    summary = dict(n_finite=0, n_missing_both=0, n_missing_mismatch=0,
+                   n_nonfinite_both=0, n_nonfinite_mismatch=0)
+    with localcontext() as context:
+        context.prec = 90
+        for label, actual, reference in pairs:
+            actual, reference = _decimal(actual), _decimal(reference)
+            if actual is None and reference is None:
+                summary["n_missing_both"] += 1
+            elif actual is None or reference is None:
+                summary["n_missing_mismatch"] += 1
+            elif not actual.is_finite() or not reference.is_finite():
+                summary["n_nonfinite_both" if actual == reference else "n_nonfinite_mismatch"] += 1
+                if log_probability:
+                    if actual > 0 or reference > 0:
+                        raise ValueError("log probabilities must be nonpositive")
+                    gap = Decimal(0) if actual == reference else Decimal("Infinity")
+                    metrics["log10_p"].append((gap, label))
+            else:
+                summary["n_finite"] += 1
+                for name, value in _errors(actual, reference, probability, log_probability).items():
+                    if value is not None:
+                        metrics[name].append((value, label))
+    for name, samples in metrics.items():
+        worst = max(samples, key=lambda row: row[0], default=(None, ""))
+        ordered = sorted(value for value, _ in samples)
+        n = len(ordered)
+        summary.update({
+            f"median_{name}": ordered[(50 * n + 99) // 100 - 1] if n else None,
+            f"p99_{name}": ordered[(99 * n + 99) // 100 - 1] if n else None,
+            f"max_{name}": worst[0],
+            f"worst_{name}": worst[1],
+            f"n_{name}": n,
+        })
+    return summary
 
 
 def parse(value: str | float | None) -> float:

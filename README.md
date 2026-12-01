@@ -6,9 +6,9 @@
 Rust. Use it from the command line, as a Rust library, or as an R package.
 The CLI and Rust library run without R or DESeq2.
 
-In a single-worker benchmark on an Apple M5, the rsdeseq2 0.6.0 CLI ran **4× as
-fast as DESeq2** and used **86% less peak RAM** for an end-to-end
-differential expression analysis of 56,200 genes across 61 GTEx samples.
+In two paired single-worker runs on an Apple M5, the rsdeseq2 0.7.0 CLI ran
+**4.4× as fast as DESeq2** and used **85% less peak RAM** for a differential
+expression analysis of 56,200 genes across 61 GTEx samples.
 [Benchmark details](#single-worker-benchmark)
 
 ## Installation
@@ -148,43 +148,35 @@ workflows.
 
 ## Validation and Performance
 
-The 0.6.0 acceptance checks at `a0808b2` passed on macOS arm64 and Linux
-arm64. Both numeric profiles passed the full 56,200-gene GTEx replay.
+The 0.7.0 Portable profile was compared with the frozen DESeq2 1.52.0
+reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The runs
+estimated normalization and dispersions with Cook’s masking, count
+replacement and independent filtering disabled. All four fields matched
+the reference missingness pattern, and no gene changed significance at
+adjusted p-value cutoffs of 0.05 or 0.1. The table shows the largest
+absolute differences across the eleven contrasts.
 
-In a separate comparison against R 4.6.2 and DESeq2 1.52.0, both profiles
-passed all 130 precision checks across eleven GTEx v8 Kidney Cortex Wald
-contrasts and agreed with DESeq2 at adjusted p-value cutoffs of 0.05 and
-0.1. The runs estimated normalization and dispersions with Cook’s masking
-and independent filtering disabled. The table shows the largest absolute
-differences from DESeq2.
+| Log2 fold change | Standard error | p-value | Adjusted p-value |
+| ---: | ---: | ---: | ---: |
+| `3.65e-6` | `6.18e-5` | `7.25e-5` | `3.57e-5` |
 
-| Numeric profile | Log fold change | Standard error | p-value | Adjusted p-value |
-| --- | ---: | ---: | ---: | ---: |
-| Portable | `3.65e-6` | `6.18e-5` | `7.25e-5` | `3.57e-5` |
-| Host R | `7.15e-6` | `2.75e-5` | `3.74e-5` | `2.87e-5` |
-
-With four workers on macOS arm64, the portable CLI ran all eleven contrasts
-in 15.85 seconds and used 259.41 MiB of peak resident memory in one run.
-[Benchmark setup and results](docs/reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
-
-Both numeric profiles also passed the macOS arm64 integration tests and
-matched the reference outputs after the builder API cleanup.
-[API cleanup validation](docs/reports/hardening-progress.md#analysis-api-cleanup)
+[Per-contrast precision measurements](docs/data/release_0.7.0_gtex_precision.tsv)
 
 ### Single-worker benchmark
 
-On Apple M5 with macOS 27.2, the portable 0.6.0 CLI (Cargo `local` profile)
-took 5.99 seconds and used 239 MiB of peak resident memory. DESeq2 1.52.0
-on R 4.6.2 took 23.86 seconds and used 1,709 MiB. Each tool ran once with
-one worker. The timings include startup, loading the inputs, fitting, and
-writing the results.
+On Apple M5 with macOS 27.2.1, the Portable 0.7.0 release build had a median
+wall time of 4.42 seconds and a maximum peak resident memory of 260 MiB.
+DESeq2 1.52.0 on R 4.6.2 took a median of 19.57 seconds and peaked at
+1,764 MiB. The two pairs ran in alternating order with one worker per
+tool. Timings include startup, loading inputs, fitting and writing results.
 
 Both tools fit the same blocked Wald contrast with parametric dispersions
 and with Cook’s masking, outlier replacement, and independent filtering
 disabled. They agreed on significant genes at adjusted p-value cutoffs of
 0.05 and 0.1.
 [GTEx fixture](crates/rsdeseq2/tests/data/gtex_v8_real_wald/README.md) ·
-[Benchmark procedure](docs/benchmarks.md#full-quantification)
+[Benchmark procedure](docs/benchmarks.md#full-quantification) ·
+[Individual runs](docs/data/release_0.7.0_gtex_benchmark.tsv)
 
 ## Documentation
 

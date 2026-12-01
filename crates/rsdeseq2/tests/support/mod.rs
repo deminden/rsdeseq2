@@ -365,6 +365,72 @@ pub fn probability_log10_error(actual: f64, expected: f64) -> f64 {
     }
 }
 
+pub struct ErrorQuantiles<T> {
+    pub median: T,
+    pub p99: T,
+    pub maximum: T,
+}
+
+pub struct NumericErrorSummary {
+    pub absolute: ErrorQuantiles<f64>,
+    pub relative: ErrorQuantiles<f64>,
+    pub ulps: ErrorQuantiles<u64>,
+    pub log10_probability: Option<ErrorQuantiles<f64>>,
+}
+
+fn quantiles<T: Copy>(
+    values: &mut [T],
+    compare: impl FnMut(&T, &T) -> std::cmp::Ordering,
+) -> ErrorQuantiles<T> {
+    values.sort_unstable_by(compare);
+    let n = values.len();
+    ErrorQuantiles {
+        median: values[n.div_ceil(2) - 1],
+        p99: values[(99 * n).div_ceil(100) - 1],
+        maximum: values[n - 1],
+    }
+}
+
+fn ordered_float_bits(value: f64) -> u64 {
+    const SIGN: u64 = 1 << 63;
+    let bits = value.to_bits();
+    let magnitude = bits & (SIGN - 1);
+    if bits & SIGN == 0 {
+        SIGN + magnitude
+    } else {
+        SIGN - magnitude
+    }
+}
+
+/// Summarize nonempty, finite pairs in actual/reference order.
+pub fn summarize_numeric_errors(pairs: &[(f64, f64)], probability: bool) -> NumericErrorSummary {
+    assert!(!pairs.is_empty());
+    let mut absolute = Vec::with_capacity(pairs.len());
+    let mut relative = Vec::with_capacity(pairs.len());
+    let mut ulps = Vec::with_capacity(pairs.len());
+    let mut log10_probability = Vec::new();
+    for &(actual, reference) in pairs {
+        assert!(actual.is_finite() && reference.is_finite());
+        let error = (actual - reference).abs();
+        absolute.push(error);
+        relative.push(if error == 0.0 {
+            0.0
+        } else {
+            error / reference.abs()
+        });
+        ulps.push(ordered_float_bits(actual).abs_diff(ordered_float_bits(reference)));
+        if probability {
+            log10_probability.push(probability_log10_error(actual, reference));
+        }
+    }
+    NumericErrorSummary {
+        absolute: quantiles(&mut absolute, f64::total_cmp),
+        relative: quantiles(&mut relative, f64::total_cmp),
+        ulps: quantiles(&mut ulps, u64::cmp),
+        log10_probability: probability.then(|| quantiles(&mut log10_probability, f64::total_cmp)),
+    }
+}
+
 /// Genes whose significance at `alpha` differs between `actual` and
 /// `expected` adjusted p-values; a missing value counts as not significant.
 /// Parity tests treat any flip as a failure.
