@@ -18,11 +18,10 @@ from mpmath import mp
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.oracle.negative_binomial import evaluate_case
+from scripts.oracle.negative_binomial import deseq2_default_ridge, evaluate_case
 from scripts.oracle.select_gtex_panel import ROOT, fixture_directories, read_rows, sha256
 
 LOWER = "1e-8"
-RIDGE = "1e-6"
 FLOOR = "0.5"
 
 
@@ -43,6 +42,8 @@ def keyed_rows(path, key, selection=None):
 
 
 def cases(directories, panel, reference_root):
+    with mp.workdps(112):
+        ridge = mp.nstr(deseq2_default_ridge(), 112)
     for contrast, genes in sorted(panel.items()):
         raw = directories[contrast]
         stages = reference_root / contrast
@@ -64,10 +65,10 @@ def cases(directories, panel, reference_root):
         (prior,) = read_rows(stages / "dispersion_prior.tsv")
         offsets = [size_factors[sample]["sizeFactor"] for sample in samples]
         width = len(coefficient_names)
-        tests = dict(ridge=[RIDGE] * width, information_floor=FLOOR,
+        tests = dict(ridge=[ridge] * width, information_floor=FLOOR,
                      contrast=[0] * (width - 1) + [1])
         if width > 1:
-            tests.update(reduced_design=[row[:-1] for row in design], reduced_ridge=[RIDGE] * (width - 1))
+            tests.update(reduced_design=[row[:-1] for row in design], reduced_ridge=[ridge] * (width - 1))
 
         for gene in sorted(genes):
             values = [int(counts[gene][sample]) for sample in samples]
@@ -124,7 +125,8 @@ def fit_row(task):
 def input_provenance(panel_path, reference_root, contrasts, digits, intervals):
     files = ("size_factors.tsv", "preliminary_means.tsv", "map.tsv", "dispersion_prior.tsv", "sessionInfo.txt")
     return dict(
-        kind="metadata", schema=1, mpmath=mpmath.__version__, panel_sha256=sha256(panel_path),
+        kind="metadata", schema=2, mpmath=mpmath.__version__, panel_sha256=sha256(panel_path),
+        ridge_log2="1e-6",
         digits=digits, grid_intervals=intervals, audit_digits=digits + 16, audit_grid_intervals=2 * intervals,
         reference_manifest_sha256=sha256(ROOT / "docs/data/gtex_dispersion_reference_sha256.tsv"),
         stage_file_sha256={contrast: {name: sha256(reference_root / contrast / name) for name in files}

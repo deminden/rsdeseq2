@@ -19,8 +19,9 @@ counts by offsets and floor at 0.5. Otherwise use the documented method of
 moments and rough dispersion starts with the projected counts floored at 1.
 Divide the rough Pearson sum by residual degrees of freedom. The normalized
 sample variance has denominator `n-1`. Clamp the smaller dispersion
-estimate to `[1e-8, max(10,n)]`. Fit the ridge negative-binomial GLM at that
-dispersion, and floor the fitted preliminary means at 0.5. The comparison
+estimate to `[1e-8, max(10,n)]`. Fit the negative-binomial GLM at that
+dispersion using the default ridge converted from log2 to natural-log
+coefficients, and floor the fitted preliminary means at 0.5. The comparison
 records a binding mean floor and incomplete stage diagnostics explicitly.
 
 ## Full-cohort trend and prior

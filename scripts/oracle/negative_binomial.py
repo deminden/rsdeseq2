@@ -11,6 +11,11 @@ from pathlib import Path
 from mpmath import mp
 
 
+def deseq2_default_ridge():
+    """Convert the default log2-scale ridge to natural-log coefficients."""
+    return mp.mpf("1e-6") / mp.log(2) ** 2
+
+
 def vector(values, size, name, minimum=None, strict=False):
     result = tuple(map(mp.mpf, values))
     if len(result) != size or any(not mp.isfinite(value) for value in result):

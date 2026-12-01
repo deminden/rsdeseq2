@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from mpmath import mp
 
-from scripts.oracle.negative_binomial import Gene, GlmObjective
+from scripts.oracle.negative_binomial import Gene, GlmObjective, deseq2_default_ridge
 
 
 def median(values):
@@ -60,7 +60,7 @@ def preliminary_means(counts, offsets, design, base_mean=None):
         rough = mp.fsum(((value - mean) ** 2 - mean) / mean ** 2
                        for value, mean in zip(normalized, projected)) / (number - gene.design.width)
         initial = max(mp.mpf("1e-8"), min(max(10, number), moments, rough))
-        objective = GlmObjective(gene, initial, ["1e-6"] * gene.design.width)
+        objective = GlmObjective(gene, initial, [deseq2_default_ridge()] * gene.design.width)
         _, fitted = objective.coefficients()
         route = "glm"
     floor = mp.mpf("0.5")

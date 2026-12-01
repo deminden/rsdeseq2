@@ -14,7 +14,7 @@ from mpmath import mp
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.oracle.negative_binomial import (  # noqa: E402
-    Design, DispersionObjective, Gene, GlmObjective, coefficient_covariance, fit_dispersion,
+    Design, DispersionObjective, Gene, GlmObjective, coefficient_covariance, deseq2_default_ridge, fit_dispersion,
 )
 from scripts.oracle.select_gtex_panel import fixture_directories, read_rows, sha256  # noqa: E402
 from scripts.oracle.workflow import (  # noqa: E402
@@ -75,7 +75,7 @@ class Replay:
         self.design = design
         self.prepared_design = Design(design, len(samples))
         self.weights = (mp.one,) * len(samples)
-        self.ridge = (mp.mpf("1e-6"),) * len(coefficients)
+        self.ridge = (deseq2_default_ridge(),) * len(coefficients)
         self.floor = mp.mpf("0.5")
         self.bounds = (mp.mpf("1e-8"), max(10, len(samples)))
         self.df = len(samples) - len(coefficients)

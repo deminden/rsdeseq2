@@ -157,9 +157,11 @@ without changing the analysis options used by the frozen comparison.
 For the conditional baseline, supply the observed preliminary means and
 parametric-trend prior to the dispersion equations and the observed final
 dispersion to the GLM. Use the same offset vector for both model fits.
-The reduced design omits the last, tested column. Apply the documented
-default small coefficient ridge to each model and record the effect of the
-0.5 information floor on the covariance. The panel output stores provenance
+The reduced design omits the last, tested column. Apply the default
+ridge of `1e-6` on log2 coefficients. On the oracle's natural-log scale,
+the penalty precision is `1e-6 / ln(2)^2`. Apply this conversion to both
+models and record the effect of the 0.5 information floor on the
+covariance. The panel output stores provenance
 hashes of the selection and stage inputs. Each nonzero row is solved twice
 with different decimal precisions and dispersion grids. Compare the chosen
 routes and values to at least 40 decimal places on the natural output scale.

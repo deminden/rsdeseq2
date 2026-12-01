@@ -24,11 +24,11 @@ the whole frozen R cohort. The frozen panel is enriched for extreme cases.
 | Stage | Portable to DESeq2 median absolute | Portable to DESeq2 p99 absolute | Portable to DESeq2 maximum absolute | Portable to oracle maximum absolute |
 | --- | ---: | ---: | ---: | ---: |
 | Size factor | `7.77e-16` | `3.55e-15` | `7.99e-15` | `1.99e-15` |
-| Preliminary mean | `2.22e-15` | `3.82e-8` | `2.14e-1` | `7.90e2` |
+| Preliminary mean | `2.22e-15` | `3.82e-8` | `2.14e-1` | `7.92e2` |
 | Gene-wise dispersion | `3.33e-16` | `9.94e-10` | `1.24e-4` | `6.10e1` |
 | Fitted trend | `4.00e-10` | `1.67e-7` | `6.71e-7` | `7.20e-3` |
 | MAP dispersion | `2.55e-11` | `8.77e-6` | `1.03e-4` | `1.40e-2` |
-| Coefficient | `5.73e-14` | `5.27e-9` | `9.51e-6` | `3.31e1` |
+| Coefficient | `5.73e-14` | `5.27e-9` | `9.51e-6` | `3.12e1` |
 | Wald p-value | `4.52e-12` | `1.58e-7` | `2.16e-5` | `1.00` |
 
 Two sparse cases illustrate what the oracle measures. In
@@ -38,15 +38,15 @@ Cox–Reid optimum lies at the upper bound `61`, with a positive
 log-dispersion score of about `3.45`. For
 `condition_blocked/ENSG00000234234.1`, Portable reports a Wald p-value
 of `0.9999016`. The conditional, smooth log-link oracle gives about
-`1.04e-8` at the supplied final dispersion, with 58 of 61 fitted means
+`6.92e-8` at the supplied final dispersion, with 58 of 61 fitted means
 below the working-mean floor of 0.5. The oracle uses the floor for
 information and covariance in this comparison. [Oracle equations](../provenance/specs/precision_oracle.md)
 · [IRLS floor policy](../algorithms.md#fixed-dispersion-irls)
 
-For the same probability example, a separate 75-digit solve of the
+For the same probability example, a separate 80-digit solve of the
 existing IRLS fixed-point equation with the 0.5 working-mean floor
-gives `0.99990105616`. The largest coefficient change from Portable
-is `9.63e-6` on the log2 scale. This fit converged in IRLS without
+gives `0.99990159545`. The largest coefficient change from Portable
+is `3.01e-7` on the log2 scale. This fit converged in IRLS without
 calling the fallback optimizer. The p-values near 1 and near zero
 therefore correspond to different estimating equations for this case.
 Tightening the existing IRLS stopping rule targets the former.
@@ -63,6 +63,11 @@ within each contrast's fitted panel cases for both the frozen R p-values
 and the smooth conditional oracle p-values. This changed 178 calls at
 0.05 and 194 at 0.1 across the selected cases. The counts apply to the
 enriched panel and the conditional GLM comparison.
+
+The oracle uses the default ridge of `1e-6` on log2 coefficients.
+The original oracle export applied `1e-6` on natural-log coefficients.
+The revised export corrects that conversion and preserves the selection,
+R stage hashes, and both conditional dispersion results for every case.
 
 ## Route census
 
