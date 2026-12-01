@@ -2,8 +2,8 @@
 # Export public DESeq2 stage observations to a fresh directory.
 
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 3L) {
-    stop("usage: Rscript probe_precision_stages.R CONTRAST_DIR PANEL_TSV OUTPUT_DIR")
+if (!length(args) %in% c(3L, 4L)) {
+    stop("usage: Rscript probe_precision_stages.R CONTRAST_DIR PANEL_TSV OUTPUT_DIR [MAP_TOLERANCES]")
 }
 suppressPackageStartupMessages(library(DESeq2))
 stopifnot(as.character(packageVersion("DESeq2")) == "1.54.0")
@@ -56,6 +56,22 @@ write_tsv(data.frame(fit_type = attr(trend, "fitType"),
 diagnostics <- as.data.frame(mcols(dds[match(selected, rownames(dds)), ]))
 fields <- c("dispFit", "dispMAP", "dispersion", "dispIter", "dispOutlier")
 write_tsv(data.frame(gene = selected, diagnostics[, fields, drop = FALSE]), "map.tsv")
+
+if (length(args) == 4L) {
+    tolerance <- scan(args[[4L]], quiet = TRUE)
+    stopifnot(length(tolerance) > 0L, all(is.finite(tolerance)), all(tolerance >= 0))
+    prior <- attr(trend, "dispPriorVar")
+    map_tolerance <- lapply(selected, function(gene) {
+        fitted <- lapply(tolerance, function(value) {
+            estimateDispersionsMAP(dds[gene, ], dispPriorVar = prior,
+                                   dispTol = value, quiet = TRUE)
+        })
+        data.frame(gene = gene, tolerance = tolerance,
+                   dispMAP = vapply(fitted, function(fit) mcols(fit)$dispMAP, numeric(1L)),
+                   dispIter = vapply(fitted, function(fit) mcols(fit)$dispIter, numeric(1L)))
+    })
+    write_tsv(do.call(rbind, map_tolerance), "map_tolerance.tsv")
+}
 
 dds <- nbinomWaldTest(dds, betaPrior = FALSE, modelMatrix = design,
                      modelMatrixType = "standard", quiet = TRUE)

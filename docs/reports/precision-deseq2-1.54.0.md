@@ -32,7 +32,13 @@ adjusted p-value cutoffs of 0.05 and 0.1.
 
 The maximum standard-error gap exceeds the matched 0.7.0 baseline by
 `4.53e-12`. The strict maximum-error release gate therefore remains open
-for this field.
+for this field. The largest error comes from `condition_blocked` and
+`ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
+gain between `9.90e-7` and `9.91e-7`. Rust reconstructed a rounded gain of
+`1.0058e-6` at the corresponding trial even with the captured DESeq2
+inputs. Its integrated score gave `1.0002e-6`. DESeq2 stopped at trial ten
+and Rust continued to trial eleven.
+[DESeq2 tolerance sweep](../provenance/observations/map_tolerance_deseq2_1.54.0_r462.tsv)
 
 The fixed-dispersion Wald check passes on the compact 512-gene panel
 and on all 56,200 genes in the frozen blocked contrast. Its largest
