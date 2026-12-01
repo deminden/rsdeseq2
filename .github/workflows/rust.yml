@@ -92,6 +92,29 @@ jobs:
           command: check
           arguments: --config deny-all-features.toml
 
+  performance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build pull request and base revision
+        env:
+          BASE_REV: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/rsdeseq2-base" "$BASE_REV"
+          cargo build --locked --profile local -p rsdeseq2 --bin rsdeseq2
+          CARGO_TARGET_DIR="$RUNNER_TEMP/base-target" cargo build --locked --profile local \
+            --manifest-path "$RUNNER_TEMP/rsdeseq2-base/Cargo.toml" -p rsdeseq2 --bin rsdeseq2
+      - name: Compare paired Portable runs
+        run: |
+          python3 scripts/benchmarks/check_regression.py \
+            --baseline-binary "$RUNNER_TEMP/base-target/local/rsdeseq2" \
+            --candidate-binary target/local/rsdeseq2
+
   semver:
     # Public API changes must match the version bump.
     if: github.event_name == 'pull_request'

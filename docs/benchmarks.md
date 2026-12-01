@@ -43,6 +43,15 @@ wall time and peak RSS per process, applies the 2% summed-throughput rule and
 requires byte-identical results unless `--allow-output-change` is given. It does
 not replace the accepted DESeq2 comparison.
 
+## Pull request timing gate
+
+The Rust workflow builds the base revision and pull request with the same
+compiler and `local` profile. The gate runs seven alternating pairs on the
+compact GTEx Wald fixture under Portable with one worker. It fails when
+the median of the candidate-to-base elapsed-time ratios exceeds 1.10.
+Each pair also records peak resident memory. Run the same check locally
+with `scripts/benchmarks/check_regression.py` and the two built binaries.
+
 ## Primitive and inner-loop measurements
 
 The process runner also compares size-factor and base-mean CLI operations with
