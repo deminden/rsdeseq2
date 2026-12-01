@@ -1,5 +1,6 @@
 #ifndef RSDESEQ2_VALIDATION_H
 #define RSDESEQ2_VALIDATION_H
+#include <limits.h>
 #include <string.h>
 
 /* Validate allocated R storage before constructing any native slice. */
@@ -47,9 +48,11 @@ static int validate_integer_scalar(SEXP x, double minimum, double maximum, const
     if ((TYPEOF(x) != INTSXP && TYPEOF(x) != REALSXP) || XLENGTH(x) != 1)
         Rf_error("%s must be an integer scalar", name);
     double value = Rf_asReal(x);
-    if (!R_FINITE(value) || value < minimum || value > maximum || value != floor(value))
+    if (!R_FINITE(value) || value < minimum || value > maximum || value < INT_MIN || value > INT_MAX)
         Rf_error("%s is outside its supported integer range", name);
-    return (int)value;
+    int converted = (int)value;
+    if (value != converted) Rf_error("%s is outside its supported integer range", name);
+    return converted;
 }
 static void validate_real_scalar(SEXP x, const char *name) {
     if ((TYPEOF(x) != REALSXP && TYPEOF(x) != INTSXP) || XLENGTH(x) != 1)

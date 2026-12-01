@@ -71,6 +71,11 @@ checks, the `local` profile disables LTO and uses 16 codegen units.
 panels and matched benchmarks. Limit `CARGO_BUILD_JOBS` if parallel
 thin-LTO builds exceed available memory.
 
+The R package CI checks R calls and floating-point operations in the C
+bridge. Run `python3 scripts/validation/check_r_wrapper.py` with R and
+Clang available on the path. Use `--rscript` to select the pinned
+reference environment's R executable.
+
 Integration tests build as one binary, `integration`
 (`crates/rsdeseq2/tests/integration.rs`); each file in `tests/` is a module.
 Add a new test file to that list, and run one file's tests with

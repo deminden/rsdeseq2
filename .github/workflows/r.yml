@@ -44,6 +44,8 @@ jobs:
         run: Rscript --vanilla scripts/validation/audit_r_numerical_boundary.R r-pkg/rsdeseq2/R
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y libuv1-dev libcurl4-openssl-dev libxml2-dev libssl-dev libblas-dev liblapack-dev gfortran clang
+      - name: Check that the R and C wrapper delegates numerics
+        run: python3 scripts/validation/check_r_wrapper.py
       - run: mkdir -p "$R_LIBS_USER"
       - name: Cache exact reference packages
         id: reference-cache
