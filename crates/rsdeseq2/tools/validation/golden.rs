@@ -1141,12 +1141,10 @@ struct Args {
 }
 
 fn args() -> Result<Args, Box<dyn Error>> {
-    let mut parsed = Args {
-        write: false,
-        only: None,
-        manifest: manifest_path(),
-    };
     let mut mode = None;
+    let mut only = None;
+    let mut manifest = None;
+    let mut profile = rsdeseq2::NumericProfile::Portable;
     let mut iter = std::env::args().skip(1);
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -1155,18 +1153,27 @@ fn args() -> Result<Args, Box<dyn Error>> {
                     return Err("choose one of --check or --write".into());
                 }
             }
-            "--case" => parsed.only = Some(iter.next().ok_or("--case needs an input name")?),
+            "--case" => only = Some(iter.next().ok_or("--case needs an input name")?),
             "--manifest" => {
-                parsed.manifest = PathBuf::from(iter.next().ok_or("--manifest needs a path")?)
+                manifest = Some(PathBuf::from(iter.next().ok_or("--manifest needs a path")?));
+            }
+            "--profile" => {
+                let name = iter.next().ok_or("--profile needs a numeric profile")?;
+                profile = rsdeseq2::NumericProfile::from_name(&name)
+                    .ok_or_else(|| format!("unknown numeric profile {name}"))?;
             }
             other => return Err(format!("unknown argument {other}").into()),
         }
     }
-    parsed.write = mode.as_deref() == Some("--write");
-    if mode.is_none() {
-        return Err("usage: golden (--check | --write) [--case INPUT] [--manifest PATH]".into());
-    }
-    Ok(parsed)
+    let mode = mode.ok_or(
+        "usage: golden (--check | --write) [--case INPUT] [--manifest PATH] [--profile NAME]",
+    )?;
+    rsdeseq2::set_numeric_profile(profile)?;
+    Ok(Args {
+        write: mode == "--write",
+        only,
+        manifest: manifest.unwrap_or_else(manifest_path),
+    })
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -1197,6 +1204,19 @@ fn main() -> Result<(), Box<dyn Error>> {
                 thread_differences.push(format!("{}\t{}\t{}", parts[0], parts[1], parts[3]));
             }
         }
+    }
+
+    if rsdeseq2::numeric_profile() == rsdeseq2::NumericProfile::Portable
+        && !thread_differences.is_empty()
+    {
+        for difference in &thread_differences {
+            eprintln!("golden: thread-dependent field (1 vs 4): {difference}");
+        }
+        return Err(format!(
+            "golden: {} thread-dependent Portable fields",
+            thread_differences.len()
+        )
+        .into());
     }
 
     if args.write {
