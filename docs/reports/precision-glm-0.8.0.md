@@ -32,6 +32,13 @@ parsing and output. The end-to-end replay is assessed separately.
 · [After](../data/precision_1.54.0_smooth_glm_after.tsv)
 · [Changed routes](../data/precision_1.54.0_smooth_glm_routes.tsv)
 
+The two-sided Wald log p-values on the same panel have a maximum
+relative error of 6.62 × 10⁻¹³. The independent log-tail tests now
+include 209 extra normal and Student t values, with statistics as
+small as `1e-300`. This checks probabilities near one using the central
+probability mass, as well as very small probabilities in the tails.
+[Log probability specification](../provenance/specs/log_test_probabilities.md)
+
 ## Earlier route-specific comparison
 
 The first matched-input replay used the floored IRLS fixed point and

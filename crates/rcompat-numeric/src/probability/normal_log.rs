@@ -4,6 +4,9 @@
 #![allow(clippy::excessive_precision)]
 
 use crate::numeric::math::ProfileMath;
+
+const CENTRAL_LIMIT: f64 = 0.67448975;
+
 fn polynomial(x: f64, ascending: &[f64]) -> f64 {
     let Some((&last, lower)) = ascending.split_last() else {
         return 0.0;
@@ -63,30 +66,37 @@ fn tail_factor(q: f64) -> f64 {
             / q
     }
 }
+
+fn central_terms(square: f64) -> (f64, f64) {
+    let numerator = [
+        18154.981253343561249,
+        1067.6894854603709582,
+        161.02823106855587881,
+        2.2352520354606839287,
+        0.065682337918207449113,
+    ];
+    let denominator = [
+        45507.789335026729956,
+        10260.932208618978205,
+        976.09855173777669322,
+        47.20258190468824187,
+        1.0,
+    ];
+    (
+        polynomial(square, &numerator),
+        polynomial(square, &denominator),
+    )
+}
+
 /// `log P(Z > q)` for a standard normal `Z`, accurate in the far tails.
 pub fn normal_log_upper_tail(q: f64) -> f64 {
     if q.is_nan() {
         return q;
     }
     let magnitude = q.abs();
-    if magnitude <= 0.67448975 {
-        let square = q * q;
-        let numerator = [
-            18154.981253343561249,
-            1067.6894854603709582,
-            161.02823106855587881,
-            2.2352520354606839287,
-            0.065682337918207449113,
-        ];
-        let denominator = [
-            45507.789335026729956,
-            10260.932208618978205,
-            976.09855173777669322,
-            47.20258190468824187,
-            1.0,
-        ];
-        return (0.5 - q * polynomial(square, &numerator) / polynomial(square, &denominator))
-            .ln_p();
+    if magnitude <= CENTRAL_LIMIT {
+        let (numerator, denominator) = central_terms(q * q);
+        return (0.5 - q * numerator / denominator).ln_p();
     }
     if magnitude > 1e155 {
         return if q > 0.0 { f64::NEG_INFINITY } else { -0.0 };
@@ -99,5 +109,16 @@ pub fn normal_log_upper_tail(q: f64) -> f64 {
         leading + remainder + factor.ln_p()
     } else {
         (-leading.exp_p() * remainder.exp_p() * factor).ln_1p_p()
+    }
+}
+
+/// `log P(|Z| > |q|)` for a standard normal `Z`.
+pub fn normal_log_two_sided_tail(q: f64) -> f64 {
+    let q = q.abs();
+    if q <= CENTRAL_LIMIT {
+        let (numerator, denominator) = central_terms(q * q);
+        (-q * (2.0 * numerator / denominator)).ln_1p_p()
+    } else {
+        normal_log_upper_tail(q) + std::f64::consts::LN_2
     }
 }

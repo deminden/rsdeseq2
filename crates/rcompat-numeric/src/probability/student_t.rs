@@ -41,24 +41,30 @@ fn beta_fraction(a: f64, b: f64, x: f64, y: f64) -> Option<f64> {
 /// `P(T > q)` for Student's t with `df` degrees of freedom; `None` for
 /// non-finite or non-positive inputs.
 pub fn student_t_upper_tail(q: f64, df: f64) -> Option<f64> {
-    student_t_tail::<false>(q, df)
+    student_t_tail::<false, false>(q, df)
 }
 
 /// Log of the upper Student t tail, including probabilities that underflow.
 pub fn student_t_log_upper_tail(q: f64, df: f64) -> Option<f64> {
-    student_t_tail::<true>(q, df)
+    student_t_tail::<true, false>(q, df)
 }
 
-fn student_t_tail<const LOG: bool>(q: f64, df: f64) -> Option<f64> {
+/// `log P(|T| > |q|)` for Student's t with `df` degrees of freedom.
+pub fn student_t_log_two_sided_tail(q: f64, df: f64) -> Option<f64> {
+    student_t_tail::<true, true>(q.abs(), df)
+}
+
+fn student_t_tail<const LOG: bool, const TWO_SIDED: bool>(q: f64, df: f64) -> Option<f64> {
     if !q.is_finite() || !df.is_finite() || df <= 0.0 {
         return None;
     }
-    if q == 0.0 {
-        return Some(half::<LOG>());
-    }
     let a = 0.5 * df;
-    if a == 0.0 {
-        return Some(half::<LOG>());
+    if q == 0.0 || a == 0.0 {
+        return Some(if TWO_SIDED { 0.0 } else { half::<LOG>() });
+    }
+    let log_scale = if TWO_SIDED { 0.0 } else { half::<true>() };
+    if TWO_SIDED && df >= 64.0 && q <= 0.125 {
+        return Some((-large_df_central_mass(q, df)).ln_1p_p());
     }
     let square = q * q;
     let ratio = square / df;
@@ -78,7 +84,11 @@ fn student_t_tail<const LOG: bool>(q: f64, df: f64) -> Option<f64> {
     };
     if df >= 64.0 {
         let tail = large_df_t_positive_tail::<LOG>(q.abs(), df, log_one_plus_ratio);
-        return Some(upper_tail::<LOG>(q, tail));
+        return Some(if TWO_SIDED {
+            (tail + std::f64::consts::LN_2).min(0.0)
+        } else {
+            upper_tail::<LOG>(q, tail)
+        });
     }
     let x = (-log_one_plus_ratio).exp_p();
     let y = if ratio.is_finite() && ratio > 0.0 {
@@ -119,7 +129,7 @@ fn student_t_tail<const LOG: bool>(q: f64, df: f64) -> Option<f64> {
             if term <= sum * (0.25 * f64::EPSILON) {
                 let log_front = -a * log_one_plus_ratio - log_beta;
                 let tail = if LOG {
-                    half::<true>() + log_front - a.ln_p() + sum.ln_p()
+                    log_scale + log_front - a.ln_p() + sum.ln_p()
                 } else {
                     0.5 * (log_front.exp_p() / a) * sum
                 };
@@ -132,19 +142,42 @@ fn student_t_tail<const LOG: bool>(q: f64, df: f64) -> Option<f64> {
     let tail = if x < (a + 1.0) / (a + 2.5) {
         let fraction = beta_fraction(a, 0.5, x, y)?;
         if LOG {
-            half::<true>() + log_front + fraction.ln_p() - a.ln_p()
+            log_scale + log_front + fraction.ln_p() - a.ln_p()
         } else {
             0.5 * log_front.exp_p() * fraction / a
         }
     } else {
-        let small = log_front.exp_p() * beta_fraction(0.5, a, y, x)? / 0.5;
+        let fraction = beta_fraction(0.5, a, y, x)?;
+        let small = if TWO_SIDED {
+            let scale = 2.0 * (-a * log_one_plus_ratio - log_beta).exp_p() * fraction;
+            q * (scale / (df + square).sqrt())
+        } else {
+            log_front.exp_p() * fraction / 0.5
+        };
         if LOG {
-            half::<true>() + (-small).ln_1p_p()
+            log_scale + (-small).ln_1p_p()
         } else {
             0.5 * (1.0 - small)
         }
     };
     Some(upper_tail::<LOG>(q, tail))
+}
+
+fn large_df_central_mass(q: f64, df: f64) -> f64 {
+    let square = q * q;
+    let mut term = 1.0;
+    let mut sum = term;
+    for k in 0..16 {
+        let k = f64::from(k);
+        term *= -square * (0.5 + (k + 0.5) / df) / (k + 1.0);
+        let contribution = term / (2.0 * k + 3.0);
+        sum += contribution;
+        if contribution.abs() <= f64::EPSILON * sum {
+            break;
+        }
+    }
+    let scale = 0.7978845608028654 * log_half_gamma_ratio_correction(0.5 * df).exp_p();
+    q * (scale * sum)
 }
 
 fn half<const LOG: bool>() -> f64 {

@@ -1,7 +1,10 @@
 //! Arbitrary-precision tail references, including subnormal ordinary probabilities.
 
 use rcompat_numeric::numeric::special::gamma_log_ur;
-use rcompat_numeric::probability::{normal_log_upper_tail, student_t_log_upper_tail};
+use rcompat_numeric::probability::{
+    normal_log_two_sided_tail, normal_log_upper_tail, student_t_log_two_sided_tail,
+    student_t_log_upper_tail,
+};
 
 #[test]
 fn log_probabilities_match_the_precision_oracle() {
@@ -15,7 +18,9 @@ fn log_probabilities_match_the_precision_oracle() {
         let expected: f64 = fields[3].parse().unwrap();
         let actual = match fields[0] {
             "normal" => normal_log_upper_tail(x),
+            "normal_two_sided" => normal_log_two_sided_tail(x),
             "student" => student_t_log_upper_tail(x, shape).unwrap(),
+            "student_two_sided" => student_t_log_two_sided_tail(x, shape).unwrap(),
             "gamma" => gamma_log_ur(shape, x),
             label => panic!("unknown oracle distribution {label}"),
         };

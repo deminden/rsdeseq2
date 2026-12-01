@@ -103,6 +103,8 @@ def main():
     parser.add_argument("--oracle", type=Path, default=ROOT / "docs/data/precision_oracle.jsonl.gz")
     parser.add_argument("--smooth", action="store_true",
                         help="require the same smooth coefficient equation on every row")
+    parser.add_argument("--log-probabilities", action="store_true",
+                        help="also gate the final coefficient's two-sided Wald log p-value")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--details", type=Path, required=True)
     args = parser.parse_args()
@@ -135,11 +137,17 @@ def main():
                     continue
                 route = "fallback" if fit["fallback"] else "irls"
                 coeff, se = exact_glm(case, reference, fit, args.smooth)
-                for field, targets in (("coefficients", coeff), ("standard_errors", se)):
+                fields = [("coefficients", coeff), ("standard_errors", se)]
+                if args.log_probabilities:
+                    z = abs(coeff[-1] / se[-1]) / mp.sqrt(2)
+                    log_p = mp.log1p(-mp.erf(z)) if z < 1 else mp.log(mp.erfc(z))
+                    fields.append(("log_pvalue", (log_p,)))
+                for field, targets in fields:
                     for mode, result in (("compatible", baseline), ("converged", fit)):
-                        if len(result[field]) != len(targets):
+                        values = [result[field]] if field == "log_pvalue" else result[field]
+                        if len(values) != len(targets) or any(value is None for value in values):
                             raise SystemExit(f"{contrast}/{gene}: fixed-dispersion result has the wrong width")
-                        for col, (actual, exact) in enumerate(zip(result[field], targets)):
+                        for col, (actual, exact) in enumerate(zip(values, targets)):
                             label = f"{contrast}/{gene}/{col}"
                             measurements[route, field, mode].append((label, actual, mp.nstr(exact, 60)))
                 error = max((abs(mp.mpf(actual) - exact) / abs(exact) if exact
@@ -158,8 +166,9 @@ def main():
     write_rows(args.details, details)
     failed = []
     for row in summary:
-        if row["mode"] == "converged" and (args.smooth or row["field"] == "coefficients"):
-            threshold = Decimal("1e-10" if not args.smooth and row["route"] == "fallback" else "1e-12")
+        if row["mode"] == "converged" and (args.smooth or row["field"] != "standard_errors"):
+            threshold = Decimal("1e-10" if not args.smooth and row["field"] == "coefficients"
+                                and row["route"] == "fallback" else "1e-12")
             label = f"{row['route']} {row['field']}"
             print(f"{label}: max relative {row['max_rel']:.4g} ({row['worst_rel']})")
             if row["max_rel"] > threshold:

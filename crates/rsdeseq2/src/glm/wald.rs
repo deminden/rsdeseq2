@@ -3,8 +3,8 @@ use crate::numeric::checked;
 use crate::numeric::math::ProfileMath;
 use crate::numeric::special::standard_normal_pdf;
 use crate::probability::{
-    normal_log_upper_tail, normal_two_sided_tail, normal_upper_tail, student_t_log_upper_tail,
-    student_t_upper_tail,
+    normal_log_two_sided_tail, normal_log_upper_tail, normal_two_sided_tail, normal_upper_tail,
+    student_t_log_two_sided_tail, student_t_log_upper_tail, student_t_upper_tail,
 };
 
 use crate::errors::{DeseqError, validate_matrix_shape};
@@ -551,14 +551,13 @@ impl WaldTail {
     }
 
     fn two_sided<const LOG: bool>(self, stat: f64) -> Option<f64> {
-        if LOG {
-            return self
-                .upper::<true>(stat.abs())
-                .and_then(twice_probability::<true>);
-        }
         match self {
             Self::Missing => None,
+            Self::Normal if LOG => stat.is_finite().then(|| normal_log_two_sided_tail(stat)),
             Self::Normal => Some(two_sided_normal_pvalue(stat)),
+            Self::T { degrees_of_freedom } if LOG => {
+                student_t_log_two_sided_tail(stat, degrees_of_freedom)
+            }
             Self::T { degrees_of_freedom } => two_sided_t_pvalue(stat, degrees_of_freedom),
         }
     }

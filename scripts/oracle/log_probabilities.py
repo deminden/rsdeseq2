@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import math
 from pathlib import Path
 
 from mpmath import mp
@@ -13,14 +14,18 @@ def normal(q):
     return mp.log1p(-tail) if q < 0 else mp.log(tail)
 
 
-def student(q, df):
+def student(q, df, two_sided=False):
     if not q:
-        return -mp.log(2)
+        return mp.zero if two_sided else -mp.log(2)
     ratio = q * q / df
     if ratio < mp.mpf("0.1"):
         lower = mp.betainc(mp.mpf("0.5"), df / 2, 0, ratio / (1 + ratio), regularized=True)
+        if two_sided:
+            return mp.log1p(-lower)
         return -mp.log(2) + mp.log1p(lower if q < 0 else -lower)
     tail = mp.betainc(df / 2, mp.mpf("0.5"), 0, 1 / (1 + ratio), regularized=True) / 2
+    if two_sided:
+        return mp.log(2 * tail)
     return mp.log1p(-tail) if q < 0 else mp.log(tail)
 
 
@@ -49,6 +54,16 @@ def cases():
             result = upper_gamma(mp.mpf(shape), mp.mpf(x))
             if -24000 < result and (not x or result < -mp.mpf("1e-300")):
                 yield "gamma", x, shape, result
+    q_values = (0, 1e-300, 1e-200, 1e-100, 1e-20, 1e-12, 1e-8, .01, .125,
+                math.nextafter(.125, math.inf), .5, .67448975,
+                math.nextafter(.67448975, math.inf), 1, 5, 38, 40, 100, 214)
+    for q in q_values:
+        z = mp.mpf(q) / mp.sqrt(2)
+        result = mp.log1p(-mp.erf(z)) if q <= 0.5 else mp.log(mp.erfc(z))
+        yield "normal_two_sided", q, 0, result
+    for df in (.25, 1, 2, 10, 63.999999, 64, 65, 100, 1000, 10000):
+        for q in q_values:
+            yield "student_two_sided", q, df, student(mp.mpf(q), mp.mpf(df), two_sided=True)
 
 
 def main():

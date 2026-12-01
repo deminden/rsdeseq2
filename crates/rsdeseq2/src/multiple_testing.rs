@@ -21,11 +21,12 @@ pub fn bh_adjust_log(log_pvalues: &[Option<f64>]) -> Vec<Option<f64>> {
         .filter_map(|(index, value)| value.filter(|value| *value <= 0.0).map(|p| (index, p)))
         .collect::<Vec<_>>();
     indexed.sort_by(|left, right| left.1.total_cmp(&right.1));
-    let population = indexed.len() as f64;
+    let population = indexed.len();
     let mut adjusted = vec![None; log_pvalues.len()];
     let mut minimum = 0.0_f64;
     for (rank, &(index, value)) in indexed.iter().enumerate().rev() {
-        let multiplier = (population / (rank + 1) as f64).ln_p();
+        let rank = rank + 1;
+        let multiplier = ((population - rank) as f64 / rank as f64).ln_1p_p();
         minimum = minimum.min(value + multiplier);
         adjusted[index] = Some(minimum);
     }
@@ -146,6 +147,17 @@ mod tests {
         assert_eq!(adjusted[1], Some(f64::NEG_INFINITY));
         assert_eq!(adjusted[3], Some(-0.5));
         assert_eq!(adjusted[4], None);
+    }
+
+    #[test]
+    fn log_adjustment_keeps_the_multiplier_near_one_accurate() {
+        let mut values = vec![Some(-1.0); 1000];
+        values[998] = Some(-0.0010005103335835334);
+        values[999] = Some(-1e-10);
+        // log(1000/999) plus the exact binary64 input, rounded at 80 digits.
+        let expected = -9.999999999936673e-9;
+        let actual = bh_adjust_log(&values)[998].unwrap();
+        assert!((actual - expected).abs() < 3e-19);
     }
 
     /// Found by cargo-mutants: replacing the count with a constant survived

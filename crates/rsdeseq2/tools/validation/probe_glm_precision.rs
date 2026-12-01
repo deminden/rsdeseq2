@@ -1,6 +1,7 @@
 //! Evaluate both GLM precisions at fixed oracle inputs.
 
 use rayon::prelude::*;
+use rcompat_numeric::probability::normal_log_two_sided_tail;
 use rsdeseq2::glm::{GlmInput, IrlsOptions, fit_fixed_dispersion_glm};
 use rsdeseq2::prelude::{CountMatrix, DeseqError, DesignMatrix, Offsets, Precision};
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,7 @@ struct Fit {
     coefficients: Vec<f64>,
     standard_errors: Vec<f64>,
     fitted_means: Vec<f64>,
+    log_pvalue: Option<f64>,
     fallback: bool,
     converged: bool,
     iterations: usize,
@@ -74,10 +76,19 @@ fn evaluate(case: Case) -> Result<Results, DeseqError> {
             },
         )?;
         let gradient_norm = output.beta_optim_gradient_norm[0];
+        let coefficients = output.beta.row(0)?;
+        let standard_errors = output.beta_se.row(0)?;
+        let log_pvalue = coefficients
+            .last()
+            .zip(standard_errors.last())
+            .map(|(beta, se)| beta / se)
+            .filter(|value| value.is_finite())
+            .map(normal_log_two_sided_tail);
         Ok::<_, DeseqError>(Fit {
-            coefficients: output.beta.row(0)?.to_vec(),
-            standard_errors: output.beta_se.row(0)?.to_vec(),
+            coefficients: coefficients.to_vec(),
+            standard_errors: standard_errors.to_vec(),
             fitted_means: output.mu.row(0)?.to_vec(),
+            log_pvalue,
             fallback: output.beta_optim_iter[0].is_finite(),
             converged: output.beta_converged[0],
             iterations: output.beta_iter[0],

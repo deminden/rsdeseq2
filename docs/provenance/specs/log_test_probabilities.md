@@ -76,7 +76,8 @@ four-point Gauss–Legendre quadrature on the average of the upper tail.
 Sort the selected finite log p-values in ascending order, with
 `-infinity` retained as a true probability of zero. For ascending rank
 `i` and the existing adjustment population size `m`, compute
-`min(0, log_p[i] + log(m) - log(i))`. Scan in descending rank order,
+`min(0, log_p[i] + log1p((m-i)/i))`. Form the difference of the
+integer ranks before conversion to binary64. Scan in descending rank order,
 taking the running minimum. Place each value at its original row index
 and preserve the existing missing and independent-filtered rows.
 [Benjamini and Hochberg (1995)](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
