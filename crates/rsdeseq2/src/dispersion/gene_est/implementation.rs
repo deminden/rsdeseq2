@@ -28,6 +28,7 @@ pub use fit::*;
 // Negative-binomial likelihood kernels and derivatives.
 #[path = "implementation/converged_likelihood.rs"]
 mod converged_likelihood;
+mod count_cache;
 #[path = "implementation/likelihood.rs"]
 mod likelihood;
 #[path = "implementation/root.rs"]

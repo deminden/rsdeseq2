@@ -38,6 +38,11 @@ pub(super) fn maximize_dispersion(
     max_disp: f64,
     initial: f64,
 ) -> Result<DispersionLineSearchOutput, DeseqError> {
+    let count_cache = super::count_cache::CountCache::for_solve(input.counts);
+    let input = DispersionObjectiveInput {
+        count_cache: count_cache.as_ref(),
+        ..input
+    };
     let lower = min_disp.ln_p();
     let upper = max_disp.ln_p();
     let mut best = DispersionCandidate::new(input, lower, DispersionRootRoute::LowerBound)?;

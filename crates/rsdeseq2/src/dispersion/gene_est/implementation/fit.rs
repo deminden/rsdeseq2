@@ -82,6 +82,7 @@ pub(super) fn fit_dispersion_for_gene_detailed_with_weights(
                     weights,
                     weight_threshold: options.weight_threshold,
                     prepared_cox: None,
+                    count_cache: None,
                 },
                 dispersion.ln_p(),
             )?;
@@ -190,6 +191,7 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) weights: Option<&'a [f64]>,
     pub(super) weight_threshold: f64,
     pub(super) prepared_cox: Option<&'a PreparedCoxReidDesign>,
+    pub(super) count_cache: Option<&'a std::cell::RefCell<super::count_cache::CountCache>>,
 }
 
 /// Fit one dispersion on the log-dispersion scale.
@@ -243,6 +245,7 @@ pub fn line_search_dispersion(
         weights,
         weight_threshold: options.weight_threshold,
         prepared_cox: prepared_cox.as_deref(),
+        count_cache: None,
     };
     if options.precision == Precision::Converged {
         return super::root::maximize_dispersion(
@@ -555,6 +558,7 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
         weights,
         weight_threshold: options.weight_threshold,
         prepared_cox: prepared_cox.as_deref(),
+        count_cache: None,
     };
     let min_log = options.min_disp.ln_p();
     let max_log = max_disp.ln_p();

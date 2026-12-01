@@ -1,5 +1,6 @@
 //! Cancellation-resistant negative-binomial terms for Converged dispersion fits.
 
+use super::count_cache::{CountTerm, CountTerms};
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::gamma_difference::{
@@ -73,10 +74,14 @@ pub(super) fn dispersion_likelihood_with_scale(
     let mut total = 0.0;
     let mut rounding = 0.0;
     let mut scale = 0.0;
+    let mut count_cache = input.count_cache.map(std::cell::RefCell::borrow_mut);
     for (sample, (&count, &mu)) in input.counts.iter().zip(input.mu).enumerate() {
         validate_positive_mu(mu, sample)?;
         let weight = input.weights.map_or(1.0, |weights| weights[sample]);
-        let (term, magnitude) = sample_likelihood(count, mu, shape, alpha, order);
+        let counts = count_cache
+            .as_mut()
+            .map_or_else(CountTerms::default, |cache| cache.sample(sample, shape));
+        let (term, magnitude) = sample_likelihood(count, mu, shape, alpha, order, counts);
         let weighted = checked::try_mul(weight, term)
             .nonfinite_at("dispersion objective weighted term", Some(sample))?;
         let adjusted = weighted - rounding;
@@ -95,15 +100,19 @@ fn sample_likelihood(
     shape: f64,
     alpha: f64,
     order: LikelihoodOrder,
+    mut terms: CountTerms<'_>,
 ) -> (f64, f64) {
     let y = f64::from(count);
     let v = mu * alpha;
     let log_mean = v.ln_1p_p();
     if order == LikelihoodOrder::Value {
         let centered_gamma = if y <= 0.125 * shape {
-            centered_ln_gamma_diff(shape, count)
+            terms.value(CountTerm::CenteredLogGamma, || {
+                centered_ln_gamma_diff(shape, count)
+            })
         } else {
-            (-y).mul_add(shape.ln_p(), ln_gamma_diff(shape, count))
+            let difference = terms.value(CountTerm::LogGamma, || ln_gamma_diff(shape, count));
+            (-y).mul_add(shape.ln_p(), difference)
         };
         return ((-(shape + y)).mul_add(log_mean, centered_gamma), 0.0);
     }
@@ -114,17 +123,21 @@ fn sample_likelihood(
     let delta = residual / denominator;
     if denominator.is_finite() && delta.abs() <= 0.5 {
         let log_remainder = log1pmx(delta);
-        let gamma_remainder = digamma_integral_remainder(shape, count);
+        let gamma_remainder = terms.value(CountTerm::DigammaIntegral, || {
+            digamma_integral_remainder(shape, count)
+        });
         let score = shape * (gamma_remainder - log_remainder);
         if order == LikelihoodOrder::Score {
             return (score, shape * (log_remainder.abs() + gamma_remainder.abs()));
         }
-        let gamma = trigamma_integral_remainder(shape, count) * shape;
+        let gamma = terms.value(CountTerm::TrigammaIntegral, || {
+            trigamma_integral_remainder(shape, count)
+        }) * shape;
         let mean_term = delta * delta * inverse / (1.0 + delta);
         return (shape.mul_add(gamma + mean_term, -score), 0.0);
     }
     let q = v * inverse;
-    let digamma = digamma_diff(shape, count);
+    let digamma = terms.value(CountTerm::Digamma, || digamma_diff(shape, count));
     let log_minus_digamma = log_mean - digamma;
     let remainder = residual * inverse;
     let score = shape.mul_add(log_minus_digamma, remainder);
@@ -134,7 +147,8 @@ fn sample_likelihood(
             shape.mul_add(log_mean.abs() + digamma.abs(), remainder.abs()),
         );
     }
-    let gamma = (trigamma_diff(shape, count) * shape) * shape;
+    let trigamma = terms.value(CountTerm::Trigamma, || trigamma_diff(shape, count));
+    let gamma = (trigamma * shape) * shape;
     (
         residual.mul_add(-q * inverse, gamma + shape * (q - log_minus_digamma)),
         0.0,

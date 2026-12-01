@@ -107,6 +107,7 @@ pub fn dispersion_log_posterior_with_prior_and_weights(
             weights,
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: None,
+            count_cache: None,
         },
         log_alpha,
     )
@@ -204,6 +205,7 @@ pub fn dispersion_log_posterior_derivative_with_prior_and_weights(
             weights,
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: None,
+            count_cache: None,
         },
         log_alpha,
     )
@@ -308,6 +310,7 @@ pub fn dispersion_log_posterior_second_derivative_with_prior_and_weights(
             weights,
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: None,
+            count_cache: None,
         },
         log_alpha,
     )

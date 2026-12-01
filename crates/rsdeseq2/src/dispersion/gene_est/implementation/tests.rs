@@ -14,6 +14,7 @@ fn converged_dispersion_preserves_the_score_near_the_poisson_limit() {
         weights: None,
         weight_threshold: 0.0,
         prepared_cox: None,
+        count_cache: None,
     };
     let log_alpha = -25.0;
     // Independent 96-digit evaluation of -(1 + exp(-t)) * ln_1p(exp(t)).
@@ -150,6 +151,7 @@ fn map_gain_recovery_prefers_a_shorter_step_across_the_optimum() {
         weights: None,
         weight_threshold: 0.0,
         prepared_cox: None,
+        count_cache: None,
     };
     let start = -2.5;
     let end = -2.499_999_892_412_419;
