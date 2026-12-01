@@ -1,5 +1,8 @@
+use super::super::model_matrix::ColumnPiece;
+use super::super::{FactorCoding, ModelMatrixPlan, ModelMatrixVariable};
 use super::*;
 use crate::errors::invalid_formula;
+use crate::matrix::{MatrixOrder, MatrixView};
 // Complete workflows preserve term and matrix-valued variable order while the
 // expanded compatibility APIs retain their established explicit column layout.
 
@@ -41,7 +44,7 @@ pub(super) fn refresh_formula_term_order(state: &mut ExpandedFormulaDesignState<
     }
 }
 
-pub(super) struct FittingNumericGroup<'a> {
+struct FittingNumericGroup<'a> {
     key: String,
     group: Option<usize>,
     columns: Vec<&'a ExpandedNumericSpec<'a>>,
@@ -54,8 +57,6 @@ pub(super) fn formula_fitting_design<'a>(
     derived_factors: &[FormulaDerivedFactorCovariate],
     derived_numeric: &[FormulaDerivedNumericCovariate],
 ) -> Result<ExpandedAdditiveFactorDesign, Error> {
-    use super::super::{FactorCoding, ModelMatrixPlan, ModelMatrixVariable};
-    use crate::matrix::{MatrixOrder, MatrixView};
     let used_factors = formula_used_factors(state, factors)?;
     let used_numeric = formula_used_numeric_covariates(state, numeric)?;
     let samples =
@@ -179,66 +180,8 @@ pub(super) fn formula_fitting_design<'a>(
                 ))
             })
     };
-    let resolve = |names: &[&str]| -> Result<Vec<usize>, Error> {
-        let mut indices = names
-            .iter()
-            .map(|name| variable_index(name))
-            .collect::<Result<Vec<_>, _>>()?;
-        indices.sort();
-        indices.dedup();
-        Ok(indices)
-    };
-    let mut memberships = Vec::new();
-    for names in formula_term_variables(state) {
-        let indices = resolve(&names)?;
-        if !memberships.contains(&indices) {
-            memberships.push(indices);
-        }
-    }
-    let order = state
-        .term_order
-        .as_ref()
-        .ok_or_else(|| Error::InvalidOptions {
-            reason: "fitting formula term order is absent".into(),
-        })?
-        .iter()
-        .map(|names| resolve(&names.iter().map(String::as_str).collect::<Vec<_>>()))
-        .collect::<Result<Vec<_>, _>>()?;
-    memberships.sort_by_key(|term| {
-        (
-            term.len(),
-            order.iter().position(|v| v == term).unwrap_or(usize::MAX),
-        )
-    });
-    let terms = memberships
-        .iter()
-        .enumerate()
-        .map(|(term_index, members)| {
-            let mut term = vec![0; variables.len()];
-            for &index in members {
-                term[index] = if matches!(variables[index], ModelMatrixVariable::Factor { .. })
-                    && members.len() > 1
-                {
-                    let complement = members
-                        .iter()
-                        .copied()
-                        .filter(|&i| i != index)
-                        .collect::<Vec<_>>();
-                    if memberships[..term_index]
-                        .iter()
-                        .any(|preceding| complement.iter().all(|v| preceding.contains(v)))
-                    {
-                        1
-                    } else {
-                        2
-                    }
-                } else {
-                    1
-                };
-            }
-            term
-        })
-        .collect::<Vec<_>>();
+    let memberships = FittingTermMemberships::new(state, variable_index)?;
+    let terms = memberships.factor_codes(&variables);
     let expanded_terms = terms
         .iter()
         .map(|term| {
@@ -258,8 +201,7 @@ pub(super) fn formula_fitting_design<'a>(
     let expanded = ModelMatrixPlan::new(samples, &variables, &expanded_terms, state.has_intercept)?;
     let standard_layout = standard.column_layout();
     let expanded_layout = expanded.column_layout();
-    let names = |plan: &ModelMatrixPlan<'_>,
-                 layout: &[Vec<super::super::model_matrix::ColumnPiece>]| {
+    let names = |plan: &ModelMatrixPlan<'_>, layout: &[Vec<ColumnPiece>]| {
         layout
             .iter()
             .map(|pieces| {
@@ -293,25 +235,13 @@ pub(super) fn formula_fitting_design<'a>(
     let expanded_names = names(&expanded, &expanded_layout);
     validate_unique_coefficient_names(&standard_names, "fitting formula design")?;
     validate_unique_coefficient_names(&expanded_names, "expanded fitting formula design")?;
-    let groups = standard_layout
-        .into_iter()
-        .map(|mut pieces| {
-            for p in &mut pieces {
-                let source = sources[p.variable];
-                if source < used_factors.len() && !ordered[source] && !p.full {
-                    p.column += 1;
-                    p.full = true;
-                }
-            }
-            expanded_layout
-                .iter()
-                .position(|p| *p == pieces)
-                .map(|i| vec![i])
-                .ok_or_else(|| Error::InvalidOptions {
-                    reason: "standard formula column is absent from expanded fitting plan".into(),
-                })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let groups = standard_to_expanded_columns(
+        standard_layout,
+        &expanded_layout,
+        &sources,
+        used_factors.len(),
+        &ordered,
+    )?;
     Ok(formula_design_output(
         state,
         DesignMatrix::from_row_major(
@@ -328,4 +258,106 @@ pub(super) fn formula_fitting_design<'a>(
         )?,
         groups,
     ))
+}
+
+struct FittingTermMemberships(Vec<Vec<usize>>);
+
+impl FittingTermMemberships {
+    fn new(
+        state: &ExpandedFormulaDesignState<'_>,
+        variable_index: impl Fn(&str) -> Result<usize, Error>,
+    ) -> Result<Self, Error> {
+        let resolve = |names: &[&str]| -> Result<Vec<usize>, Error> {
+            let mut indices = names
+                .iter()
+                .map(|name| variable_index(name))
+                .collect::<Result<Vec<_>, _>>()?;
+            indices.sort();
+            indices.dedup();
+            Ok(indices)
+        };
+        let mut memberships = Vec::new();
+        for names in formula_term_variables(state) {
+            let indices = resolve(&names)?;
+            if !memberships.contains(&indices) {
+                memberships.push(indices);
+            }
+        }
+        let order = state
+            .term_order
+            .as_ref()
+            .ok_or_else(|| Error::InvalidOptions {
+                reason: "fitting formula term order is absent".into(),
+            })?
+            .iter()
+            .map(|names| resolve(&names.iter().map(String::as_str).collect::<Vec<_>>()))
+            .collect::<Result<Vec<_>, _>>()?;
+        memberships.sort_by_key(|term| {
+            (
+                term.len(),
+                order.iter().position(|v| v == term).unwrap_or(usize::MAX),
+            )
+        });
+        Ok(Self(memberships))
+    }
+
+    fn factor_codes(&self, variables: &[ModelMatrixVariable<'_>]) -> Vec<Vec<i32>> {
+        self.0
+            .iter()
+            .enumerate()
+            .map(|(term_index, members)| {
+                let mut term = vec![0; variables.len()];
+                for &index in members {
+                    term[index] = if matches!(variables[index], ModelMatrixVariable::Factor { .. })
+                        && members.len() > 1
+                    {
+                        let complement = members
+                            .iter()
+                            .copied()
+                            .filter(|&i| i != index)
+                            .collect::<Vec<_>>();
+                        if self.0[..term_index]
+                            .iter()
+                            .any(|preceding| complement.iter().all(|v| preceding.contains(v)))
+                        {
+                            1
+                        } else {
+                            2
+                        }
+                    } else {
+                        1
+                    };
+                }
+                term
+            })
+            .collect::<Vec<_>>()
+    }
+}
+
+fn standard_to_expanded_columns(
+    standard_layout: Vec<Vec<ColumnPiece>>,
+    expanded_layout: &[Vec<ColumnPiece>],
+    sources: &[usize],
+    factor_count: usize,
+    ordered: &[bool],
+) -> Result<Vec<Vec<usize>>, Error> {
+    standard_layout
+        .into_iter()
+        .map(|mut pieces| {
+            for p in &mut pieces {
+                let source = sources[p.variable];
+                if source < factor_count && !ordered[source] && !p.full {
+                    p.column += 1;
+                    p.full = true;
+                }
+            }
+            expanded_layout
+                .iter()
+                .position(|p| *p == pieces)
+                .map(|i| vec![i])
+                .ok_or_else(|| Error::InvalidOptions {
+                    reason: "standard formula column is absent from expanded fitting plan".into(),
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()
 }
