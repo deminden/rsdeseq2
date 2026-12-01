@@ -135,6 +135,18 @@ python3 scripts/validation/precision_three_way.py \
 
 [Stage capture procedure](precision-baseline-0.7.0.md#reproduce-the-baseline)
 
+## Compatible p-value attribution
+
+The stage replay recovers the Compatible–DESeq2 raw p-value difference
+on all 1,868 fitted cases. Final dispersion, including MAP and outlier
+selection, accounts for 96.90% of the sum of absolute contributions.
+Coefficients account for 1.58%, preliminary means for 1.48%, and the
+gene-wise dispersion step for 0.039%. The largest individual
+contribution was 2.16 × 10⁻⁵ from final dispersion in
+`condition_blocked/ENSG00000198786.2`.
+[Attribution table](../data/precision_1.54.0_attribution.tsv)
+· [Replay method](../provenance/specs/precision_workflow.md#final-p-value-attribution)
+
 ## Converged significance checks
 
 The eleven Converged stage exports were byte-identical with one and
