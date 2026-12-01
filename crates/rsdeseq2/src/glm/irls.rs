@@ -154,9 +154,9 @@ impl Default for IrlsOptions {
 }
 
 impl IrlsOptions {
-    /// The settings DESeq2 1.52 `rlogData` passes to `fitNbinomGLMs`:
-    /// `betaTol = 1e-4`, `useOptim = FALSE`, `useQR = TRUE`; everything else
-    /// as [`IrlsOptions::default`].
+    /// Settings for the rlog coefficient fit: `betaTol = 1e-4`,
+    /// `useOptim = FALSE`, and `useQR = TRUE`. Other settings follow
+    /// [`IrlsOptions::default`].
     pub fn deseq2_rlog() -> Self {
         Self {
             beta_tol: 1e-4,

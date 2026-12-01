@@ -134,7 +134,7 @@ pub fn fit_dispersion_trend(
 
 const DEFAULT_MIN_DISP: f64 = 1e-8;
 
-/// Fit the trend the way DESeq2 1.52 `estimateDispersionsFit` does.
+/// Fit a DESeq2-compatible dispersion trend.
 ///
 /// - Only rows with `dispGeneEst > 100 * minDisp` feed any trend; when none
 ///   remain the call fails, before any trend is attempted.
