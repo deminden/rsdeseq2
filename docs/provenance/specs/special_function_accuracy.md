@@ -76,3 +76,23 @@ Subtracting that binary64 upper tail would push the inversion onto the
 wrong part of the distribution. Keep the existing large-shape upper-tail
 evaluation for upper-tail requests.
 [Incomplete gamma ratios](https://dlmf.nist.gov/8.2)
+
+### Gamma near the binary64 range limits
+
+Portable evaluates the mathematical gamma function at the range limits.
+For positive arguments below the host gamma overflow guard, use
+`Gamma(x) = Gamma(1+x)/x`. The omitted constant Laurent term and all
+successive terms are far below one ULP there, so return the rounded
+reciprocal. At large positive arguments let the scaled recurrence
+overflow on its final division. The function is already above the
+binary64 limit at 172 and increasing there.
+
+For negative nonintegers below the host underflow guard, use the same
+recurrence with an initial product of `2^-128`. Evaluate the quotient
+before restoring that scale to keep the very small results representable.
+At and below -185, reflection bounds the magnitude below half the smallest
+subnormal. The sine magnitude is at least twice the distance to the
+nearest integer, and a binary64 noninteger there is at least `2^-45`
+away from that integer. Use the sign of the reduced sine for zero.
+The host profiles keep their observed R range guards.
+[Gamma recurrence and reflection](https://dlmf.nist.gov/5.5)
