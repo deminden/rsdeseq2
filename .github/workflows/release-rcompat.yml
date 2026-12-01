@@ -40,7 +40,9 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          for crate in rcompat-collate rcompat-numeric rcompat-formula rcompat-shrinkage; do
+          # The verified bundle includes rcompat-collate for offline testing.
+          # Its published 0.1.0 release is also used by the new formula crate.
+          for crate in rcompat-numeric rcompat-formula rcompat-shrinkage; do
             version=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c '
           import json, sys
           print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1]))

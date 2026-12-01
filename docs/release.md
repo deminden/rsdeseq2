@@ -38,7 +38,7 @@ macOS arm64 check reports the Rust runtime's `_abort` import.
 
 ## CI and artifact binding
 
-Branch pushes run Rust/Python, three R lanes and five release-profile platform
+Branch pushes run Rust/Python, the pinned R lane and five release-profile platform
 panels. The Parity workflow supplies the full GTEx replay. These jobs do not
 publish releases. Windows and Intel macOS generate independent R uniform-CDF
 references; pinned Linux R regenerates formula/SQP references and runs actual
@@ -46,10 +46,9 @@ interruption and C ASan/UBSan plus Rust ASan checks.
 
 When publication is explicitly requested, the matching version tag triggers
 `.github/workflows/release.yml`. Through `validate-release.yml` it requires
-Rust/Python, pinned R, full GTEx and the minimum compiler check. Current R and the previous Bioconductor release are advisory in that
-workflow. The previous release records its DESeq2 version and package
-check results as artifacts. Each binary target
-also runs its release-profile numerical/CLI panel.
+Rust/Python, pinned R with DESeq2 1.54.0, full GTEx and the minimum compiler
+check. The R job records its reference version and package check results.
+Each binary target also runs its release-profile numerical and CLI panel.
 
 CI uploads the checked R source tarball and packaged Rust crate with a
 manifest binding their hashes to the revision. Library tests run from the
@@ -89,9 +88,12 @@ Only perform these steps after an explicit publication request:
 2. Update the README installation/publication status for the intended release,
    then verify CI for that final commit, current notes, package contents and
    artifact identities.
-3. Push the matching `vX.Y.Z` tag. The coordinated workflow validates source
+3. If the required numeric, formula or shrinkage crate versions are new,
+   publish them first with the matching `rcompat-vX.Y.Z` workflow. The
+   collation dependency retains version 0.1.0 for the 0.8.0 package.
+4. Push the matching `vX.Y.Z` tag. The coordinated workflow validates source
    before crate publication and binary packaging/upload.
-4. Confirm checked source artifacts, five target archives, checksums and
+5. Confirm checked source artifacts, five target archives, checksums and
    provenance records are attached to the matching release.
 
 Crate publishing uses `publish-crates.yml` and `CARGO_REGISTRY_TOKEN`.
