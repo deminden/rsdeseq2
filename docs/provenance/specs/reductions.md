@@ -121,6 +121,19 @@ trace. Preserve all earlier intermediates and the trace reduction
 order. Compare the full Portable manifests and paired execution before
 using this shortcut in batch fits.
 
+### Reuse full products for curvature
+
+Keep the full matrix multiplication kernel, including its shape-specific
+arithmetic. Compute `B D` once and keep its trace. Use two temporary
+matrices for `B D` and `(B D) B`. Overwrite the first with `((B D) B) D`,
+then overwrite the second with `B E`. Read the diagonals with the same
+checked reduction. Report trace failures in their existing order, first
+`((B D) B) D`, then `B E`, then `B D`.
+
+Verify exact curvature traces for small and blocked product shapes.
+Count the temporary matrix allocations and check both Portable
+manifests. Compare timings on the compact fixture in both modes.
+
 ## Weighted Cox–Reid sample and column selection
 
 During a gene-wise or MAP dispersion search, Cox–Reid uses the same design,
