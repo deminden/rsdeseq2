@@ -1,19 +1,5 @@
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter, validate_matrix_shape};
-pub(super) fn numeric_column<F>(rows: &[DeseqResultRow], selector: F) -> DeseqResultColumnValues
-where
-    F: Fn(&DeseqResultRow) -> Option<f64>,
-{
-    DeseqResultColumnValues::Numeric(rows.iter().map(selector).collect())
-}
-
-pub(super) fn logical_column<F>(rows: &[DeseqResultRow], selector: F) -> DeseqResultColumnValues
-where
-    F: Fn(&DeseqResultRow) -> Option<bool>,
-{
-    DeseqResultColumnValues::Logical(rows.iter().map(selector).collect())
-}
-
 pub(super) fn validate_result_inputs(
     base_mean: &[f64],
     fit: &NbinomGlmFit,

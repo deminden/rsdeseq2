@@ -304,6 +304,26 @@ pub struct DeseqResults {
     pub log_probabilities: Option<LogProbabilityColumns>,
 }
 
+pub(crate) enum ResultColumnView<'a> {
+    Numeric(fn(&DeseqResultRow) -> Option<f64>),
+    Logical(fn(&DeseqResultRow) -> Option<bool>),
+    LogProbability(&'a [Option<f64>]),
+}
+
+impl ResultColumnView<'_> {
+    fn collect(&self, rows: &[DeseqResultRow]) -> DeseqResultColumnValues {
+        match self {
+            Self::Numeric(select) => {
+                DeseqResultColumnValues::Numeric(rows.iter().map(select).collect())
+            }
+            Self::Logical(select) => {
+                DeseqResultColumnValues::Logical(rows.iter().map(select).collect())
+            }
+            Self::LogProbability(values) => DeseqResultColumnValues::Numeric(values.to_vec()),
+        }
+    }
+}
+
 impl DeseqResults {
     /// Number of result rows.
     pub fn len(&self) -> usize {
@@ -376,7 +396,7 @@ impl DeseqResults {
             .iter()
             .map(|metadata| DeseqResultColumn {
                 metadata: metadata.clone(),
-                values: self.column_values(&metadata.name),
+                values: self.column_view(&metadata.name).collect(&self.rows),
             })
             .collect();
         DeseqResultsDataFrame {
@@ -420,28 +440,33 @@ impl DeseqResults {
         self
     }
 
-    fn column_values(&self, name: &str) -> DeseqResultColumnValues {
+    pub(crate) fn column_view(&self, name: &str) -> ResultColumnView<'_> {
+        use ResultColumnView::{LogProbability, Logical, Numeric};
         match name {
-            "baseMean" => numeric_column(&self.rows, |row| finite_option(row.base_mean)),
-            "log2FoldChange" => numeric_column(&self.rows, |row| row.log2_fold_change),
-            "lfcSE" => numeric_column(&self.rows, |row| row.lfc_se),
-            "stat" => numeric_column(&self.rows, |row| row.stat),
-            "pvalue" => numeric_column(&self.rows, |row| row.pvalue),
-            "padj" => numeric_column(&self.rows, |row| row.padj),
-            "log_pvalue" => self.log_probabilities.as_ref().map_or_else(
-                || numeric_column(&self.rows, |_| None),
-                |columns| DeseqResultColumnValues::Numeric(columns.log_pvalue.clone()),
-            ),
-            "log_padj" => self.log_probabilities.as_ref().map_or_else(
-                || numeric_column(&self.rows, |_| None),
-                |columns| DeseqResultColumnValues::Numeric(columns.log_padj.clone()),
-            ),
-            "dispersion" => numeric_column(&self.rows, |row| row.dispersion),
-            "maxCooks" => numeric_column(&self.rows, |row| row.max_cooks),
-            "converged" => logical_column(&self.rows, |row| row.converged),
-            "cooksOutlier" => logical_column(&self.rows, |row| row.cooks_outlier),
-            "filtered" => logical_column(&self.rows, |row| row.filtered),
-            _ => numeric_column(&self.rows, |_| None),
+            "baseMean" => Numeric(|row| finite_option(row.base_mean)),
+            "log2FoldChange" => Numeric(|row| row.log2_fold_change),
+            "lfcSE" => Numeric(|row| row.lfc_se),
+            "stat" => Numeric(|row| row.stat),
+            "pvalue" => Numeric(|row| row.pvalue),
+            "padj" => Numeric(|row| row.padj),
+            "log_pvalue" => self
+                .log_probabilities
+                .as_ref()
+                .map_or(Numeric(|_| None), |columns| {
+                    LogProbability(&columns.log_pvalue)
+                }),
+            "log_padj" => self
+                .log_probabilities
+                .as_ref()
+                .map_or(Numeric(|_| None), |columns| {
+                    LogProbability(&columns.log_padj)
+                }),
+            "dispersion" => Numeric(|row| row.dispersion),
+            "maxCooks" => Numeric(|row| row.max_cooks),
+            "converged" => Logical(|row| row.converged),
+            "cooksOutlier" => Logical(|row| row.cooks_outlier),
+            "filtered" => Logical(|row| row.filtered),
+            _ => Numeric(|_| None),
         }
     }
 }

@@ -15,7 +15,7 @@ pub(super) use crate::errors::{DeseqError, invalid_dimensions};
 pub(super) use crate::independent_filtering::IndependentFilteringOutput;
 pub(super) use crate::matrix::CountMatrix;
 pub(super) use crate::matrix::RowMajorMatrix;
-pub(super) use crate::results::{DeseqResultColumnValues, DeseqResults};
+pub(super) use crate::results::DeseqResults;
 
 /// One sample-level factor value loaded from a two-column TSV.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
+use std::fmt::Write as _;
 /// Write an assembled DESeq2-shaped result table to a tab-delimited file.
 ///
 /// Gene identifiers are written as the first `gene` column, while statistical
@@ -31,39 +32,26 @@ pub(super) fn write_deseq_results_with_row_header_tsv(
     fallback_prefix: &str,
 ) -> Result<(), DeseqError> {
     validate_deseq_results_export(results)?;
-    let frame = results.data_frame();
+    let names = results.column_names();
+    let columns = names
+        .iter()
+        .map(|name| results.column_view(name))
+        .collect::<Vec<_>>();
     let mut writer = TsvWriter::from_path(path)?;
-    let mut header = Vec::with_capacity(frame.columns.len() + 1);
-    header.push(row_header.to_string());
-    header.extend(
-        frame
-            .columns
-            .iter()
-            .map(|column| column.metadata.name.clone()),
-    );
-    writer.write_record(&header)?;
+    writer.write_record(std::iter::once(row_header).chain(names))?;
 
-    for row_idx in 0..frame.row_names.len() {
-        let mut record = Vec::with_capacity(frame.columns.len() + 1);
-        record.push(
-            frame.row_names[row_idx]
-                .clone()
-                .unwrap_or_else(|| format!("{}{}", fallback_prefix, row_idx + 1)),
-        );
-        for column in &frame.columns {
-            let log_zero = matches!(column.metadata.name.as_str(), "log_pvalue" | "log_padj")
-                && column
-                    .values
-                    .as_numeric()
-                    .and_then(|values| values[row_idx])
-                    == Some(f64::NEG_INFINITY);
-            record.push(if log_zero {
-                "-Inf".to_string()
-            } else {
-                format_result_column_value(&column.values, row_idx)
-            });
+    let mut fields = vec![String::new(); columns.len()];
+    let mut fallback = String::new();
+    for (row_idx, row) in results.rows.iter().enumerate() {
+        let gene = row.gene.as_deref().unwrap_or_else(|| {
+            fallback.clear();
+            let _ = write!(fallback, "{}{}", fallback_prefix, row_idx + 1);
+            &fallback
+        });
+        for (column, field) in columns.iter().zip(&mut fields) {
+            format_result_column_value(column, row, row_idx, field);
         }
-        writer.write_record(&record)?;
+        writer.write_record(std::iter::once(gene).chain(fields.iter().map(String::as_str)))?;
     }
     writer.flush()?;
     Ok(())
