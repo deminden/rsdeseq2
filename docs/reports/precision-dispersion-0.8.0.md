@@ -7,9 +7,9 @@ design, trend and prior. Maximum relative error against the 80- and
 3.84 × 10⁻¹⁴ for MAP dispersion. All bound and interior routes agreed with
 the oracle. The search found no case with multiple stationary points in
 this replay. Outputs were byte-identical at one and four workers on macOS.
-The Portable golden panels also matched on arm64 and on the x86-64 macOS
-binary under Rosetta. Linux and Windows cross-compilation passed.
-Runtime checks on Linux and Windows require the platform CI jobs.
+The Portable golden panels also matched on Linux arm64, Linux x86-64
+under QEMU and macOS x86-64 under Rosetta. The Windows library cross-check
+passed. [Platform validation](../testing-parity.md#080-development-validation)
 [Matched-input measurements](../data/precision_dispersion_root_accuracy.tsv)
 
 ## MAP starting points

@@ -7,6 +7,29 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.8.0 development validation
+
+The local package and platform checks used revision `d5eb9b8f`. Each
+Portable golden replay checked results from one and four workers against
+the same manifests.
+
+| Check | Result |
+| --- | --- |
+| macOS arm64 and x86-64 under Rosetta | 8,032 Compatible and 458 Converged fields matched on each target |
+| Ubuntu 26.04 arm64 and x86-64 under QEMU user emulation | 8,032 Compatible and 458 Converged fields matched on each target |
+| Windows x86-64 | Rust library cross-check passed. Runtime remains in the hosted matrix |
+| Rust and CLI | Workspace tests, Clippy, Rust 1.96.0 check, licence and provenance gates passed |
+| R source package | R 4.6.2 passed 2,909 test expectations, with one package-check warning for the Rust runtime's `_abort` import |
+| Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces |
+| Full fixed-dispersion Wald fit | The 56,200-gene comparison passed with maximum absolute fold-change error of 2.79 × 10⁻⁶ |
+
+The end-to-end Compatible comparisons use the current DESeq2 reference.
+They include a remaining standard-error difference 4.53 × 10⁻¹² above
+the strict 0.7.0 maximum-error gate.
+[DESeq2 1.54.0 measurements](reports/precision-deseq2-1.54.0.md)
+
+### 0.7.0 baseline
+
 The 0.7.0 precision baseline records the Portable comparison across eleven
 frozen GTEx contrasts and the paired single-worker timings.
 [0.7.0 precision baseline](reports/precision-baseline-0.7.0.md)
@@ -30,8 +53,7 @@ checked artifacts and exact interface comparisons.
 [0.6.0 acceptance report](https://github.com/deminden/rsdeseq2/blob/98c8ac95b1a5bdcdf9154bb09191a9cc921458ad/docs/reports/hardening-progress.md#batched-acceptance-after-the-portable-arithmetic-changes)
 
 The [release procedure](release.md#ci-and-artifact-binding) defines the
-hosted gates for publication. Native Intel macOS and Windows x64 runtime
-checks are outside the local development acceptance above.
+hosted gates for publication.
 
 ## Numerical coverage
 

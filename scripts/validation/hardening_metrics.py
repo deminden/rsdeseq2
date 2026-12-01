@@ -13,13 +13,17 @@ Metrics:
   include_sites        `include!(` invocations in crate sources.
   pub_fn               `pub fn` declarations (any `pub(...)` restriction excluded).
   builder_fit_methods  `pub fn fit*` methods in `core/implementation`.
+  leaf_methods         `fn leaf_*` declarations in `core/implementation`.
+  longest_function_lines / functions_over_200_lines
+      Source lines from each production signature through its closing brace.
   mutual_module_pairs  unordered top-level module pairs that reference each
       other through `crate::` paths or `use super::`-free imports.
   integration_test_binaries  Rust files directly under `tests/`.
   platform_cfg_sites   `all(target_os = "linux", target_arch = "x86_64")` in
       `cfg`, `cfg!` and `not(...)` forms.
   clone_share          share of production lines inside a repeated window of
-      CLONE_WINDOW consecutive normalized non-trivial lines.
+      CLONE_WINDOW consecutive normalized non-trivial lines. The 0.8.0
+      measure uses eight lines and a minimum of 70 tokens.
   r_entry_points / r_unwrapped_entry_points  `extern "C" fn rsdeseq2_r_*`
       definitions in the R bridge, and those whose body does not call
       `run_backend` or `guard_value`.
@@ -40,6 +44,9 @@ CLONE_WINDOW = 10
 PLATFORM_CFG = re.compile(r'all\(\s*target_os\s*=\s*"linux"\s*,\s*target_arch\s*=\s*"x86_64"\s*\)')
 CRATE_REF = re.compile(r'\bcrate::([a-z_][a-z0-9_]*)')
 PUBLIC_FUNCTION = re.compile(r'\bpub\s+(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)')
+FUNCTION = re.compile(
+    r'(?m)^[ \t]*(?:(?:pub(?:\([^)]*\))?|const|async|unsafe|extern "")\s+)*fn\s+(\w+)\b'
+)
 
 
 def integration_test_binaries() -> int:
@@ -190,6 +197,29 @@ def clone_share(sources: dict[Path, str]) -> float:
     return len(cloned) / len(lines) if lines else 0.0
 
 
+def function_line_counts(source: str):
+    for function in FUNCTION.finditer(source):
+        nesting = 0
+        start = None
+        for token in re.finditer(r'[()\[\]{};]', source[function.end():]):
+            if token[0] in ('(', '['):
+                nesting += 1
+            elif token[0] in (')', ']'):
+                nesting -= 1
+            elif nesting == 0:
+                if token[0] == '{':
+                    start = function.end() + token.start()
+                break
+        if start is None:
+            continue
+        depth = 1
+        for brace in re.finditer(r'[{}]', source[start + 1:]):
+            depth += 1 if brace[0] == '{' else -1
+            if depth == 0:
+                yield 1 + source.count('\n', function.start(), start + 1 + brace.start())
+                break
+
+
 def bridge_metrics() -> dict[str, int]:
     # String literals are blanked, so the ABI string appears as `""`.
     entry = re.compile(r'extern\s+""\s+fn\s+(rsdeseq2_r_[a-z0-9_]+)\s*\(')
@@ -224,6 +254,9 @@ def collect() -> dict:
         pub_fn_over_60=sum(len(name) > 60 for t in sources.values() for name in PUBLIC_FUNCTION.findall(t)),
         builder_fit_methods=sum(len(re.findall(r'\bpub\s+fn\s+fit(?!_type\b)[a-z0-9_]*\s*[<(]', t))
                                 for p, t in sources.items() if builder_dir in p.parents),
+        leaf_methods=sum(name.startswith('leaf_')
+                         for p, t in sources.items() if builder_dir in p.parents
+                         for name in FUNCTION.findall(t)),
         integration_test_binaries=integration_test_binaries(),
         platform_cfg_sites=sum(len(PLATFORM_CFG.findall(strip_line_comments(t))) for t in raw.values()),
         production_lines=sum(len([l for l in t.splitlines() if l.strip()]) for t in sources.values()),
@@ -234,6 +267,11 @@ def collect() -> dict:
     metrics['mutual_module_pairs'] = len(pairs)
     metrics['mutual_module_pair_list'] = [f'{a}<->{b}' for a, b in pairs]
     metrics['clone_share_percent'] = round(100 * clone_share(sources), 2)
+    lines, cloned = cloned_lines(sources, 8, 70)
+    metrics['clone_share_8_lines_70_tokens_percent'] = round(100 * len(cloned) / max(1, len(lines)), 2)
+    lengths = [length for source in sources.values() for length in function_line_counts(source)]
+    metrics['longest_function_lines'] = max(lengths, default=0)
+    metrics['functions_over_200_lines'] = sum(length > 200 for length in lengths)
     metrics.update(bridge_metrics())
     return metrics
 
