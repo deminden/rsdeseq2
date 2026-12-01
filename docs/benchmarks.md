@@ -102,8 +102,8 @@ for process resource measurements.
 
 `scripts/benchmarks/profile_r_workflows.py` compares complete fitted/shrinkage/
 transformation payloads, process time, peak RSS and stage costs for two installed
-R packages. Strict payload equality is the default. Explicit numerical migration
-modes are scoped to reviewed corrections; they are not a general tolerance escape.
+R packages. The paired run requires exact payload equality, including floating-point
+values and attributes.
 Use its `--help` for library and output arguments. Wrapper boundary costs and
 Rust-only stages must not be compared with mismatched process scopes.
 

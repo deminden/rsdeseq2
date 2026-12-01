@@ -54,12 +54,7 @@ if (workflow == "replacement") stopifnot(state$nRefit > 0L)
 if (workflow == "replacement_none") stopifnot(state$nRefit == 0L)
 multipleResults <- function() {
   requests <- lapply(seq_len(10L), function(i) list(name = rsdeseq2::resultsNames(fit)[[1L + i %% ncol(state$beta)]]))
-  # Older packages can execute the same requests individually. This changes
-  # transport only; both sides retain their normal per-request result policies.
-  tables <- if ("resultsList" %in% getNamespaceExports("rsdeseq2")) {
-    rsdeseq2::resultsList(fit, requests)
-  } else lapply(requests, function(request) do.call(rsdeseq2::results, c(list(object = fit), request)))
-  lapply(tables, as.data.frame)
+  lapply(rsdeseq2::resultsList(fit, requests), as.data.frame)
 }
 value <- switch(workflow,
   rlog = timed("rlog", {out <- rsdeseq2::rlog(fit, blind = FALSE, fitType = "mean", nproc = 1L); list(values = SummarizedExperiment::assay(out), metadata = S4Vectors::metadata(out))}),

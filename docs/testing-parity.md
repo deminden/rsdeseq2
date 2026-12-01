@@ -125,7 +125,6 @@ Rscript --vanilla scripts/validation/check_formula_fit_identity.R \
   target/release/examples/evaluate_r_interface results/checks/r/rsdeseq2.Rcheck \
   results/checks/formula-identity
 RSDESEQ2_TEST_RSCRIPT="$(command -v Rscript)" \
-RSDESEQ2_TEST_RLIB="$PWD/results/checks/r/rsdeseq2.Rcheck" \
   python3 -m unittest discover -s scripts/tests -p test_profile_r_workflows.py
 ```
 

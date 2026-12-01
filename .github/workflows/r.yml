@@ -136,10 +136,9 @@ jobs:
           Rscript --vanilla scripts/validation/check_uniform_posterior_identity.R target/release/examples/evaluate_r_interface rsdeseq2.Rcheck cross-interface-uniform-live uniform-posterior-reference.json
           Rscript --vanilla scripts/validation/check_location_shrinkage_identity.R target/release/examples/evaluate_r_interface rsdeseq2.Rcheck cross-interface-sparse-sqp-live sparse-sqp-reference.json
           Rscript --vanilla scripts/validation/check_native_ashr_optimizers.R target/release/examples/evaluate_r_interface rsdeseq2.Rcheck cross-interface-sparse-sqp-diagnostics-live - sparse-sqp-reference.json
-      - name: Check strict workflow and original-ashr comparison gates
+      - name: Check exact workflow payload comparison
         env:
           RSDESEQ2_TEST_RSCRIPT: Rscript
-          RSDESEQ2_TEST_RLIB: ${{ github.workspace }}/rsdeseq2.Rcheck
         run: python -m unittest discover -s scripts/tests -p test_profile_r_workflows.py
       - name: Save checked source package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
