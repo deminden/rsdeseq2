@@ -104,6 +104,8 @@ states return `errors::invariant(...)` instead of panicking. `missing_docs`
 is denied (workspace `[lints]`): every public item, including examples and
 benches, carries documentation. Measure the structural counts with
 `python3 scripts/validation/hardening_metrics.py`. [Current state](current-state.md)
+Use `--public-api` to list function declarations and `--clone-inventory` to
+count exact clone windows of at least eight lines and 70 tokens.
 
 Run affected panels during implementation, then the appropriate combined gate.
 Documentation-only edits need `scripts/validation/check_docs.py` and confirmation

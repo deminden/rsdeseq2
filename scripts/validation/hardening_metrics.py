@@ -30,7 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -161,7 +161,7 @@ def mutual_pairs(sources: dict[Path, str]) -> list[tuple[str, str]]:
     return sorted(pairs)
 
 
-def clone_share(sources: dict[Path, str]) -> float:
+def cloned_lines(sources: dict[Path, str], window: int, min_tokens: int = 0):
     lines = []
     for path, text in sources.items():
         for number, line in enumerate(text.splitlines()):
@@ -169,16 +169,24 @@ def clone_share(sources: dict[Path, str]) -> float:
             if len(norm) > 3 and norm not in ('}', '};', '{', ')', '),', '});', ']', '],'):
                 lines.append((path, number, norm))
     windows = defaultdict(list)
-    for start in range(len(lines) - CLONE_WINDOW + 1):
-        chunk = lines[start:start + CLONE_WINDOW]
+    for start in range(len(lines) - window + 1):
+        chunk = lines[start:start + window]
         if len({p for p, _, _ in chunk}) != 1:
             continue
-        windows[tuple(n for _, _, n in chunk)].append(start)
+        key = tuple(n for _, _, n in chunk)
+        if min_tokens and sum(len(re.findall(r'\w+|[^\s\w]', line)) for line in key) < min_tokens:
+            continue
+        windows[key].append(start)
     cloned = set()
     for starts in windows.values():
         if len(starts) > 1:
             for s in starts:
-                cloned.update(range(s, s + CLONE_WINDOW))
+                cloned.update(range(s, s + window))
+    return lines, cloned
+
+
+def clone_share(sources: dict[Path, str]) -> float:
+    lines, cloned = cloned_lines(sources, CLONE_WINDOW)
     return len(cloned) / len(lines) if lines else 0.0
 
 
@@ -236,6 +244,7 @@ def main() -> int:
     output = parser.add_mutually_exclusive_group()
     output.add_argument('--json', action='store_true', help='print JSON instead of a table')
     output.add_argument('--public-api', action='store_true', help='list production pub fn declarations')
+    output.add_argument('--clone-inventory', action='store_true', help='list exact clone counts at 8 lines and 70 tokens')
     args = parser.parse_args()
     if args.public_api:
         print('source\tline\tfunction')
@@ -243,6 +252,15 @@ def main() -> int:
             for match in PUBLIC_FUNCTION.finditer(source):
                 line = source.count('\n', 0, match.start()) + 1
                 print(f'{path.relative_to(ROOT)}\t{line}\t{match[1]}')
+        return 0
+    if args.clone_inventory:
+        lines, cloned = cloned_lines(production_sources(), 8, 70)
+        counts = Counter(lines[i][0] for i in cloned)
+        print('source\tcloned_lines')
+        for path, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
+            print(f'{path.relative_to(ROOT)}\t{count}')
+        print(f'total\t{len(cloned)}')
+        print(f'production_lines_measured\t{len(lines)}')
         return 0
     metrics = collect()
     if args.json:
