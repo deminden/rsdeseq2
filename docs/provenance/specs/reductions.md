@@ -115,6 +115,16 @@ Verify exact curvature traces for small and blocked product shapes.
 Count the temporary matrix allocations and check both Portable
 manifests. Compare timings on the compact fixture in both modes.
 
+Each Converged dispersion solve holds the three curvature crossproducts
+and two matrix products for its root refinements. The first request
+allocates storage at the retained design order. At that order, clear the
+crossproducts to positive zero before aggregating samples. Matrix
+multiplication overwrites its output and can use the two existing product
+buffers directly. Keep each sample and matrix reduction in the same
+order. A standalone evaluation owns a fresh workspace. Check the
+allocation count on successive weighted and unweighted evaluations and
+retain the original shape and finite-value checks.
+
 ## Weighted Cox–Reid sample and column selection
 
 During a gene-wise or MAP dispersion search, Cox–Reid uses the same design,
