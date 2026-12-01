@@ -3,28 +3,6 @@ use super::*;
 use crate::errors::{ErrorKind, missing_prerequisite};
 
 impl DeseqBuilder {
-    pub(super) fn leaf_map_dispersions_linear_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_dispersion_trend_linear_mu(counts, design)?;
-            self.attach_map_dispersions(counts, design, fit)
-        })
-    }
-
-    pub(super) fn leaf_map_dispersions_linear_mu_parametric(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_parametric_dispersion_trend_linear_mu(counts, design)?;
-            self.attach_map_dispersions(counts, design, fit)
-        })
-    }
-
     pub(super) fn leaf_map_dispersions_glm_mu(
         &self,
         counts: &CountMatrix,
@@ -32,17 +10,6 @@ impl DeseqBuilder {
     ) -> Result<DeseqFit, DeseqError> {
         self.in_pool(|| {
             let fit = self.leaf_dispersion_trend_glm_mu(counts, design)?;
-            self.attach_map_dispersions(counts, design, fit)
-        })
-    }
-
-    pub(super) fn leaf_map_dispersions_glm_mu_parametric(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-    ) -> Result<DeseqFit, DeseqError> {
-        self.in_pool(|| {
-            let fit = self.leaf_parametric_dispersion_trend_glm_mu(counts, design)?;
             self.attach_map_dispersions(counts, design, fit)
         })
     }

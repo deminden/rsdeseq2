@@ -13,9 +13,10 @@ use super::super::{
     Stage, TestRequest, default_results_coefficient, factor_level_contrast_from_model_frame,
     factor_level_contrast_from_sample_levels, resolve_coefficient_index,
 };
+use super::estimated::EstimatedResultInput;
 
 /// A result request after names, defaults and `results()` contrasts are resolved.
-enum Column<'a> {
+pub(super) enum Column<'a> {
     Coefficient(usize),
     Numeric(&'a [f64]),
     Spec(Cow<'a, ContrastSpec>),
@@ -257,38 +258,14 @@ impl DeseqBuilder {
             .filter(|fit_type| *fit_type != self.fit_type)
             .filter(|_| matches!(analysis.dispersion, DispersionRequest::Estimate))
             .filter(|_| !matches!(analysis.stop_after, Stage::SizeFactors | Stage::GeneWise));
-        let linear = analysis.means == MeanModel::LinearMu;
-        if let Some(fit_type) = trend {
-            // Dedicated leaves exist for these; everything else gets a builder
-            // copy with the trend type set.
-            let leaf = match (analysis.stop_after, fit_type) {
-                (Stage::Trend, _) => {
-                    Some(builder.run_trend_stage(counts, design, fit_type, linear))
-                }
-                (Stage::Map, FitType::Parametric) => Some(
-                    if linear {
-                        builder.leaf_map_dispersions_linear_mu_parametric(counts, design)
-                    } else {
-                        builder.leaf_map_dispersions_glm_mu_parametric(counts, design)
-                    }
-                    .map(RunOutput::Fit),
-                ),
-                _ => None,
-            };
-            if let Some(output) = leaf {
-                return output;
-            }
-            if !(analysis.stop_after == Stage::Results
-                && fit_type == FitType::Parametric
-                && matches!(analysis.replacement, Replacement::Off))
-            {
-                builder = Cow::Owned(builder.into_owned().fit_type(fit_type));
-            }
-        }
-        let parametric_leaves =
-            trend == Some(FitType::Parametric) && matches!(analysis.replacement, Replacement::Off);
         if analysis.stop_after != Stage::Results {
-            return builder.run_stage(counts, design, analysis.stop_after, analysis.means);
+            return builder.run_stage(
+                counts,
+                design,
+                analysis.stop_after,
+                analysis.means,
+                trend.unwrap_or(self.fit_type),
+            );
         }
         let mut levels = Vec::new();
         let column = self.resolve_column(analysis.result, design, &mut levels)?;
@@ -296,21 +273,27 @@ impl DeseqBuilder {
             Replacement::Off => None,
             Replacement::Cooks(options) => Some(options),
         };
-        match (analysis.dispersion, analysis.means) {
+        match (analysis.dispersion, replacement) {
             (DispersionRequest::Fixed(dispersions), _) => {
                 builder.run_fixed(counts, design, reduced, dispersions, column, replacement)
             }
-            (DispersionRequest::Estimate, MeanModel::LinearMu) => {
-                if parametric_leaves {
-                    return builder.run_linear_mu_parametric(counts, design, reduced, column);
-                }
-                builder.run_linear_mu(counts, design, reduced, column)
+            (DispersionRequest::Estimate, None) => {
+                results(builder.fit_estimated_results(EstimatedResultInput {
+                    counts,
+                    full: design,
+                    reduced,
+                    column,
+                    means: analysis.means,
+                    fit_type: trend.unwrap_or(self.fit_type),
+                    filter_factor_levels: analysis.means != MeanModel::LinearMu
+                        && trend != Some(FitType::Parametric),
+                }))
             }
-            (DispersionRequest::Estimate, _) => {
-                if parametric_leaves {
-                    return builder.run_glm_mu_parametric(counts, design, reduced, column);
+            (DispersionRequest::Estimate, Some(replacement)) => {
+                if let Some(fit_type) = trend {
+                    builder = Cow::Owned(builder.into_owned().fit_type(fit_type));
                 }
-                builder.run_glm_mu(counts, design, reduced, column, replacement)
+                builder.run_glm_mu_replacement(counts, design, reduced, column, replacement)
             }
         }
     }
@@ -321,19 +304,25 @@ impl DeseqBuilder {
         design: &DesignMatrix,
         stage: Stage,
         means: MeanModel,
+        fit_type: FitType,
     ) -> Result<RunOutput, DeseqError> {
-        let linear = means == MeanModel::LinearMu;
-        match stage {
-            Stage::SizeFactors => self.leaf_size_factors_and_base_means_with_design(counts, design),
-            Stage::GeneWise if linear => self.leaf_gene_wise_dispersions_linear_mu(counts, design),
-            Stage::GeneWise => self.leaf_gene_wise_dispersions_glm_mu(counts, design),
-            Stage::Trend if linear => self.leaf_dispersion_trend_linear_mu(counts, design),
-            Stage::Trend => self.leaf_dispersion_trend_glm_mu(counts, design),
-            Stage::Map if linear => self.leaf_map_dispersions_linear_mu(counts, design),
-            Stage::Map => self.leaf_map_dispersions_glm_mu(counts, design),
-            Stage::Results => unreachable!("run_stage handles early stages only"),
+        if stage == Stage::SizeFactors {
+            return self
+                .leaf_size_factors_and_base_means_with_design(counts, design)
+                .map(RunOutput::Fit);
         }
-        .map(RunOutput::Fit)
+        let mut fit = if means == MeanModel::LinearMu {
+            self.leaf_gene_wise_dispersions_linear_mu(counts, design)?
+        } else {
+            self.leaf_gene_wise_dispersions_glm_mu(counts, design)?
+        };
+        if stage != Stage::GeneWise {
+            fit = self.attach_estimated_dispersion_trend(fit, fit_type)?;
+        }
+        if stage == Stage::Map {
+            fit = self.attach_map_dispersions(counts, design, fit)?;
+        }
+        Ok(RunOutput::Fit(fit))
     }
 
     fn resolve_column<'a>(
@@ -398,180 +387,50 @@ impl DeseqBuilder {
         })
     }
 
-    fn run_trend_stage(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        fit_type: FitType,
-        linear: bool,
-    ) -> Result<RunOutput, DeseqError> {
-        match (fit_type, linear) {
-            (FitType::Parametric, true) => {
-                self.leaf_parametric_dispersion_trend_linear_mu(counts, design)
-            }
-            (FitType::Parametric, false) => {
-                self.leaf_parametric_dispersion_trend_glm_mu(counts, design)
-            }
-            (FitType::Mean, true) => self.leaf_mean_dispersion_trend_linear_mu(counts, design),
-            (FitType::Mean, false) => self.leaf_mean_dispersion_trend_glm_mu(counts, design),
-            (FitType::Local, true) => self.leaf_local_dispersion_trend_linear_mu(counts, design),
-            (FitType::Local, false) => self.leaf_local_dispersion_trend_glm_mu(counts, design),
-        }
-        .map(RunOutput::Fit)
-    }
-
-    fn run_glm_mu_parametric(
+    fn run_glm_mu_replacement(
         &self,
         counts: &CountMatrix,
         design: &DesignMatrix,
         reduced: Option<&DesignMatrix>,
         column: Column<'_>,
-    ) -> Result<RunOutput, DeseqError> {
-        let d = design;
-        results(match (reduced, column) {
-            (None, Column::Coefficient(c)) => self.leaf_wald_glm_mu_parametric(counts, d, c),
-            (None, Column::Numeric(v)) => self.leaf_wald_glm_mu_contrast_parametric(counts, d, v),
-            (None, Column::Spec(s)) => {
-                self.leaf_wald_glm_mu_contrast_spec_parametric(counts, d, &s)
-            }
-            (None, Column::FactorLevel(f)) => {
-                self.leaf_wald_glm_mu_factor_level_contrast_parametric(counts, d, f)
-            }
-            (Some(r), Column::Coefficient(c)) => self.leaf_lrt_glm_mu_parametric(counts, d, r, c),
-            (Some(r), Column::Numeric(v)) => {
-                self.leaf_lrt_glm_mu_contrast_parametric(counts, d, r, v)
-            }
-            (Some(r), Column::Spec(s)) => {
-                self.leaf_lrt_glm_mu_contrast_spec_parametric(counts, d, r, &s)
-            }
-            (Some(r), Column::FactorLevel(f)) => {
-                self.leaf_lrt_glm_mu_factor_level_contrast_parametric(counts, d, r, f)
-            }
-        })
-    }
-
-    fn run_linear_mu_parametric(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        reduced: Option<&DesignMatrix>,
-        column: Column<'_>,
-    ) -> Result<RunOutput, DeseqError> {
-        let d = design;
-        results(match (reduced, column) {
-            (None, Column::Coefficient(c)) => self.leaf_wald_linear_mu_parametric(counts, d, c),
-            (None, Column::Numeric(v)) => {
-                self.leaf_wald_linear_mu_contrast_parametric(counts, d, v)
-            }
-            (None, Column::Spec(s)) => {
-                self.leaf_wald_linear_mu_contrast_spec_parametric(counts, d, &s)
-            }
-            (None, Column::FactorLevel(f)) => {
-                self.leaf_wald_linear_mu_factor_level_contrast_parametric(counts, d, f)
-            }
-            (Some(r), Column::Coefficient(c)) => {
-                self.leaf_lrt_linear_mu_parametric(counts, d, r, c)
-            }
-            (Some(r), Column::Numeric(v)) => {
-                self.leaf_lrt_linear_mu_contrast_parametric(counts, d, r, v)
-            }
-            (Some(r), Column::Spec(s)) => {
-                self.leaf_lrt_linear_mu_contrast_spec_parametric(counts, d, r, &s)
-            }
-            (Some(r), Column::FactorLevel(f)) => {
-                self.leaf_lrt_linear_mu_factor_level_contrast_parametric(counts, d, r, f)
-            }
-        })
-    }
-
-    fn run_glm_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        reduced: Option<&DesignMatrix>,
-        column: Column<'_>,
-        replacement: Option<&CooksReplacementOptions>,
+        options: &CooksReplacementOptions,
     ) -> Result<RunOutput, DeseqError> {
         use CooksReplacementTestOutput::{Lrt, Wald};
-        let (d, r) = (design, reduced);
-        Ok(match (r, replacement, column) {
-            (None, None, Column::Coefficient(c)) => results(self.leaf_wald_glm_mu(counts, d, c))?,
-            (None, None, Column::Numeric(v)) => {
-                results(self.leaf_wald_glm_mu_contrast(counts, d, v))?
+        let output = match (reduced, column) {
+            (None, Column::Coefficient(index)) => {
+                Wald(self.leaf_wald_glm_mu_with_cooks_replacement(counts, design, index, options)?)
             }
-            (None, None, Column::Spec(s)) => {
-                results(self.leaf_wald_glm_mu_contrast_spec(counts, d, &s))?
+            (None, Column::Numeric(values)) => {
+                Wald(self.leaf_wald_glm_mu_contrast_with_cooks_replacement(
+                    counts, design, values, options,
+                )?)
             }
-            (None, None, Column::FactorLevel(f)) => {
-                results(self.leaf_wald_glm_mu_factor_level_contrast(counts, d, f))?
+            (None, Column::Spec(spec)) => {
+                Wald(self.leaf_wald_glm_mu_contrast_spec_with_cooks_replacement(
+                    counts, design, &spec, options,
+                )?)
             }
-            (None, Some(o), Column::Coefficient(c)) => replaced(Wald(
-                self.leaf_wald_glm_mu_with_cooks_replacement(counts, d, c, o)?,
-            )),
-            (None, Some(o), Column::Numeric(v)) => replaced(Wald(
-                self.leaf_wald_glm_mu_contrast_with_cooks_replacement(counts, d, v, o)?,
-            )),
-            (None, Some(o), Column::Spec(s)) => replaced(Wald(
-                self.leaf_wald_glm_mu_contrast_spec_with_cooks_replacement(counts, d, &s, o)?,
-            )),
-            (None, Some(o), Column::FactorLevel(f)) => replaced(Wald(
+            (None, Column::FactorLevel(factor)) => Wald(
                 self.leaf_wald_glm_mu_factor_level_contrast_with_cooks_replacement(
-                    counts, d, f, o,
+                    counts, design, factor, options,
                 )?,
-            )),
-            (Some(r), None, Column::Coefficient(c)) => {
-                results(self.leaf_lrt_glm_mu(counts, d, r, c))?
-            }
-            (Some(r), None, Column::Numeric(v)) => {
-                results(self.leaf_lrt_glm_mu_contrast(counts, d, r, v))?
-            }
-            (Some(r), None, Column::Spec(s)) => {
-                results(self.leaf_lrt_glm_mu_contrast_spec(counts, d, r, &s))?
-            }
-            (Some(r), None, Column::FactorLevel(f)) => {
-                results(self.leaf_lrt_glm_mu_factor_level_contrast(counts, d, r, f))?
-            }
-            (Some(r), Some(o), Column::Coefficient(c)) => replaced(Lrt(
-                self.leaf_lrt_glm_mu_with_cooks_replacement(counts, d, r, c, o)?
-            )),
-            (Some(r), Some(o), Column::Numeric(v)) => replaced(Lrt(
-                self.leaf_lrt_glm_mu_contrast_with_cooks_replacement(counts, d, r, v, o)?
-            )),
-            (Some(r), Some(o), Column::Spec(s)) => {
-                replaced(Lrt(self
-                    .leaf_lrt_glm_mu_contrast_spec_with_cooks_replacement(
-                        counts, d, r, &s, o,
-                    )?))
-            }
-            (Some(r), Some(o), Column::FactorLevel(f)) => replaced(Lrt(self
+            ),
+            (Some(reduced), Column::Coefficient(index)) => Lrt(self
+                .leaf_lrt_glm_mu_with_cooks_replacement(counts, design, reduced, index, options)?),
+            (Some(reduced), Column::Numeric(values)) => Lrt(self
+                .leaf_lrt_glm_mu_contrast_with_cooks_replacement(
+                    counts, design, reduced, values, options,
+                )?),
+            (Some(reduced), Column::Spec(spec)) => Lrt(self
+                .leaf_lrt_glm_mu_contrast_spec_with_cooks_replacement(
+                    counts, design, reduced, &spec, options,
+                )?),
+            (Some(reduced), Column::FactorLevel(factor)) => Lrt(self
                 .leaf_lrt_glm_mu_factor_level_contrast_with_cooks_replacement(
-                    counts, d, r, f, o,
-                )?)),
-        })
-    }
-
-    fn run_linear_mu(
-        &self,
-        counts: &CountMatrix,
-        design: &DesignMatrix,
-        reduced: Option<&DesignMatrix>,
-        column: Column<'_>,
-    ) -> Result<RunOutput, DeseqError> {
-        let d = design;
-        results(match (reduced, column) {
-            (None, Column::Coefficient(c)) => self.leaf_wald_linear_mu(counts, d, c),
-            (None, Column::Numeric(v)) => self.leaf_wald_linear_mu_contrast(counts, d, v),
-            (None, Column::Spec(s)) => self.leaf_wald_linear_mu_contrast_spec(counts, d, &s),
-            (None, Column::FactorLevel(f)) => {
-                self.leaf_wald_linear_mu_factor_level_contrast(counts, d, f)
-            }
-            (Some(r), Column::Coefficient(c)) => self.leaf_lrt_linear_mu(counts, d, r, c),
-            (Some(r), Column::Numeric(v)) => self.leaf_lrt_linear_mu_contrast(counts, d, r, v),
-            (Some(r), Column::Spec(s)) => self.leaf_lrt_linear_mu_contrast_spec(counts, d, r, &s),
-            (Some(r), Column::FactorLevel(f)) => {
-                self.leaf_lrt_linear_mu_factor_level_contrast(counts, d, r, f)
-            }
-        })
+                    counts, design, reduced, factor, options,
+                )?),
+        };
+        Ok(replaced(output))
     }
 
     fn run_fixed(
