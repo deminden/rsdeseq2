@@ -57,9 +57,9 @@ fn factor_and_matrix_requests_use_the_same_fixed_fit() {
     assert_eq!(out.beta_prior_variance, direct.beta_prior_variance);
     assert_eq!(
         out.results,
-        build_wald_results_from_expanded_beta_prior_fit(
+        build_wald_results(
             input.base_mean,
-            &direct,
+            &direct.prior_fit,
             1,
             counts.gene_names(),
             Some(&dispersions),
@@ -72,10 +72,10 @@ fn factor_and_matrix_requests_use_the_same_fixed_fit() {
         .result(ResultColumn::Numeric(&contrast));
     assert_eq!(
         prior_result(&request).results,
-        build_wald_contrast_results_from_expanded_beta_prior_fit(
+        build_wald_contrast_results(
             input.base_mean,
-            &direct,
-            &contrast,
+            &direct.prior_fit,
+            &wald_test_contrast(&direct.prior_fit, &contrast).unwrap(),
             counts.gene_names(),
             Some(&dispersions),
         )

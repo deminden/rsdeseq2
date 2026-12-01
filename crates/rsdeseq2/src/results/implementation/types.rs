@@ -3,15 +3,14 @@ pub(super) use crate::cooks::{
     CooksOutput, CooksRefitPlan, CooksReplacementOptions, calculate_cooks_distance,
     prepare_cooks_replacement_refit_from_normalized,
 };
-pub(super) use crate::design::DesignMatrix;
 pub(super) use crate::errors::{DeseqError, invalid_dimensions};
 pub(super) use crate::filtering::IndependentFilteringOutput;
 pub(super) use crate::glm::inference::GlmInferenceView;
 pub(super) use crate::glm::{
     BetaPriorRefitOptions, ExpandedModelBetaPriorDesignInput, ExpandedModelBetaPriorGlmFit,
     GlmInput, LrtOutput, NbinomGlmFit, WaldAlternative, WaldContrastOutput, WaldOutput,
-    WaldTestOptions, collapse_expanded_model_fit, fit_expanded_glms_with_estimated_beta_prior,
-    wald_test_coefficient, wald_test_contrast,
+    WaldTestOptions, fit_expanded_glms_with_estimated_beta_prior, wald_test_coefficient,
+    wald_test_contrast,
 };
 pub(super) use crate::matrix::CountMatrix;
 pub(super) use crate::matrix::RowMajorMatrix;

@@ -24,87 +24,6 @@ pub fn build_wald_results(
     build_wald_results_from_wald(base_mean, fit, coefficient, gene_names, dispersions, &wald)
 }
 
-/// Collapse an expanded-model fit and build DESeq2-shaped Wald results.
-///
-/// This is a primitive result-table companion for the beta-prior expanded
-/// model workflow. It performs grouped coefficient/covariance collapse, then
-/// reports the requested standard-design coefficient with ordinary Wald
-/// statistics and BH adjustment.
-pub fn build_wald_results_from_expanded_model_fit(
-    base_mean: &[f64],
-    expanded_fit: &NbinomGlmFit,
-    standard_design: &DesignMatrix,
-    coefficient_groups: &[Vec<usize>],
-    coefficient: usize,
-    gene_names: Option<&[String]>,
-    dispersions: Option<&[f64]>,
-) -> Result<DeseqResults, DeseqError> {
-    let collapsed = collapse_expanded_model_fit(expanded_fit, standard_design, coefficient_groups)?;
-    build_wald_results(base_mean, &collapsed, coefficient, gene_names, dispersions)
-}
-
-/// Collapse an expanded-model fit and build DESeq2-shaped Wald contrast rows.
-///
-/// This is the contrast companion to
-/// [`build_wald_results_from_expanded_model_fit`]. The supplied contrast is on
-/// the collapsed standard-design coefficient scale; the helper propagates the
-/// expanded covariance through the grouped coefficient average before computing
-/// `c' beta` and `sqrt(c' Sigma c)`.
-pub fn build_wald_contrast_results_from_expanded_model_fit(
-    base_mean: &[f64],
-    expanded_fit: &NbinomGlmFit,
-    standard_design: &DesignMatrix,
-    coefficient_groups: &[Vec<usize>],
-    contrast: &[f64],
-    gene_names: Option<&[String]>,
-    dispersions: Option<&[f64]>,
-) -> Result<DeseqResults, DeseqError> {
-    let collapsed = collapse_expanded_model_fit(expanded_fit, standard_design, coefficient_groups)?;
-    let contrast = wald_test_contrast(&collapsed, contrast)?;
-    build_wald_contrast_results(base_mean, &collapsed, &contrast, gene_names, dispersions)
-}
-
-/// Build DESeq2-shaped Wald rows from an expanded beta-prior refit output.
-///
-/// The helper reports the already-collapsed standard-design prior fit stored in
-/// [`ExpandedModelBetaPriorGlmFit`], so callers that use the expanded beta-prior
-/// workflow do not need to manually pass the collapsed fit to result assembly.
-pub fn build_wald_results_from_expanded_beta_prior_fit(
-    base_mean: &[f64],
-    fit: &ExpandedModelBetaPriorGlmFit,
-    coefficient: usize,
-    gene_names: Option<&[String]>,
-    dispersions: Option<&[f64]>,
-) -> Result<DeseqResults, DeseqError> {
-    build_wald_results(
-        base_mean,
-        &fit.prior_fit,
-        coefficient,
-        gene_names,
-        dispersions,
-    )
-}
-
-/// Build DESeq2-shaped Wald contrast rows from an expanded beta-prior refit output.
-///
-/// The supplied contrast is on the collapsed standard-design coefficient scale.
-pub fn build_wald_contrast_results_from_expanded_beta_prior_fit(
-    base_mean: &[f64],
-    fit: &ExpandedModelBetaPriorGlmFit,
-    contrast: &[f64],
-    gene_names: Option<&[String]>,
-    dispersions: Option<&[f64]>,
-) -> Result<DeseqResults, DeseqError> {
-    let contrast = wald_test_contrast(&fit.prior_fit, contrast)?;
-    build_wald_contrast_results(
-        base_mean,
-        &fit.prior_fit,
-        &contrast,
-        gene_names,
-        dispersions,
-    )
-}
-
 #[derive(Clone, Copy)]
 pub(crate) enum WaldTarget<'a> {
     Coefficient(usize),
@@ -144,26 +63,26 @@ impl ExpandedBetaPriorInput<'_> {
             self.options,
         )?;
         let dispersions = Some(self.glm.dispersions);
+        let prior = &fit.prior_fit;
         let results = match target {
-            WaldTarget::Coefficient(coefficient) => {
-                build_wald_results_from_expanded_beta_prior_fit(
-                    self.base_mean,
-                    &fit,
-                    coefficient,
-                    self.gene_names,
-                    dispersions,
-                )
-            }
+            WaldTarget::Coefficient(coefficient) => build_wald_results(
+                self.base_mean,
+                prior,
+                coefficient,
+                self.gene_names,
+                dispersions,
+            )?,
             WaldTarget::Contrast(contrast) => {
-                build_wald_contrast_results_from_expanded_beta_prior_fit(
+                let wald = wald_test_contrast(prior, contrast)?;
+                build_wald_contrast_results(
                     self.base_mean,
-                    &fit,
-                    contrast,
+                    prior,
+                    &wald,
                     self.gene_names,
                     dispersions,
-                )
+                )?
             }
-        }?;
+        };
         Ok(PriorWaldFit { fit, results })
     }
 

@@ -109,19 +109,21 @@ impl PriorFixture {
         )
         .unwrap();
         let names = self.counts.gene_names();
+        let prior_fit = &fit.prior_fit;
         match &case.selection {
-            Selection::Coefficient(index) => build_wald_results_from_expanded_beta_prior_fit(
+            Selection::Coefficient(index) => build_wald_results(
                 &case.base_mean,
-                &fit,
+                prior_fit,
                 *index,
                 names,
                 Some(&dispersions),
             ),
             Selection::Contrast(values) => {
-                build_wald_contrast_results_from_expanded_beta_prior_fit(
+                let wald = wald_test_contrast(prior_fit, values).unwrap();
+                build_wald_contrast_results(
                     &case.base_mean,
-                    &fit,
-                    values,
+                    prior_fit,
+                    &wald,
                     names,
                     Some(&dispersions),
                 )
