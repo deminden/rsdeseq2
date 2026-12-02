@@ -1089,6 +1089,71 @@ fn working_weights_reject_nonfinite_arithmetic() {
 }
 
 #[test]
+fn converged_fallback_corrects_weak_coefficient_directions() {
+    #[derive(Deserialize)]
+    struct Fixture {
+        offsets: Vec<u64>,
+        group: Vec<u32>,
+        cases: Vec<Case>,
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        gene: String,
+        counts: Vec<u32>,
+        dispersion: u64,
+        coefficients: [f64; 2],
+        standard_errors: [f64; 2],
+        log_pvalue: f64,
+    }
+    // Exact binary64 inputs and rounded results from the 96-digit GLM oracle.
+    let fixture: Fixture =
+        serde_json::from_str(include_str!("fixtures/converged_weak_directions.json")).unwrap();
+    let offsets = fixture
+        .offsets
+        .into_iter()
+        .map(f64::from_bits)
+        .collect::<Vec<_>>();
+    let design = DesignMatrix::from_row_major(
+        offsets.len(),
+        2,
+        fixture
+            .group
+            .into_iter()
+            .flat_map(|group| [1.0, f64::from(group)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    for case in fixture.cases {
+        let counts = CountMatrix::from_row_major_u32(1, offsets.len(), case.counts).unwrap();
+        let dispersions = [f64::from_bits(case.dispersion)];
+        let fit = fit_fixed_dispersion_glm(
+            GlmInput::new(&counts, Offsets::PerSample(&offsets), &dispersions),
+            &design,
+            IrlsOptions {
+                precision: Precision::Converged,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            fit.beta_optim_iter[0].is_finite() && fit.beta_converged[0],
+            "{}",
+            case.gene
+        );
+        let beta = fit.beta.row(0).unwrap();
+        let se = fit.beta_se.row(0).unwrap();
+        for (actual, expected) in [(beta, case.coefficients), (se, case.standard_errors)] {
+            for (&actual, expected) in actual.iter().zip(expected) {
+                assert_relative_eq!(actual, expected, max_relative = 1e-12);
+            }
+        }
+        let log_pvalue = rcompat_numeric::probability::normal_log_two_sided_tail(beta[1] / se[1]);
+        assert_relative_eq!(log_pvalue, case.log_pvalue, max_relative = 1e-12);
+    }
+}
+
+#[test]
 fn working_response_avoids_normalized_mean_overflow() {
     let z = working_response(&[f64::MAX], &[f64::MIN_POSITIVE], &[1.0]).unwrap();
 

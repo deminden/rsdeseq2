@@ -49,7 +49,8 @@ pub(super) fn refine_coefficients<const LOG2: bool>(
         factor.solve_in_place(&mut trial);
         if trial.iter().zip(beta.iter()).any(|(change, value)| {
             !change.is_finite() || change.abs() > 1e-10 * value.abs().max(1.0)
-        }) {
+        }) && !(LOG2 && predictor_step_is_local(input.x, &trial))
+        {
             break;
         }
         for (value, &coefficient) in trial.iter_mut().zip(beta.iter()) {
@@ -72,6 +73,14 @@ pub(super) fn refine_coefficients<const LOG2: bool>(
         norm = trial_norm;
     }
     Ok(changed)
+}
+
+fn predictor_step_is_local(design: &DenseMatrix, change: &[f64]) -> bool {
+    let limit = f64::EPSILON.sqrt();
+    (0..design.nrows()).all(|sample| {
+        checked_row_dot_slice(design, sample, change)
+            .is_ok_and(|delta| (std::f64::consts::LN_2 * delta).abs() <= limit)
+    })
 }
 
 fn smooth_score<const LOG2: bool>(
@@ -117,6 +126,35 @@ fn smooth_score<const LOG2: bool>(
     })
 }
 
+// For each exact 1/j!, the nearest binary64 value and the rounded residual.
+const EXP_TAYLOR: [(f64, f64); 25] = [
+    (1.0, 0.0),
+    (1.0, 0.0),
+    (0.5, 0.0),
+    (0.16666666666666666, 9.25185853854297e-18),
+    (0.041666666666666664, 2.3129646346357427e-18),
+    (0.008333333333333333, 1.1564823173178714e-19),
+    (0.001388888888888889, -5.300543954373577e-20),
+    (0.0001984126984126984, 1.7209558293420705e-22),
+    (2.48015873015873e-05, 2.1511947866775882e-23),
+    (2.7557319223985893e-06, -1.858393274046472e-22),
+    (2.755731922398589e-07, 2.3767714622250297e-23),
+    (2.505210838544172e-08, -1.448814070935912e-24),
+    (2.08767569878681e-09, -1.20734505911326e-25),
+    (1.6059043836821613e-10, 1.2585294588752098e-26),
+    (1.1470745597729725e-11, 2.0655512752830745e-28),
+    (7.647163731819816e-13, 7.03872877733453e-30),
+    (4.779477332387385e-14, 4.399205485834081e-31),
+    (2.8114572543455206e-15, 1.6508842730861433e-31),
+    (1.5619206968586225e-16, 1.1910679660273754e-32),
+    (8.22063524662433e-18, 2.2141894119604265e-34),
+    (4.110317623312165e-19, 1.4412973378659527e-36),
+    (1.9572941063391263e-20, -1.3643503830087908e-36),
+    (8.896791392450574e-22, -7.911402614872376e-38),
+    (3.868170170630684e-23, -8.843177655482344e-40),
+    (1.6117375710961184e-24, -3.6846573564509766e-41),
+];
+
 #[derive(Clone, Copy)]
 struct Wide {
     hi: f64,
@@ -148,10 +186,18 @@ impl Wide {
             return None;
         }
         let remainder = self - Self::LN_2 * Self::from(exponent);
-        let mut polynomial = Self::ONE;
-        for order in (1..=24).rev() {
-            polynomial = Self::ONE + (polynomial * remainder) / Self::from(f64::from(order));
+        let r_squared = remainder * remainder;
+        let degree = EXP_TAYLOR.len() - 1;
+        let (hi, lo) = EXP_TAYLOR[degree];
+        let mut even = Self { hi, lo };
+        let mut odd = Self::ZERO;
+        for pair in EXP_TAYLOR[..degree].as_chunks::<2>().0.iter().rev() {
+            let (hi, lo) = pair[0];
+            even = Self { hi, lo } + even * r_squared;
+            let (hi, lo) = pair[1];
+            odd = Self { hi, lo } + odd * r_squared;
         }
+        let polynomial = even + odd * remainder;
         let bits = ((exponent as i64 + 1023) as u64) << 52;
         Some(polynomial * Self::from(f64::from_bits(bits)))
     }

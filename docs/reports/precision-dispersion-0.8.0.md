@@ -55,11 +55,10 @@ after 122 without reporting convergence. Its p-value and adjusted
 p-value retained their exact values. Every other GLM convergence flag
 and every IRLS or fallback route matched.
 
-The largest output changes included two `sex_female_vs_male` fits
-outside the frozen panel. At matched dispersions, the 96-digit oracle
-gave relative standard-error differences of 6.24 × 10⁻¹⁰ before and
-6.13 × 10⁻¹⁰ after for `ENSG00000225117.1`, and 5.58 × 10⁻¹⁰ before
-and 5.69 × 10⁻¹⁰ after for `ENSG00000241859.6`.
+The largest output changes included two sparse `sex_female_vs_male`
+fits outside the frozen panel. Their GLM coefficients and covariance
+are checked separately at matched dispersions.
+[Weak coefficient directions](precision-glm-0.8.0.md#weak-coefficient-directions-in-the-fallback)
 
 ## End-to-end precision
 

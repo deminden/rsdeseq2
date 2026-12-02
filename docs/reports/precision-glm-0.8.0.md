@@ -48,6 +48,49 @@ covariance from the archived exact means.
 · [Augmented QR replay](../data/precision_1.54.0_unfloored_covariance_after.tsv)
 · [Matched routes](../data/precision_1.54.0_unfloored_covariance_routes.tsv)
 
+## Weak coefficient directions in the fallback
+
+In two sparse `sex_female_vs_male` fits, the smooth score needed a
+coefficient correction of about 2 × 10⁻⁹. The predictor change was
+small enough for the local expansion, but the coefficient limit
+rejected the step. The Converged fallback now accepts such a step
+when the predictor change stays within the local bound and the
+two-word score meets the existing refinement check.
+
+The 96-digit oracle used the same binary64 counts, offsets and final
+dispersion for each before-and-after replay.
+
+| Gene | Maximum coefficient relative error, before → after | Maximum standard-error relative error, before → after | Log p-value relative error, before → after |
+| --- | ---: | ---: | ---: |
+| `ENSG00000225117.1` | 1.18 × 10⁻¹⁰ → 6.35 × 10⁻¹⁷ | 6.13 × 10⁻¹⁰ → 5.56 × 10⁻¹⁶ | 5.30 × 10⁻¹⁰ → 6.34 × 10⁻¹⁶ |
+| `ENSG00000241859.6` | 1.09 × 10⁻¹⁰ → 5.23 × 10⁻¹⁷ | 5.69 × 10⁻¹⁰ → 2.49 × 10⁻¹⁶ | 5.06 × 10⁻¹⁰ → 1.66 × 10⁻¹⁶ |
+
+Both cases retain their fallback route and convergence flags. The
+frozen 1,868-case replay retained its precision metrics and routes,
+including standard errors and log p-values. The additional cases are
+checked in both the host R profile and Portable on macOS. Their Portable
+outputs match bit for bit at one and four workers on macOS and Linux,
+including the x86-64 replays.
+[Fallback specification](../provenance/specs/converged_glm.md#smooth-fallback)
+
+The two-word exponential evaluates the even and odd parts of its
+Taylor polynomial using stored coefficient words. This replaces the
+repeated division in the score evaluation. A fixed-dispersion replay
+with the two weak fits and regular oracle cases took 9.8% less time at
+one worker and 6.0% less at four. A separate replay of 64 weak fits
+took 2.1% less time at one worker and 0.8% less at four. Each comparison
+used eleven alternating pairs. The replays retained the corrected
+result bits.
+[Fixed-dispersion timings](../data/precision_0.8.0_weak_fallback_fixed_timings.tsv)
+
+Eleven alternating compact GTEx pairs per setting used Portable release
+builds against `c5ed1d72`. The weighted and unweighted result tables and
+diagnostics matched bit for bit in both precision modes at one and four
+workers. Converged fits took 4.5–9.7% less time. All Compatible 95%
+timing intervals included one. Maximum peak RSS was 8.25 MiB before
+and 8.27 MiB after.
+[Paired timings](../data/precision_0.8.0_weak_fallback_timings.tsv)
+
 ## End-to-end precision
 
 The full workflow estimates dispersions and refits the global trend and
