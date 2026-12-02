@@ -1,4 +1,5 @@
 use super::compatible::recover_map_step;
+use super::grid::linspace;
 use super::*;
 use crate::numeric::math::ProfileMath;
 use approx::assert_relative_eq;

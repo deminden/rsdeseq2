@@ -6,6 +6,12 @@ use rcompat_numeric::math::root::{RootEvaluation, safeguarded_root};
 
 const SCORE_GRID_INTERVALS: usize = 32;
 
+fn score_grid(lower: f64, upper: f64) -> impl Iterator<Item = f64> {
+    // The validated dispersion bounds give logarithms between -745 and 710.
+    let step = (upper - lower) / SCORE_GRID_INTERVALS as f64;
+    (1..=SCORE_GRID_INTERVALS).map(move |index| lower + step * index as f64)
+}
+
 struct DispersionCandidate {
     point: f64,
     value: f64,
@@ -55,10 +61,9 @@ pub(super) fn maximize_dispersion(
     let mut evaluations = 0;
     let mut stationary_points = 0;
     if lower < upper {
-        let grid = linspace(lower, upper, SCORE_GRID_INTERVALS + 1)?;
         let mut left = (lower, dispersion_log_posterior_score(input, lower)?.0);
         evaluations += 1;
-        for right_point in grid.into_iter().skip(1) {
+        for right_point in score_grid(lower, upper) {
             let right = (
                 right_point,
                 dispersion_log_posterior_score(input, right_point)?.0,
@@ -123,4 +128,26 @@ pub(super) fn maximize_dispersion(
             stationary_points,
         }),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::grid::linspace;
+    use super::*;
+
+    #[test]
+    fn streamed_score_grid_preserves_bits_and_uses_no_heap_storage() {
+        for (lower, upper) in [(-744.375, 709.3), (-50.0, 0.0001), (-0.0, 0.5)] {
+            let (reference, before) = crate::test_allocations::count(|| {
+                linspace(lower, upper, SCORE_GRID_INTERVALS + 1).unwrap()
+            });
+            let (matches, after) = crate::test_allocations::count(|| {
+                score_grid(lower, upper)
+                    .map(f64::to_bits)
+                    .eq(reference.iter().skip(1).map(|point| point.to_bits()))
+            });
+            assert!(matches && before > 0);
+            assert_eq!(after, 0);
+        }
+    }
 }
