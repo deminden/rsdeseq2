@@ -224,7 +224,7 @@ pub fn estimate_map_dispersions(
     };
     let fits = map_dispersion_rows(
         (0..input.counts.n_genes()).into_par_iter(),
-        options.use_cox_reid,
+        options.use_cox_reid || options.precision == crate::Precision::Converged,
         fit_gene,
     )
     .collect::<Vec<_>>();

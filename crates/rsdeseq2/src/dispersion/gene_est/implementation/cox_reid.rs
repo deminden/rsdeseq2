@@ -22,6 +22,7 @@ pub(super) struct CoxReidPreparation<'a> {
 pub(crate) struct DispersionWorkspace {
     pub(super) subset: CoxReidSubset,
     pub(super) dense: RefCell<CoxReidDenseWorkspace>,
+    pub(super) counts: RefCell<super::count_cache::CountCache>,
 }
 
 #[derive(Default)]
@@ -123,7 +124,7 @@ pub(super) fn prepare_weighted_cox_reid_subset<'a>(
 
 pub(crate) fn map_dispersion_rows<I, T>(
     rows: I,
-    use_cox_reid: bool,
+    reuse_workspace: bool,
     fit: impl Fn(Option<&mut DispersionWorkspace>, I::Item) -> T + Sync + Send,
 ) -> impl IndexedParallelIterator<Item = T>
 where
@@ -131,7 +132,7 @@ where
     T: Send,
 {
     use rayon::iter::Either;
-    if use_cox_reid {
+    if reuse_workspace {
         Either::Left(
             rows.map_init(DispersionWorkspace::default, move |workspace, row| {
                 fit(Some(workspace), row)

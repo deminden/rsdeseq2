@@ -1,6 +1,3 @@
-use std::cell::RefCell;
-
-use crate::matrix::try_alloc_matrix;
 use crate::numeric::gamma_difference::digamma_integral_remainders;
 
 #[derive(Clone, Copy)]
@@ -32,31 +29,40 @@ impl CountSlot {
     }
 }
 
+#[derive(Default)]
 pub(super) struct CountCache {
+    ordered: Vec<(usize, u32)>,
     slot_by_sample: Vec<usize>,
     slots: Vec<CountSlot>,
     short_score: Option<ShortScoreCounts>,
 }
 
 impl CountCache {
-    pub(super) fn for_solve(counts: &[u32], means: &[f64]) -> Option<RefCell<Self>> {
+    pub(super) fn prepare(&mut self, counts: &[u32], means: &[f64]) -> bool {
         let n = counts.len();
-        let mut ordered = try_alloc_matrix(n, 1, "dispersion count order").ok()?;
-        ordered.extend(counts.iter().copied().enumerate());
-        ordered.sort_unstable_by_key(|&(_, count)| count);
-        if ordered.windows(2).all(|pair| pair[0].1 != pair[1].1) {
-            return None;
+        self.ordered.clear();
+        self.slot_by_sample.clear();
+        self.slots.clear();
+        self.short_score = None;
+        if self.ordered.try_reserve_exact(n).is_err() {
+            return false;
         }
-        let mut slot_by_sample = try_alloc_matrix(n, 1, "dispersion count slots").ok()?;
-        slot_by_sample.resize(n, UNIQUE);
-        let mut slots = try_alloc_matrix(n / 2, 1, "dispersion repeated count values").ok()?;
+        self.ordered.extend(counts.iter().copied().enumerate());
+        self.ordered.sort_unstable_by_key(|&(_, count)| count);
+        if self.ordered.windows(2).all(|pair| pair[0].1 != pair[1].1)
+            || self.slot_by_sample.try_reserve_exact(n).is_err()
+            || self.slots.try_reserve_exact(n / 2).is_err()
+        {
+            return false;
+        }
+        self.slot_by_sample.resize(n, UNIQUE);
         let mut start = 0;
         let mut short_counts = 0u32;
         let mut short_total = 0;
         while start < n {
-            let count = ordered[start].1;
+            let count = self.ordered[start].1;
             let mut end = start + 1;
-            while end < n && ordered[end].1 == count {
+            while end < n && self.ordered[end].1 == count {
                 end += 1;
             }
             if end - start > 1 {
@@ -64,19 +70,15 @@ impl CountCache {
                     short_counts |= 1 << (count - 1);
                     short_total += count;
                 }
-                for &(sample, _) in &ordered[start..end] {
-                    slot_by_sample[sample] = slots.len();
+                for &(sample, _) in &self.ordered[start..end] {
+                    self.slot_by_sample[sample] = self.slots.len();
                 }
-                slots.push(CountSlot::default());
+                self.slots.push(CountSlot::default());
             }
             start = end;
         }
-        let short_score = ShortScoreCounts::new(short_counts, short_total, &ordered, means);
-        (!slots.is_empty()).then_some(RefCell::new(Self {
-            slot_by_sample,
-            slots,
-            short_score,
-        }))
+        self.short_score = ShortScoreCounts::new(short_counts, short_total, &self.ordered, means);
+        true
     }
 
     pub(super) fn prepare_score(&mut self, shape: f64) {
@@ -157,8 +159,11 @@ mod tests {
 
     #[test]
     fn repeated_counts_reuse_only_terms_of_the_same_kind_and_shape() {
-        let cache = CountCache::for_solve(&[4, 20, 4, 0, 20], &[1.0; 5]).unwrap();
-        let mut cache = cache.borrow_mut();
+        let mut cache = CountCache::default();
+        let (enabled, allocations) =
+            crate::test_allocations::count(|| cache.prepare(&[4, 20, 4, 0, 20], &[1.0; 5]));
+        assert!(enabled);
+        assert_eq!(allocations, 3);
         let mut first = cache.sample(0, 1.0);
         assert_eq!(first.value(CountTerm::LogGamma, || 2.0), 2.0);
         assert_eq!(first.value(CountTerm::Digamma, || 1.5), 1.5);
@@ -167,15 +172,26 @@ mod tests {
         assert_eq!(repeated.value(CountTerm::Digamma, || 3.0), 1.5);
         assert_eq!(cache.sample(1, 1.0).value(CountTerm::LogGamma, || 3.0), 3.0);
         assert_eq!(cache.sample(2, 2.0).value(CountTerm::LogGamma, || 5.0), 5.0);
-        assert!(CountCache::for_solve(&[1, 2, 3], &[1.0; 3]).is_none());
+        let ((enabled, fresh, repeated, unique), allocations) =
+            crate::test_allocations::count(|| {
+                let enabled = cache.prepare(&[1, 4, 4, 4, 4], &[2.0; 5]);
+                let fresh = cache.sample(1, 1.0).value(CountTerm::LogGamma, || 6.0);
+                let repeated = cache.sample(2, 1.0).value(CountTerm::LogGamma, || 7.0);
+                let unique = cache.sample(0, 1.0).value(CountTerm::LogGamma, || 8.0);
+                (enabled, fresh, repeated, unique)
+            });
+        assert!(enabled);
+        assert_eq!((fresh, repeated, unique), (6.0, 6.0, 8.0));
+        assert_eq!(allocations, 0);
+        assert!(!cache.prepare(&[1, 2, 3], &[1.0; 3]));
     }
 
     #[test]
     fn short_score_prefix_fills_repeated_slots_for_its_shape() {
         let counts: Vec<u32> = (0..=17).rev().flat_map(|count| [count; 2]).collect();
         let means: Vec<f64> = counts.iter().map(|count| f64::from(*count) + 3.0).collect();
-        let cache = CountCache::for_solve(&counts, &means).unwrap();
-        let mut cache = cache.borrow_mut();
+        let mut cache = CountCache::default();
+        assert!(cache.prepare(&counts, &means));
         cache.prepare_score(4.0);
         assert!(
             cache

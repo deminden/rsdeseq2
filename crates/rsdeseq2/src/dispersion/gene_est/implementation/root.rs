@@ -1,8 +1,10 @@
 //! Converged maximization of the fixed-mean dispersion objective.
 
+use super::count_cache::CountCache;
 use super::*;
 use crate::numeric::math::ProfileMath;
 use rcompat_numeric::math::root::{RootEvaluation, safeguarded_root_from};
+use std::cell::RefCell;
 
 const SCORE_GRID_INTERVALS: usize = 32;
 
@@ -72,10 +74,14 @@ pub(super) fn maximize_dispersion(
     min_disp: f64,
     max_disp: f64,
     initial: f64,
+    count_workspace: &RefCell<CountCache>,
 ) -> Result<DispersionSolution, DeseqError> {
-    let count_cache = super::count_cache::CountCache::for_solve(input.counts, input.mu);
+    let count_cache = count_workspace
+        .borrow_mut()
+        .prepare(input.counts, input.mu)
+        .then_some(count_workspace);
     let input = DispersionObjectiveInput {
-        count_cache: count_cache.as_ref(),
+        count_cache,
         ..input
     };
     let lower = min_disp.ln_p();

@@ -243,7 +243,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
         let updates = map_dispersion_rows(
             fit_genes.par_iter().copied().enumerate(),
-            options.use_cox_reid,
+            options.use_cox_reid || options.precision == Precision::Converged,
             |scratch, (compact_row, gene)| {
                 let mean_row = if linear_means.is_some() {
                     gene

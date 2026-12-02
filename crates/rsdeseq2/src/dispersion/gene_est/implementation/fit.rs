@@ -296,7 +296,13 @@ fn solve_dispersion<T>(
         count_cache: None,
     };
     let estimate = if options.precision == Precision::Converged {
-        super::root::maximize_dispersion(objective, options.min_disp, max_disp, initial_dispersion)?
+        super::root::maximize_dispersion(
+            objective,
+            options.min_disp,
+            max_disp,
+            initial_dispersion,
+            &workspace.counts,
+        )?
     } else {
         super::compatible::armijo_search(objective, options, initial_dispersion, max_disp)?
     };
