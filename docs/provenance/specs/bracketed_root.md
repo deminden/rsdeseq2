@@ -39,6 +39,10 @@ are therefore finite. Evaluate them in the same order as in the
 variable grid. Evaluate the left endpoint directly.
 During refinement the score-rounding estimate is four binary64
 epsilons times the sum of absolute contributions before cancellation.
+When the score satisfies a finite rounding bound, the caller returns
+the score and bound without evaluating curvature. The scalar solver
+accepts that trial using the score alone. Other trials still evaluate
+curvature for the safeguarded Newton proposal.
 
 The Converged path retains the maximizing candidate. The existing
 Compatible checks for a small objective change and a grid fallback
