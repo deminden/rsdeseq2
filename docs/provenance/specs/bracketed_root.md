@@ -31,9 +31,12 @@ A sampled score of zero at a bound belongs to that bound. Report
 the number of interior roots and the selected route. Gene-wise and
 MAP callers choose the same optimizer policy, with the MAP prior
 added to the objective and both derivatives.
-Store the 33 fixed points in an array for each solve. Generate them
-with the same checked multiplication and addition as the variable
-grid and finish checking the points before evaluating the first score.
+Generate the fixed score-grid points as each score is requested.
+The dispersion bounds are positive finite binary64 values, so their
+logarithms lie between -745 and 710. The span, its division by 32,
+the products by indices from 1 through 32 and the final additions
+are therefore finite. Evaluate them in the same order as in the
+variable grid. Evaluate the left endpoint directly.
 During refinement the score-rounding estimate is four binary64
 epsilons times the sum of absolute contributions before cancellation.
 
