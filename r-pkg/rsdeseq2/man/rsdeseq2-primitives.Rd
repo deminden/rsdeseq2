@@ -306,9 +306,9 @@ contrast route uses a Rust expanded-model refit and returns a DESeqResults
 object with prior information. Optional \code{ashr} shrinkage returns
 posterior means/standard deviations and s-values. Optional \code{apeglm}
 shrinkage supports named/indexed Wald coefficients and returns posterior
-standard deviations and s-values. In local development, default optional
-shrinkage workflows run in the shared Rust engine. Native apeglm currently
-supports \code{general}, \code{nbinomR}, \code{nbinomCR} and MAP-only
+standard deviations and s-values. Optional shrinkage runs in the shared
+Rust engine. Native apeglm supports \code{general}, \code{nbinomR},
+\code{nbinomCR} and MAP-only
 \code{nbinomC}, plus \code{betabinR}, \code{betabinCR} and MAP-only
 \code{betabinC}. The MAP-only random-start methods \code{nbinomC*} and \code{betabinC*} support
 Mersenne-Twister and L'Ecuyer-CMRG with Inversion normals. The wrapper imports
@@ -348,10 +348,9 @@ shared Rust kernels, with identity/log and identity/logit links respectively.
 Count-specific mode/grid defaults and intensity/probability moments retain the
 original policy. Normal priors and missing count observations remain rejected.
 Native interior-point mixture fitting accepts a relative dual-gap tolerance.
-Other advanced optional methods
-remain under development and return explicit unsupported-feature errors.
-Formula interactions and transformed-factor
-normal contrasts are not implemented.
+Unsupported shrinkage methods return an explicit error. Normal shrinkage
+contrasts require factors used directly in the formula and a design without
+interactions.
 }
 \value{
 Depending on the helper, a numeric vector, numeric matrix, data frame, or an
