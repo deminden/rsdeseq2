@@ -38,7 +38,9 @@ local residual correction for the smooth score. Accumulate
 the row predictor and score with two binary64 words, using error-free sums
 and fused products. Reduce the exponent with a two-word representation of
 `log(2)` and sum the Taylor series on an interval of width `log(2)`.
-Evaluate the degree-24 Taylor polynomial in descending degree order.
+Evaluate the degree-24 Taylor polynomial as its even and odd parts
+in `r^2`, each in descending degree order. Add the even result to
+`r` times the odd result.
 For degree `j`, store the rounded binary64 value of the exact rational
 `1/j!` and the rounded residual after subtracting that value from the
 rational. This gives the same polynomial as the nested Taylor divisions
