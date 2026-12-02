@@ -4,6 +4,7 @@ use rsdeseq2::cooks::{CooksRefitPlan, CooksReplacementOptions};
 use rsdeseq2::core::{Analysis, CountMatrix, DeseqBuilder, DeseqFit, RunOutput};
 use rsdeseq2::design::DesignMatrix;
 use rsdeseq2::matrix::RowMajorMatrix;
+use rsdeseq2::normalization::Offsets;
 use rsdeseq2::options::FitType;
 use rsdeseq2::results::DeseqResults;
 use serde::Deserialize;
@@ -131,7 +132,13 @@ pub fn run(c: &Case) -> Result<Value, Box<dyn Error>> {
         }
     };
     let queries = queries::evaluate(&fit, &counts, plan.as_ref(), &c.queries)?;
-    let mut output = encode(fit, results, plan)?;
+    let formula_offsets = c
+        .formula
+        .as_ref()
+        .map(formula_case::FormulaCase::has_offsets)
+        .transpose()?
+        .unwrap_or(false);
+    let mut output = encode(fit, results, plan, formula_offsets)?;
     if !c.queries.is_empty() {
         output["queries"] = queries;
     }
@@ -141,6 +148,7 @@ fn encode(
     fit: DeseqFit,
     results: DeseqResults,
     plan: Option<CooksRefitPlan>,
+    formula_offsets: bool,
 ) -> Result<Value, Box<dyn Error>> {
     let g = fit.base_mean.len();
     let rows = &results.rows;
@@ -190,6 +198,18 @@ fn encode(
             .collect::<Vec<_>>()
     });
     let matrix = |m: Option<&RowMajorMatrix<f64>>| m.map(|m| floats(m.as_slice()));
+    // The R dataset exposes formula offsets as a normalization assay. Project
+    // compact Rust offsets to that layout for the exact comparison.
+    let (size_factors, normalization_factors) = match fit.offsets() {
+        Offsets::PerSample(factors) if formula_offsets => (
+            vec![bits(1.0); factors.len()],
+            Some(floats(&factors.repeat(g))),
+        ),
+        _ => (
+            floats(&fit.size_factors),
+            matrix(fit.normalization_factors.as_ref()),
+        ),
+    };
     Ok(json!({
         "results":{"baseMean":rows.iter().map(|r|bits(r.base_mean)).collect::<Vec<_>>(),
             "log2FoldChange":numeric(|r|r.log2_fold_change),"lfcSE":numeric(|r|r.lfc_se),
@@ -198,9 +218,9 @@ fn encode(
             "converged":flags(|r|r.converged),"maxCooks":numeric(|r|r.max_cooks),"cooksOutlier":flags(|r|r.cooks_outlier),"filtered":flags(|r|r.filtered)},
         "rawStat":raw.iter().map(|r|bits(r.0)).collect::<Vec<_>>(),"rawPvalue":raw.iter().map(|r|bits(r.1)).collect::<Vec<_>>(),
         "baseMean":floats(&fit.base_mean),"baseVar":floats(&fit.base_var),"allZero":fit.all_zero,
-        "sizeFactors":floats(&fit.size_factors),"dispersions":optional(fit.dispersion.as_deref(),g),"dispFit":optional(fit.disp_fit.as_deref(),g),
+        "sizeFactors":size_factors,"dispersions":optional(fit.dispersion.as_deref(),g),"dispFit":optional(fit.disp_fit.as_deref(),g),
         "beta":matrix(fit.beta.as_ref()),"betaSE":matrix(fit.beta_se.as_ref()),"betaCovariance":matrix(fit.beta_covariance.as_ref()),
-        "normalizationFactors":matrix(fit.normalization_factors.as_ref()),
+        "normalizationFactors":normalization_factors,
         "design":fit.design.as_ref().map(|d|floats(d.matrix().as_slice())),
         "reduced":fit.reduced_design.as_ref().map(|d|floats(d.matrix().as_slice())),
         "mu":matrix(fit.mu.as_ref()),"cooks":matrix(fit.cooks.as_ref()),"lrtDf":fit.lrt.as_ref().map(|v|v.degrees_of_freedom),

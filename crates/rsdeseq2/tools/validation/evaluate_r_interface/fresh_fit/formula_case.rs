@@ -2,7 +2,9 @@
 use super::{Case, numbers};
 use rsdeseq2::cooks::{CooksRefitPlan, CooksReplacementOptions};
 use rsdeseq2::core::{Analysis, CountMatrix, DeseqBuilder, DeseqFit, RunOutput};
-use rsdeseq2::design::{FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn};
+use rsdeseq2::design::{
+    FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn, formula_has_offset_terms,
+};
 use rsdeseq2::results::DeseqResults;
 use serde::Deserialize;
 use std::error::Error;
@@ -28,6 +30,10 @@ struct Numeric {
 }
 type Output = (DeseqFit, DeseqResults, Option<CooksRefitPlan>);
 impl FormulaCase {
+    pub fn has_offsets(&self) -> Result<bool, Box<dyn Error>> {
+        Ok(formula_has_offset_terms(&self.full)?)
+    }
+
     pub fn fit(
         &self,
         builder: DeseqBuilder,
