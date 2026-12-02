@@ -48,7 +48,7 @@ class ReferenceManifestTest(unittest.TestCase):
         registered = {row["generator"] for row in entries}
         expected = {
             path.relative_to(ROOT).as_posix()
-            for pattern in ("generate_*", "stage_*", "freeze_*")
+            for pattern in ("generate_*", "stage_*")
             for path in DIRECTORY.glob(pattern)
             if path.is_file() and path.suffix in (".R", ".py")
         }

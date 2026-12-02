@@ -1,8 +1,6 @@
 # Supporting generators and outputs outside the tracked Rust test-data directories.
 # Commands use uppercase placeholders for paths that the maintainer supplies.
 pattern	generator	check	note
-R dependency source lock TSV	scripts/references/freeze_r_reference_sources.py	python3 scripts/environment/install_r_reference.py --manifest OUTPUT --check-installed	Use the pinned R installation and dependency library.
-docs/data/wald_frozen_worst100_r461.tsv	scripts/references/generate_frozen_worst_genes.py	python3 -m unittest scripts.tests.test_generate_frozen_worst_genes	Field comparison uses scripts/validation/score_frozen_worst_genes.py.
 crates/rsdeseq2/tests/data/gtex_v8_real_wald/compact/reference_results.tsv	scripts/references/generate_gtex_compact_reference.R	cargo test --locked -p rsdeseq2 --test integration gtex_real_wald_parity::	Called by generate_gtex_compact_fixture.py.
 CONTRAST_DIR/reference_{results,fit_diagnostics,size_factors}.tsv and sessionInfo.txt	scripts/references/generate_gtex_mode_contrast_references.R	python3 scripts/validation/precision_three_way.py --help	Called by generate_gtex_mode_contrasts.py. See the stage capture procedure in docs/reproducibility.md.
 results/benchmarks/gtex_mode_contrasts/	scripts/references/generate_gtex_mode_contrasts.py	python3 -m unittest scripts.tests.test_gtex_parity_tools.ContrastGenerationTests	Full precision replay uses scripts/validation/precision_three_way.py.

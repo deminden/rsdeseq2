@@ -162,12 +162,6 @@ versions and platform metadata; never derive expected values from the candidate.
 Additional formula, likelihood, posterior, mathematical truth and optimizer
 reference generators are grouped in `scripts/references/`.
 
-A fixed hard-row scorer is also available at
-`scripts/validation/score_frozen_worst_genes.py`. Its required
-[gene/column set](data/wald_frozen_worst100_r461.tsv) prevents selection changes
-from hiding error tails. Supply diagnostics for the complete study: missing
-fixed genes fail; the scorer does not infer them from a truncated output.
-
 ## Platform references and records
 
 [Platform arithmetic](platform_arithmetic.md) describes the numeric profiles,

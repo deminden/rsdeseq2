@@ -149,7 +149,6 @@ The shorter-step ablation reduced the overall maximum final-dispersion
 error to 3.148 × 10⁻⁴, which remains above the 0.7.0 baseline.
 [Per-contrast ablations](../data/precision_1.54.0_armijo_ablation.tsv)
 · [Changed genes](../data/precision_1.54.0_armijo_genes.tsv)
-· [Ablation comparison](../../scripts/validation/compare_armijo_ablation.py)
 
 ## Preliminary means and MAP stopping
 
