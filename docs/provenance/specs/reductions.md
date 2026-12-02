@@ -211,3 +211,22 @@ as the output of the first matrix multiplication, using the same product
 kernel and checked trace reduction. The score uses this product directly.
 Curvature uses it as the first of its two product buffers. Orders up to
 four still use the closed-form inverse on the crossproduct itself.
+
+## Cox–Reid matrix workspace
+
+Keep the crossproduct, its two derivatives and two product buffers in
+the dispersion workspace. Each parallel work unit owns its storage.
+Only prepare the matrices used by the current evaluation. Clear them to
+positive zero and reuse their capacity when the coefficient order changes.
+Keep allocation errors fallible, with the original context and dimensions.
+The standalone scalar calls can use a workspace local to the call.
+
+Use the existing checked trace and matrix product kernels. Above order
+four use the first product buffer for the identity right-hand side and
+the crossproduct for the multiplication output, while up to order four
+invert the crossproduct directly. Use the second product buffer for the
+other curvature products. Accumulate and mirror matrix entries in the
+same order. On nonfinite assembly, clear the active buffers before checked
+replay. Test cold and warm allocations on both sides of the LU threshold,
+including changing retained-column shapes, and require exact output and
+no measurable regression on compact weighted and unweighted fits.
