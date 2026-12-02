@@ -59,10 +59,9 @@ fn evaluate(case: Case) -> Result<Results, DeseqError> {
         max_disp: Some(case.bounds[1]),
         ..Default::default()
     };
-    let fit = |prior: Option<DispersionPrior>| {
-        let mut input =
-            DispersionFitInput::new(&case.counts, &case.means, case.prior[0], options, rows)
-                .design(&design);
+    let fit = |prior: Option<DispersionPrior>, initial| {
+        let mut input = DispersionFitInput::new(&case.counts, &case.means, initial, options, rows)
+            .design(&design);
         if let Some(prior) = prior {
             input = input.prior(prior);
         }
@@ -84,11 +83,14 @@ fn evaluate(case: Case) -> Result<Results, DeseqError> {
             score_evaluations: result.iter,
         })
     };
-    let gene_wise = fit(None)?;
-    let map = fit(Some(DispersionPrior::new(
-        rcompat_numeric::numeric::math::ProfileMath::ln_p(case.prior[0]),
-        case.prior[1],
-    )?))?;
+    let gene_wise = fit(None, case.prior[0])?;
+    let map = fit(
+        Some(DispersionPrior::new(
+            rcompat_numeric::numeric::math::ProfileMath::ln_p(case.prior[0]),
+            case.prior[1],
+        )?),
+        gene_wise.dispersion,
+    )?;
     Ok(Results {
         contrast: case.contrast,
         gene: case.gene,

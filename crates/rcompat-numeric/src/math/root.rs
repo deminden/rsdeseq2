@@ -27,7 +27,19 @@ pub struct BracketedRoot {
 /// score is invalid or if the iteration limit is reached. Evaluation
 /// errors are returned directly.
 pub fn safeguarded_root<E>(
+    bracket: [(f64, f64); 2],
+    evaluate: impl FnMut(f64) -> Result<RootEvaluation, E>,
+) -> Result<Option<BracketedRoot>, E> {
+    safeguarded_root_from(bracket, f64::NAN, evaluate)
+}
+
+/// Refine a bracket using a proposed first trial strictly inside it.
+///
+/// The bracket midpoint supplies the first trial when the proposal is unusable.
+#[doc(hidden)]
+pub fn safeguarded_root_from<E>(
     mut bracket: [(f64, f64); 2],
+    first_trial: f64,
     mut evaluate: impl FnMut(f64) -> Result<RootEvaluation, E>,
 ) -> Result<Option<BracketedRoot>, E> {
     let [(lower, lower_score), (upper, upper_score)] = bracket;
@@ -46,7 +58,11 @@ pub fn safeguarded_root<E>(
         return Ok(None);
     }
 
-    let mut location = lower.midpoint(upper);
+    let mut location = if lower < first_trial && first_trial < upper {
+        first_trial
+    } else {
+        lower.midpoint(upper)
+    };
     let mut newton_step = false;
     // At most two evaluations per binary exponent lost to bisection,
     // including the subnormal range.
@@ -150,6 +166,20 @@ mod tests {
         .unwrap();
         assert!(root.location.to_bits().abs_diff(target.to_bits()) <= 4);
         assert!(root.evaluations > 40);
+    }
+
+    #[test]
+    fn uses_only_strictly_interior_starting_points() {
+        for (start, expected) in [(0.25, 0.25), (0.0, 1.0), (3.0, 1.0), (f64::NAN, 1.0)] {
+            let root = safeguarded_root_from([(0.0, -1.0), (2.0, 1.0)], start, |trial| {
+                assert_eq!(trial, expected);
+                evaluation(0.0, f64::NAN)
+            })
+            .unwrap()
+            .unwrap();
+            assert_eq!(root.location, expected);
+            assert_eq!(root.evaluations, 1);
+        }
     }
 
     #[test]

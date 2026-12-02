@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::numeric::math::ProfileMath;
-use rcompat_numeric::math::root::{RootEvaluation, safeguarded_root};
+use rcompat_numeric::math::root::{RootEvaluation, safeguarded_root_from};
 
 const SCORE_GRID_INTERVALS: usize = 32;
 
@@ -38,6 +38,35 @@ impl DispersionCandidate {
     }
 }
 
+struct MapSeed {
+    gene_log: f64,
+    prior: DispersionPrior,
+}
+
+impl MapSeed {
+    fn first_trial(&self, left: (f64, f64), right: (f64, f64)) -> f64 {
+        if left.1 <= 0.0 || right.1 >= 0.0 {
+            return f64::NAN;
+        }
+        let width = right.0 - left.0;
+        let score_drop = left.1 - right.1;
+        let fraction = self.prior.variance.recip() / (score_drop / width);
+        if !(0.0 < fraction && fraction < 1.0) {
+            return f64::NAN;
+        }
+        let trial = self.gene_log + (self.prior.log_mean - self.gene_log) * fraction;
+        let secant = left.0 + width * (left.1 / score_drop);
+        if left.0 < trial
+            && trial < right.0
+            && (trial - secant).abs() < (left.0.midpoint(right.0) - secant).abs()
+        {
+            trial
+        } else {
+            f64::NAN
+        }
+    }
+}
+
 pub(super) fn maximize_dispersion(
     input: DispersionObjectiveInput<'_>,
     min_disp: f64,
@@ -51,6 +80,14 @@ pub(super) fn maximize_dispersion(
     };
     let lower = min_disp.ln_p();
     let upper = max_disp.ln_p();
+    let initial_log = initial.clamp(min_disp, max_disp).ln_p();
+    let map_seed = input
+        .prior
+        .filter(|prior| min_disp < initial && initial < max_disp && initial_log != prior.log_mean)
+        .map(|prior| MapSeed {
+            gene_log: initial_log,
+            prior,
+        });
     let mut best = DispersionCandidate::new(input, lower, DispersionRootRoute::LowerBound)?;
     best.consider(DispersionCandidate::new(
         input,
@@ -75,7 +112,10 @@ pub(super) fn maximize_dispersion(
                 && right.1 != 0.0
                 && left.1.is_sign_negative() != right.1.is_sign_negative()
             {
-                let result = safeguarded_root([left, right], |point| {
+                let first_trial = map_seed
+                    .as_ref()
+                    .map_or(f64::NAN, |seed| seed.first_trial(left, right));
+                let result = safeguarded_root_from([left, right], first_trial, |point| {
                     let (score, rounding_error) = dispersion_log_posterior_score(input, point)?;
                     let derivative = if rounding_error.is_finite() && score.abs() <= rounding_error
                     {
@@ -114,7 +154,6 @@ pub(super) fn maximize_dispersion(
         DispersionRootRoute::UpperBound => max_disp,
         DispersionRootRoute::Interior => best.point.exp_p(),
     };
-    let initial_log = initial.clamp(min_disp, max_disp).ln_p();
     let initial_lp = dispersion_log_posterior_objective(input, initial_log)?;
     Ok(DispersionSolution {
         dispersion,
@@ -138,6 +177,18 @@ pub(super) fn maximize_dispersion(
 mod tests {
     use super::super::grid::linspace;
     use super::*;
+
+    #[test]
+    fn map_seed_uses_the_local_mix_of_the_gene_estimate_and_trend() {
+        let seed = MapSeed {
+            gene_log: 1.0,
+            prior: DispersionPrior::new(0.0, 1.0).unwrap(),
+        };
+        assert_eq!(seed.first_trial((0.0, 3.0), (2.0, -5.0)), 0.75);
+        assert!(seed.first_trial((0.0, -3.0), (2.0, 5.0)).is_nan());
+        assert!(seed.first_trial((0.0, 1.0), (2.0, -1.0)).is_nan());
+        assert!(seed.first_trial((0.0, 4.0), (2.0, -4.0)).is_nan());
+    }
 
     #[test]
     fn streamed_score_grid_preserves_bits_and_uses_no_heap_storage() {

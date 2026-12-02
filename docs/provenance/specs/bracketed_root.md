@@ -60,7 +60,7 @@ the previous gene-wise estimate and the trend to propose the first
 trial. Let `g` be the log gene-wise estimate, `m` the log trend and
 `v` the prior variance. Approximate the slope `s` of the MAP score by
 the secant through the crossing endpoints. The prior contributes
-`-(x - m) / v`, so the data log-likelihood slope in this approximation
+`-(x - m) / v`, so the slope of the gene-wise score in this approximation
 is `s + 1/v`. Linearizing the data score around its gene-wise zero
 gives `s*(x - g) + (m - g)/v = 0`, or
 `x = g + (m - g) * ((-1/v) / s)`.

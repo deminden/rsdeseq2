@@ -166,10 +166,16 @@ pub fn estimate_map_dispersions(
             .observation_weights
             .map(|weights| weights.row(gene))
             .transpose()?;
+        let solve_start =
+            if options.precision == crate::Precision::Converged && gene_est.is_finite() {
+                gene_est
+            } else {
+                initial
+            };
         let mut fit_input = DispersionFitInput::new(
             input.counts.row(gene)?,
             row_mu,
-            initial,
+            solve_start,
             optimizer_options,
             input.counts.n_samples(),
         )

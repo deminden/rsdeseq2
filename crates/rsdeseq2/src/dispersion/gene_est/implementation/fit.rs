@@ -225,6 +225,8 @@ impl DispersionSolution {
 /// Compatible uses Armijo backtracking. Its step and stopping rules were
 /// written independently from documentation and checked against black-box
 /// runs of DESeq2. Converged maximizes over bounds and bracketed roots.
+/// With a prior, Converged uses the initial dispersion as a gene-wise
+/// estimate when proposing the first trial within a bracket.
 pub fn line_search_dispersion(
     input: DispersionFitInput<'_>,
 ) -> Result<DispersionLineSearchOutput, DeseqError> {
