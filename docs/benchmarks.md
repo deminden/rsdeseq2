@@ -87,7 +87,7 @@ python3 scripts/benchmarks/benchmark_speed_memory.py \
   --genes 10000,50000 --samples 16 --repeats 2 \
   --rscript "$CONDA_PREFIX/bin/Rscript" \
   --output results/benchmarks/primitive-comparison.tsv
-scripts/benchmarks/benchmark_rsdeseq2.sh \
+python3 scripts/benchmarks/benchmark_speed_memory.py \
   --rscript "$CONDA_PREFIX/bin/Rscript" \
   --counts-file /path/to/raw_counts.tsv.gz --repeats 3 \
   --output results/benchmarks/real-primitives.tsv
