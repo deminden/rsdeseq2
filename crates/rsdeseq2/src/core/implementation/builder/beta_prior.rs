@@ -354,7 +354,7 @@ impl DeseqBuilder {
         fit.cooks = Some(cooks.cooks);
         fit.max_cooks = Some(cooks.max_cooks);
         attach_glm_fit(&mut fit, mle);
-        fit.wald = Some(wald.wald.clone());
+        fit.wald = Some(wald.wald);
         Ok(BetaPriorRunOutput {
             fit,
             results,
