@@ -11,7 +11,7 @@ signatures <- c(
   rsdeseq2_estimate_size_factors = 4L,
   rsdeseq2_normalized_counts = 3L,
   rsdeseq2_base_metadata = 4L,
-  rsdeseq2_fit = 11L,
+  rsdeseq2_fit = 12L,
   rsdeseq2_transform = 16L
 )
 for (routine in names(signatures)) {
@@ -41,7 +41,7 @@ counts <- matrix(as.double(stats::rnbinom(320L, mu = 50, size = 5)), 40L, 8L)
 design <- cbind(1, rep(c(0, 1), each = 4L))
 fit <- function(workers) {
   .Call(routines$rsdeseq2_fit, counts, design, NULL, rep(1, 8L), NULL, NULL,
-    2L, 0L, 0L, 10, workers)
+    2L, 0L, 0L, 10, workers, FALSE)
 }
 single <- fit(1L)
 parallel <- fit(2L)
