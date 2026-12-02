@@ -77,8 +77,12 @@ pub(super) fn maximize_dispersion(
             {
                 let result = safeguarded_root([left, right], |point| {
                     let (score, rounding_error) = dispersion_log_posterior_score(input, point)?;
-                    let derivative =
-                        dispersion_log_posterior_second_derivative_objective(input, point)?;
+                    let derivative = if rounding_error.is_finite() && score.abs() <= rounding_error
+                    {
+                        f64::NAN
+                    } else {
+                        dispersion_log_posterior_second_derivative_objective(input, point)?
+                    };
                     Ok::<_, DeseqError>(RootEvaluation {
                         score,
                         derivative,

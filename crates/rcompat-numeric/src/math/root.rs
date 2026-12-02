@@ -167,7 +167,7 @@ mod tests {
         let near = safeguarded_root([(1.0, -1.0), (3.0, 1.0)], |_| {
             Ok::<_, ()>(RootEvaluation {
                 score: 2e-17,
-                derivative: 1.0,
+                derivative: f64::NAN,
                 rounding_error: 1e-16,
             })
         })
