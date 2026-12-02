@@ -2,9 +2,11 @@
   "source": {
     "R": "4.6.2",
     "platform": "aarch64-apple-darwin27.2.0",
-    "DESeq2": "1.52.0",
+    "DESeq2": "1.54.0",
     "ashr": "2.2.63",
     "mixsqp": "0.3.54",
+    "BLAS": "/Users/dendem/miniforge3/envs/deseq2-r462-native/lib/libopenblas.0.dylib",
+    "LAPACK": "/Users/dendem/miniforge3/envs/deseq2-r462-native/lib/libopenblas.0.dylib",
     "optimizer_family": "SQP"
   },
   "cases": [

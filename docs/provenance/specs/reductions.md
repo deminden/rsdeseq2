@@ -131,24 +131,6 @@ path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
 
-## Bounded Cox–Reid weight products
-
-The matrix assembler validates finite positive dispersion and mean before
-forming the working weight. For dispersion at least `1e-100`, its reciprocal
-is less than `2e100`. The rounded ratio of `mu * alpha` to
-`1 + mu * alpha`, computed by multiplying by the reciprocal denominator,
-is nonnegative and less than 2. A product that overflows uses ratio 1.
-Thus the weight is below `4e100`, its square below `16e200`, and twice
-its cube below `128e300`. These bounds leave a margin below the maximum
-finite binary64 even after rounding.
-
-Use the same separate multiplications for the weight, its square and
-twice its cube, with finite checks omitted under this bound. For smaller
-dispersions use the checked routine and its original error order. Compare
-the bits to the checked routine across the cutoff, subnormal means,
-overflowing mean-dispersion products and large dispersions, then check
-the Portable manifests and paired compact timings.
-
 ## In-place determinant for the Cox–Reid objective
 
 The objective owns its Cox–Reid crossproduct, so the determinant may use

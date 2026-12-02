@@ -5,6 +5,7 @@ suppressPackageStartupMessages({
   if (!requireNamespace("DESeq2", quietly = TRUE)) {
     stop("DESeq2 is required. Install it with BiocManager::install('DESeq2').")
   }
+  stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
 })
 
 file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)

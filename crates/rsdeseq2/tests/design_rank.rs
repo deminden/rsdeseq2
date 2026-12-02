@@ -1,4 +1,4 @@
-//! Design rank decisions against R 4.6.2 `qr(x)$rank` and DESeq2 1.52.0
+//! Design rank decisions against R 4.6.2 `qr(x)$rank` and DESeq2 1.54.0
 //! `checkFullRank` (reference: tests/data/rank_reference_r462.json, generated
 //! by scripts/references/generate_rank_reference.R).
 
@@ -27,6 +27,7 @@ fn hex_float(text: &str) -> f64 {
 fn design_rank_matches_r_qr_and_deseq2_full_rank_check() {
     let reference: Value =
         serde_json::from_str(include_str!("data/rank_reference_r462.json")).unwrap();
+    assert_eq!(reference["deseq2_version"].as_str(), Some("1.54.0"));
     assert_eq!(reference["tolerance"].as_f64(), Some(1e-7));
     let cases = reference["cases"].as_array().unwrap();
     assert!(cases.len() >= 20);

@@ -1,4 +1,4 @@
-# R qr() rank decisions for near-collinear designs (hardening 6.2).
+# R qr() rank decisions for near-collinear designs.
 # Usage: Rscript --vanilla generate_rank_reference.R output.json
 # Each case stores the design (column-major, exact %a hex doubles), R's
 # qr(x)$rank with the default tol = 1e-7 (LINPACK dqrdc2), and whether
@@ -6,6 +6,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 suppressPackageStartupMessages(library(DESeq2))
+stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
 hex <- function(x) sprintf("%a", as.double(x))
 cases <- list()
 add <- function(name, x) {

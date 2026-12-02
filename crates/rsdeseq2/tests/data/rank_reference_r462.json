@@ -1,7 +1,7 @@
 {
   "generator": "scripts/references/generate_rank_reference.R",
   "r_version": "R version 4.6.2 (2026-10-29)",
-  "deseq2_version": "1.52.0",
+  "deseq2_version": "1.54.0",
   "tolerance": 1e-07,
   "cases": [
     {

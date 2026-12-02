@@ -1,7 +1,9 @@
 {
   "metadata": {
     "R": "4.6.2",
-    "DESeq2": "1.52.0",
+    "platform": "aarch64-apple-darwin27.2.0",
+    "BLAS": "/Users/dendem/miniforge3/envs/deseq2-r462-native/lib/libopenblas.0.dylib",
+    "blas_core": "",
     "collation": "root"
   },
   "variables": {

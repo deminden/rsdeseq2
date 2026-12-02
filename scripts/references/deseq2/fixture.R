@@ -22,12 +22,6 @@ rownames(full_design) <- rownames(col_data)
 rownames(reduced_design) <- rownames(col_data)
 fixed_dispersions <- c(0.10, 0.15, 0.05, 0.20)
 names(fixed_dispersions) <- rownames(counts)
-bioconductor_version <- if (requireNamespace("BiocManager", quietly = TRUE)) {
-  as.character(BiocManager::version())
-} else {
-  NA_character_
-}
-
 write_matrix_tsv(counts, "gene", file.path(data_dir, "counts.tsv"))
 write_tsv(
   data.frame(
@@ -47,7 +41,6 @@ write_tsv(
 metadata <- data.frame(
   key = c(
     "DESeq2_version",
-    "Bioconductor_version",
     "R_version",
     "platform",
     "reference_fixture",
@@ -73,7 +66,6 @@ metadata <- data.frame(
   ),
   value = c(
     as.character(utils::packageVersion("DESeq2")),
-    bioconductor_version,
     paste(R.version$major, R.version$minor, sep = "."),
     R.version$platform,
     "tiny_two_group_four_gene",

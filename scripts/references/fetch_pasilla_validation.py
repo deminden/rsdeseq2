@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the independently licensed Pasilla fixture for local validation."""
+"""Fetch the frozen, independently licensed Pasilla counts and design."""
 
 import hashlib
 import json
@@ -11,7 +11,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = Path('crates/rsdeseq2/tests/data/pasilla_holdout')
 ARCHIVE = 'https://raw.githubusercontent.com/deminden/rsdeseq2/f1c9e49f08b293b62dd0c8133ca9ad7e6655bbb6'
-DATA_FILES = ('counts.tsv', 'design.tsv', 'reference_lrt.tsv', 'reference_wald.tsv')
+DATA_FILES = ('counts.tsv', 'design.tsv')
 
 
 def main():

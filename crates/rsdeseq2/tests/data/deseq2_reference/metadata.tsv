@@ -1,8 +1,7 @@
 key	value
-DESeq2_version	1.52.0
-Bioconductor_version	3.23
-R_version	4.6.1
-platform	x86_64-conda-linux-gnu
+DESeq2_version	1.54.0
+R_version	4.6.2
+platform	aarch64-apple-darwin27.2.0
 reference_fixture	tiny_two_group_four_gene
 fixed_glm_reference_mode	DESeq2:::fitNbinomGLMs with supplied dispersions, default 1e-6 beta ridge, useQR=FALSE, useOptim=FALSE
 beta_prior_reference_mode	DESeq2:::estimateBetaPriorVar from supplied-dispersion MLE betas with weighted and quantile methods

@@ -117,9 +117,7 @@ testthat::test_that("dataset transforms retain DESeq2 parity on a large seeded f
     fixture$counts, fixture$colData, design = ~ condition
   )
 
-  # Measured on R 4.6.2 / DESeq2 1.52.0 after 6.3b: at most 1.3e-14 for the
-  # mean and parametric trends and 6.5e-10 for the locfit-based local trend;
-  # the bounds leave room for other platforms.
+  # The local trend allows a wider comparison bound for locfit.
   tolerances <- list(
     mean = c(full = 1e-8, fast = 1e-8, rlog = 1e-8),
     parametric = c(full = 1e-8, fast = 1e-8, rlog = 1e-8),
