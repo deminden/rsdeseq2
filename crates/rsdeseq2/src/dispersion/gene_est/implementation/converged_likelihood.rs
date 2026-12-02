@@ -73,6 +73,11 @@ pub(super) fn dispersion_likelihood_with_scale(
     let mut rounding = 0.0;
     let mut scale = 0.0;
     let mut count_cache = input.count_cache.map(std::cell::RefCell::borrow_mut);
+    if order == LikelihoodOrder::Score
+        && let Some(cache) = &mut count_cache
+    {
+        cache.prepare_score(shape);
+    }
     for (sample, (&count, &mu)) in input.counts.iter().zip(input.mu).enumerate() {
         validate_positive_mu(mu, sample)?;
         let weight = input.weights.map_or(1.0, |weights| weights[sample]);

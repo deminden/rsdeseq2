@@ -120,7 +120,7 @@ endpoint, evaluate that request with the scalar routine.
 
 Use the prefix for repeated positive counts up to 32. The solve
 selects it when the sum of those counts minus the largest is at
-least 64, so it avoids at least 64 recurrence steps each time it runs.
+least 64, so it avoids at least 64 recurrence steps at a new shape.
 Compute an upper bound on the absolute count-minus-mean differences
 for those samples. At shape at least twice that bound, with a finite
 shape-plus-mean denominator throughout, they all use the integral

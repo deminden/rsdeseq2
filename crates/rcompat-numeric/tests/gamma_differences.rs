@@ -1,9 +1,35 @@
 //! Independent high-precision reference cases for integer-offset differences.
 
-use rcompat_numeric::numeric::gamma_difference::{digamma_diff, ln_gamma_diff, trigamma_diff};
+use rcompat_numeric::numeric::gamma_difference::{
+    digamma_diff, digamma_integral_remainder, digamma_integral_remainders, ln_gamma_diff,
+    trigamma_diff,
+};
 
 fn from_hex(bits: &str) -> f64 {
     f64::from_bits(u64::from_str_radix(bits, 16).unwrap())
+}
+
+#[test]
+fn digamma_integral_prefix_matches_scalar_endpoints() {
+    let counts = [0, 1, 1, 7, 17, 32, 1, 50, 12, 32, 0];
+    for a in [
+        f64::NAN,
+        0.0,
+        f64::from_bits(1),
+        f64::MIN_POSITIVE,
+        1e-14,
+        0.67,
+        16.0,
+        1e12,
+        f64::MAX,
+    ] {
+        let expected = counts.map(|count| digamma_integral_remainder(a, count).to_bits());
+        assert!(
+            digamma_integral_remainders(a, counts)
+                .map(f64::to_bits)
+                .eq(expected)
+        );
+    }
 }
 
 #[test]

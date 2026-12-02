@@ -38,7 +38,7 @@ pub(super) fn maximize_dispersion(
     max_disp: f64,
     initial: f64,
 ) -> Result<DispersionSolution, DeseqError> {
-    let count_cache = super::count_cache::CountCache::for_solve(input.counts);
+    let count_cache = super::count_cache::CountCache::for_solve(input.counts, input.mu);
     let input = DispersionObjectiveInput {
         count_cache: count_cache.as_ref(),
         ..input

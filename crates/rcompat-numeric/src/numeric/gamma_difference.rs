@@ -51,6 +51,35 @@ pub fn digamma_integral_remainder(a: f64, y: u32) -> f64 {
     difference(a, y, GammaFamily::DigammaIntegral)
 }
 
+/// Evaluates digamma integral remainders for a sequence of counts.
+///
+/// Ascending counts through 32 share the compensated recurrence.
+/// Other requests use the scalar evaluation.
+pub fn digamma_integral_remainders(
+    a: f64,
+    counts: impl IntoIterator<Item = u32>,
+) -> impl Iterator<Item = f64> {
+    let valid_shape = a.is_finite() && a > 0.0;
+    let mut previous = 0;
+    let mut sum = RecurrenceSum::default();
+    let mut overflow = None;
+    counts.into_iter().map(move |count| {
+        if !valid_shape || count < previous || count > RECURRENCE_LIMIT {
+            return digamma_integral_remainder(a, count);
+        }
+        if overflow.is_none() {
+            for step in previous..count {
+                if let Err(failure) = sum.add(digamma_integral_term(a + f64::from(step)), 0.0) {
+                    overflow = Some(failure);
+                    break;
+                }
+            }
+        }
+        previous = count;
+        overflow.unwrap_or_else(|| sum.value())
+    })
+}
+
 /// Returns the integral of the squared reciprocal minus its discrete sum.
 pub fn trigamma_integral_remainder(a: f64, y: u32) -> f64 {
     difference(a, y, GammaFamily::TrigammaIntegral)
@@ -96,18 +125,51 @@ fn log1p_ratio(n: f64, a: f64, a_plus_n: f64) -> f64 {
     }
 }
 
+#[inline]
+fn digamma_integral_term(x: f64) -> f64 {
+    let inverse = x.recip();
+    if inverse.is_finite() {
+        log1pmx(inverse)
+    } else {
+        -inverse
+    }
+}
+
+#[derive(Default)]
+struct RecurrenceSum {
+    sum: f64,
+    residual: f64,
+}
+
+impl RecurrenceSum {
+    #[inline]
+    fn add(&mut self, term: f64, low: f64) -> Result<(), f64> {
+        if !term.is_finite() {
+            return Err(term);
+        }
+        let (next, remainder) = two_sum(self.sum, term);
+        if !next.is_finite() {
+            return Err(next);
+        }
+        self.sum = next;
+        self.residual += remainder + low;
+        Ok(())
+    }
+
+    #[inline]
+    fn value(&self) -> f64 {
+        self.sum + self.residual
+    }
+}
+
 fn recurrence(a: f64, y: u32, kind: GammaFamily) -> f64 {
-    let mut sum = 0.0;
-    let mut residual = 0.0;
+    let mut sum = RecurrenceSum::default();
     for k in 0..y {
         let k = f64::from(k);
         let (x, x_low) = two_sum(a, k);
         let (term, low) = match kind {
             GammaFamily::CenteredLogGamma => (log1p_ratio(k, a, x), 0.0),
-            GammaFamily::DigammaIntegral => {
-                let inv = x.recip();
-                (if inv.is_finite() { log1pmx(inv) } else { -inv }, 0.0)
-            }
+            GammaFamily::DigammaIntegral => (digamma_integral_term(x), 0.0),
             GammaFamily::TrigammaIntegral => {
                 let inv = x.recip();
                 (
@@ -121,17 +183,11 @@ fn recurrence(a: f64, y: u32, kind: GammaFamily) -> f64 {
             }
             _ => recurrence_term(x, x_low, kind),
         };
-        if !term.is_finite() {
-            return term;
+        if let Err(failure) = sum.add(term, low) {
+            return failure;
         }
-        let (next, remainder) = two_sum(sum, term);
-        if !next.is_finite() {
-            return next;
-        }
-        sum = next;
-        residual += remainder + low;
     }
-    let value = sum + residual;
+    let value = sum.value();
     if kind == GammaFamily::LogGamma && y > 1 && a < 1.0 && value.abs() < 4.0 {
         return small_shape_log_product(a, y);
     }
