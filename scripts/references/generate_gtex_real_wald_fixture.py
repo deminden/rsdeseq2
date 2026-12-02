@@ -164,7 +164,7 @@ def main() -> int:
     if args.counts_only:
         return 0
     if not args.rscript:
-        raise RuntimeError("Rscript not found; activate the DESeq2 R 4.6.1 environment or pass --rscript")
+        raise RuntimeError("Rscript not found. Activate the pinned DESeq2 1.54.0 environment or pass --rscript.")
     subprocess.run(
         [args.rscript, "--vanilla", str(ROOT / "scripts/references/generate_gtex_real_wald_reference.R"), str(FIXTURE_DIR)],
         check=True,

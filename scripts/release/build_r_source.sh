@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
-# Build the self-contained R source package (hardening 8.3).
+# Build the self-contained R source package.
 #
 # The Rust core is not committed under r-pkg/rsdeseq2/src/rust/vendor. This
 # script generates it from crates/, vendors the third-party crates with
 # `cargo vendor` so the package builds with `cargo build --offline` (as CRAN
-# and Bioconductor require), runs `R CMD build`, and removes the generated
-# trees again. Usage, from anywhere:
+# and Bioconductor require), runs `R CMD build`, and removes the
+# temporary registry vendor files. Usage, from anywhere:
 #   scripts/release/build_r_source.sh [output-directory]
 set -eu
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)

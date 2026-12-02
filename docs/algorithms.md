@@ -786,8 +786,8 @@ high-level native linear-mu dispersion pipeline rejects observation
 weights because DESeq2 switches away from `linearMu` when weights are present.
 
 The default Rust solver follows DESeq2's `useQR=TRUE` update by solving the
-augmented least-squares system. `IrlsSolver::NormalEquations` remains available
-for older fixed-dispersion `useQR=FALSE` references:
+augmented least-squares system. Fixed-dispersion fits with `useQR=FALSE`
+use `IrlsSolver::NormalEquations`.
 
 ```text
 A = [sqrt(W) X; sqrt(ridge)]

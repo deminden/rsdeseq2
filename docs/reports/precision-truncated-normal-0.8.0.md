@@ -24,9 +24,8 @@ error `0.15` places all representable posterior mass on `[-3,0]`.
 Its oracle posterior SD is `0.0006080781280583807` and the R ashr
 capture gives `0.0006100314077021023`, a relative error of `0.003212`.
 Both Portable modes agree with the oracle within one ULP for this
-particular SD. The plan's approximate SD of `0.000536` is reproduced
-by the separate positive interval `[2,100]` with the same observation
-and standard error. Its oracle SD is `0.0005356937882296428`.
+SD. The positive interval `[2,100]` with the same observation and
+standard error has an oracle SD of `0.0005356937882296428`.
 
 The truncated-normal prior test also conditions a normal prior with
 mean zero and SD one on `[2,100]`. Converged keeps finite probability

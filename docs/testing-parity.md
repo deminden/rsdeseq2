@@ -9,7 +9,7 @@ wrapped runs check interface equality.
 
 ### 0.8.0 validation
 
-The checks used revision `b40fab1`. The Windows PE replay used Rust
+The checks used revision `9001d9b`. The Windows PE replay used Rust
 1.96.0 and LLVM-MinGW 20261117. Each Portable golden replay checked
 one and four workers against the same manifests.
 

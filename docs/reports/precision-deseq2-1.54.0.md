@@ -240,9 +240,9 @@ combining the stages.
 ## Converged significance checks
 
 The eleven contrasts use the Converged covariance at the fitted means.
-The full secant-guided MAP replay used four workers on the M5 Mac.
-The compact and matched-input panels agreed bit for bit at one and
-four workers. [MAP refinement](precision-dispersion-0.8.0.md#map-refinement)
+The stage replay used four workers on an Apple M5 under Portable at
+revision `9001d9b`. The eleven result files agreed bit for bit at one
+and four workers. [Precision-mode replay](../benchmarks.md#both-precision-modes)
 The three-way scoreboard evaluates the oracle's covariance at its exact
 means, along with the recorded DESeq2 inputs for each model fit. The
 workflow gaps can include differences introduced at earlier stages.

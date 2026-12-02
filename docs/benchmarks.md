@@ -24,6 +24,22 @@ the hashes from the verified DESeq2 1.54.0 comparison.
 [Paired release timings](data/precision_0.8.0_release_timings.tsv)
 · [Numerical comparison](reports/precision-deseq2-1.54.0.md)
 
+### Both precision modes
+
+A release build of `9001d9b` ran both modes on the same eleven contrasts
+and Apple M5, using one alternating pair per contrast at each worker
+count. Wall time is the sum across contrasts. Peak RSS is the largest
+per-process measurement.
+
+| Workers | Compatible wall time | Converged wall time | Compatible peak RSS | Converged peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 1 worker | 33.99 s | 327.68 s | 225.64 MiB | 229.61 MiB |
+| 4 workers | 12.03 s | 121.48 s | 228.42 MiB | 230.00 MiB |
+
+Within each mode, all eleven result files matched bit for bit at both
+worker counts. The Compatible files also matched the release comparison
+above. [Paired precision-mode timings](data/precision_0.8.0_release_mode_timings.tsv)
+
 ## Full quantification
 
 Use the same counts, design, normalization, test, trend and filtering/replacement

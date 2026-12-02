@@ -11,7 +11,7 @@ candidate throughput is at least 2% higher than the baseline's over the same
 paired pass, and the candidate's result files are byte-identical to the
 baseline's (IDENTICAL tasks) unless `--allow-output-change` is given.
 
-The fixture root must hold the reviewed contrast bundle; its input/reference
+The fixture root must hold the reviewed contrast bundle. The count and design
 hashes are verified against docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv.
 This runner does not compare against DESeq2 or produce accepted R timings.
 """
@@ -159,7 +159,8 @@ def main() -> int:
                        accepted=gain >= REQUIRED_GAIN and (identical or args.allow_output_change))
     report = dict(platform=platform.platform(), machine=platform.machine(),
                   cpu_count=os.cpu_count(), threads=args.threads, repeats=args.repeats,
-                  precision=args.precision, baseline_precision=precision['baseline'] if args.baseline_binary else None,
+                  precision=args.precision,
+                  baseline_precision=precision['baseline'] if args.baseline_binary else None,
                   timing_scope='process startup, input parsing, full native Wald fit and result TSV output',
                   summary=summary, verdict=verdict)
     (args.output_dir / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
