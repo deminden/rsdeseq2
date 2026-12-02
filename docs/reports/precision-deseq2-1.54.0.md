@@ -1,6 +1,6 @@
 # DESeq2 1.54.0 compatibility measurements
 
-The current stable DESeq2 reference is 1.54.0 in Bioconductor 3.24.
+The Compatible reference is DESeq2 1.54.0 in Bioconductor 3.24.
 Its documented GLM fix converts the fallback starting coefficients
 to log2 when the IRLS coefficients are unusable. The Rust shared
 fallback now uses the same units. The change also affects the GLM means
@@ -19,22 +19,31 @@ adjusted p-value cutoffs of 0.05 and 0.1.
 · [Per-contrast errors](../data/precision_1.54.0_compatible.tsv)
 · [Significance checks](../data/precision_1.54.0_significance.tsv)
 
+Each maximum covers all eleven contrasts. The two versions can reach
+their maximum on different genes and contrasts.
+
 | Output | 0.7.0 maximum absolute error | Current maximum absolute error |
 | --- | ---: | ---: |
+| Base mean | 5.58794e-9 | 5.58794e-9 |
 | Gene-wise dispersion | 2.96029e-4 | 6.38670e-6 |
-| MAP dispersion | 4.20379e-4 | 1.19310e-4 |
-| Final dispersion | 2.96029e-4 | 1.19310e-4 |
+| Fitted trend dispersion | 2.85643e-6 | 3.23340e-7 |
+| MAP dispersion | 4.20364e-4 | 1.19310e-4 |
+| Final dispersion | 3.17315e-4 | 1.19310e-4 |
 | Log2 fold change | 1.73601e-3 | 4.96744e-6 |
-| Standard error | 2.834141476e-5 | 2.834141929e-5 |
+| Standard error | 6.18482e-5 | 2.83414e-5 |
 | Wald statistic | 1.24628e-3 | 1.95151e-4 |
 | p-value | 5.27747e-4 | 2.15981e-5 |
 | Adjusted p-value | 6.48398e-4 | 4.14658e-4 |
 
-Maximum standard-error accuracy was effectively unchanged. The largest
-error increased from `2.834141476e-5` to `2.834141929e-5`, a relative
-increase of `0.000016%`. The exact increase of `4.53e-12` still triggers
-the literal maximum-error gate. The largest error comes from
-`condition_blocked` and `ENSG00000198786.2`. A black-box tolerance sweep places DESeq2's trial-ten
+Every field passes the maximum-error gate against 0.7.0. The largest
+standard-error discrepancy fell by 54.2%. The 0.7.0 maximum came from
+`unblocked_random_rep02/ENSG00000167580.7` and the current maximum
+comes from `condition_blocked/ENSG00000198786.2`.
+[Baseline gate](../reproducibility.md#compare-compatible-with-070)
+
+Within `condition_blocked`, the maximum standard-error discrepancy
+increased by `2.10e-12` on the matched release builds. The worst gene is
+`ENSG00000198786.2` in both builds. A black-box tolerance sweep places DESeq2's trial-ten
 gain between `9.90e-7` and `9.91e-7`. Rust reconstructed a rounded gain of
 `1.0058e-6` at the corresponding trial even with the captured DESeq2
 inputs. Its integrated score gave `1.0002e-6`. A 75-digit evaluation of

@@ -25,10 +25,10 @@ one and four workers against the same manifests.
 | Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces |
 | Full fixed-dispersion Wald fit | The 56,200-gene comparison passed with maximum absolute fold-change error of 2.79 × 10⁻⁶ |
 
-The end-to-end Compatible comparisons use the current DESeq2 reference.
-The maximum standard-error discrepancy was effectively unchanged from
-0.7.0. The increase of 4.53 × 10⁻¹² is 0.000016% of the baseline maximum
-and triggers the literal maximum-error gate.
+The end-to-end Compatible comparisons against DESeq2 1.54.0 pass the
+0.7.0 maximum-error gate in every measured field across the eleven
+contrasts. There were zero adjusted p-value threshold crossings at
+0.05 and 0.1.
 [DESeq2 1.54.0 measurements](reports/precision-deseq2-1.54.0.md)
 
 The [release procedure](release.md#ci-and-artifact-binding) defines the

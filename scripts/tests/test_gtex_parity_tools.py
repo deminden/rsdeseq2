@@ -14,6 +14,7 @@ import scripts.validation.gtex_tables as parity
 import scripts.benchmarks.benchmark_gtex_native_wald as benchmark
 import scripts.references.generate_gtex_mode_contrasts as contrasts
 import scripts.references.generate_gtex_compact_fixture as compact
+from scripts.validation.check_compatible_baseline import field_maxima
 
 
 def write(path, rows, columns=('gene','value')):
@@ -79,6 +80,17 @@ class ParityIntegrityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):parity.verify_reference_hashes(path,actual)
         write(path,[('c','f','abc')],('contrast','file','sha256'))
         parity.verify_reference_hashes(path,actual)
+
+    def test_baseline_and_candidate_maxima_can_come_from_different_contrasts(self):
+        rows = [
+            dict(category="result", column="lfcSE", contrast="blocked",
+                 before_max_abs=2.8e-5, max_abs=2.9e-5),
+            dict(category="result", column="lfcSE", contrast="unblocked",
+                 before_max_abs=6.2e-5, max_abs=1.1e-5),
+        ]
+        self.assertEqual(list(field_maxima(rows)), [
+            (("result", "lfcSE"), rows[1], rows[0]),
+        ])
 
 
 class TimingIntegrityTests(unittest.TestCase):

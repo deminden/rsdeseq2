@@ -66,6 +66,25 @@ checking performance.
 [Current precision report](reports/precision-deseq2-1.54.0.md)
 · [Current reference manifest](data/gtex_deseq2_1.54.0_reference_sha256.tsv)
 
+### Compare Compatible with 0.7.0
+
+Export both binaries under Portable with `wald --disable-cooks-cutoff
+--disable-independent-filtering`. Save `results.tsv` and the
+`--fit-diagnostics-output` table `diagnostics.tsv` in a directory
+named for each contrast. Use the same frozen inputs for both builds.
+
+```sh
+python3 scripts/validation/check_compatible_baseline.py \
+  --fixture-root "$fixture" --baseline-root "$baseline" --candidate-root "$native" \
+  --output results/checks/compatible.tsv
+```
+
+Set `fixture` to the frozen contrast bundle and `baseline` and `native`
+to the roots of the two exports. The check verifies the input and reference
+hashes, requires matching gene coverage and missingness, and compares each
+field's maximum absolute error across all eleven contrasts. The TSV
+retains the per-contrast results.
+
 ### Capture precision stages
 
 Set `fixture` to the verified eleven-contrast directory. Capture the
