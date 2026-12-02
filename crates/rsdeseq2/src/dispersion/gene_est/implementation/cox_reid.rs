@@ -2,7 +2,7 @@ use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::matrix::{try_alloc_matrix, try_zero_matrix};
 use crate::numeric::math::ProfileMath;
-use rcompat_numeric::math::dense::matmul_to;
+use rcompat_numeric::math::dense::{lu_solve_in_place, matmul_to};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -672,8 +672,28 @@ fn cox_reid_column_subselection(
     Ok(selected)
 }
 
-pub(super) fn trace_product(left: &DenseMatrix, right: &DenseMatrix) -> Result<f64, DeseqError> {
-    matrix_trace(&matmul(left, right)?, "Cox-Reid trace product")
+#[inline(never)]
+fn wide_inverse_product(
+    mut crossproduct: DenseMatrix,
+    derivative: &DenseMatrix,
+    coefficients: usize,
+) -> Result<(DenseMatrix, DenseMatrix), DeseqError> {
+    let order = crossproduct.nrows();
+    let mut inverse = try_zero_matrix(order, order, "LU inverse")?;
+    inverse.fill_with_identity();
+    if !lu_solve_in_place(&mut crossproduct, inverse.as_mut_slice()) {
+        return Err(singular_crossproduct(coefficients));
+    }
+    matmul_to(&inverse, derivative, &mut crossproduct)?;
+    Ok((inverse, crossproduct))
+}
+
+fn singular_crossproduct(coefficients: usize) -> DeseqError {
+    DeseqError::InvalidDimensions {
+        context: "Cox-Reid weighted design inverse".to_string(),
+        expected: coefficients,
+        actual: 0,
+    }
 }
 
 fn matrix_trace(product: &DenseMatrix, context: &str) -> Result<f64, DeseqError> {
@@ -747,13 +767,6 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
         prepared,
     )?;
     let mut inverse = matrices.xtwx;
-    if !try_inverse_in_place(&mut inverse)? {
-        return Err(DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design inverse".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        });
-    }
     let d_xtwx = matrices
         .d_xtwx
         .ok_or_else(|| DeseqError::InvalidDimensions {
@@ -761,7 +774,16 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
             expected: design.n_coefficients(),
             actual: 0,
         })?;
-    Ok(-0.5 * trace_product(&inverse, &d_xtwx)? * alpha)
+    let product = if inverse.nrows() > 4 {
+        wide_inverse_product(inverse, &d_xtwx, design.n_coefficients())?.1
+    } else {
+        if !try_inverse_in_place(&mut inverse)? {
+            return Err(singular_crossproduct(design.n_coefficients()));
+        }
+        matmul(&inverse, &d_xtwx)?
+    };
+    let trace = matrix_trace(&product, "Cox-Reid trace product")?;
+    Ok(-0.5 * trace * alpha)
 }
 
 /// Second derivative of the Cox-Reid adjustment with respect to log alpha.
@@ -828,13 +850,6 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
         prepared,
     )?;
     let mut inverse = matrices.xtwx;
-    if !try_inverse_in_place(&mut inverse)? {
-        return Err(DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design inverse".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        });
-    }
     let d_xtwx = matrices
         .d_xtwx
         .ok_or_else(|| DeseqError::InvalidDimensions {
@@ -849,8 +864,16 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
             expected: design.n_coefficients(),
             actual: 0,
         })?;
-    let (second_trace, curvature_trace, first_trace) =
-        curvature_traces(&inverse, &d_xtwx, &d2_xtwx)?;
+    let (second_trace, curvature_trace, first_trace) = if inverse.nrows() > 4 {
+        let (inverse, product) = wide_inverse_product(inverse, &d_xtwx, design.n_coefficients())?;
+        curvature_traces(&inverse, &d_xtwx, &d2_xtwx, product)?
+    } else {
+        if !try_inverse_in_place(&mut inverse)? {
+            return Err(singular_crossproduct(design.n_coefficients()));
+        }
+        let product = matmul(&inverse, &d_xtwx)?;
+        curvature_traces(&inverse, &d_xtwx, &d2_xtwx, product)?
+    };
     let second_alpha = 0.5 * (second_trace - curvature_trace);
     let first_log_alpha = -0.5 * first_trace * alpha;
     checked_cox_reid_log_alpha_second_derivative(second_alpha, alpha, first_log_alpha)
@@ -860,8 +883,8 @@ fn curvature_traces(
     inverse: &DenseMatrix,
     derivative: &DenseMatrix,
     curvature: &DenseMatrix,
+    mut product: DenseMatrix,
 ) -> Result<(f64, f64, f64), DeseqError> {
-    let mut product = matmul(inverse, derivative)?;
     let mut intermediate = matmul(&product, inverse)?;
     let first_trace = matrix_trace(&product, "Cox-Reid trace product");
     matmul_to(&intermediate, derivative, &mut product)?;

@@ -127,12 +127,22 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
             let c = matmul(&b, derivative).unwrap();
             [
                 matrix_trace(&c, "Cox-Reid second trace product").unwrap(),
-                trace_product(inverse, curvature).unwrap(),
-                trace_product(inverse, derivative).unwrap(),
+                matrix_trace(
+                    &matmul(inverse, curvature).unwrap(),
+                    "Cox-Reid trace product",
+                )
+                .unwrap(),
+                matrix_trace(
+                    &matmul(inverse, derivative).unwrap(),
+                    "Cox-Reid trace product",
+                )
+                .unwrap(),
             ]
         });
-        let (actual, after) =
-            test_allocations::count(|| curvature_traces(inverse, derivative, curvature).unwrap());
+        let (actual, after) = test_allocations::count(|| {
+            let first = matmul(inverse, derivative).unwrap();
+            curvature_traces(inverse, derivative, curvature, first).unwrap()
+        });
         let (second, curvature, first) = actual;
         assert_eq!(
             expected.map(f64::to_bits),
@@ -140,6 +150,66 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
         );
         assert_eq!((before, after), (5, 2));
     }
+}
+
+#[test]
+fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
+    for order in [5, 6, 8, 9] {
+        let factors = DenseMatrix::try_from_fn(order, order, "pivoted crossproduct", |i, j| {
+            if i == (j + 1) % order {
+                12.0 + j as f64
+            } else {
+                (i as f64 - j as f64) / 17.0
+            }
+        })
+        .unwrap();
+        let mut baseline = factors.clone();
+        let mut baseline_curvature = factors.clone();
+        let derivative = factors.clone();
+        let curvature = factors.clone();
+        let ((expected_product, expected_curvature), before) = test_allocations::count(|| {
+            assert!(try_inverse_in_place(&mut baseline).unwrap());
+            assert!(try_inverse_in_place(&mut baseline_curvature).unwrap());
+            let first = matmul(&baseline_curvature, &derivative).unwrap();
+            (
+                matmul(&baseline, &derivative).unwrap(),
+                curvature_traces(&baseline_curvature, &derivative, &curvature, first).unwrap(),
+            )
+        });
+        let second_factors = factors.clone();
+        let ((actual_product, actual_curvature), after) = test_allocations::count(|| {
+            let (_, product) = wide_inverse_product(factors, &derivative, order).unwrap();
+            let (inverse, first) =
+                wide_inverse_product(second_factors, &derivative, order).unwrap();
+            let curvature = curvature_traces(&inverse, &derivative, &curvature, first).unwrap();
+            (product, curvature)
+        });
+        assert!(
+            expected_product
+                .as_slice()
+                .iter()
+                .map(|x| x.to_bits())
+                .eq(actual_product.as_slice().iter().map(|x| x.to_bits()))
+        );
+        assert_eq!(
+            [
+                expected_curvature.0,
+                expected_curvature.1,
+                expected_curvature.2
+            ]
+            .map(f64::to_bits),
+            [actual_curvature.0, actual_curvature.1, actual_curvature.2].map(f64::to_bits)
+        );
+        assert_eq!((before, after), (7, 3));
+    }
+
+    let singular = DenseMatrix::zeros(5, 5).unwrap();
+    let derivative = DenseMatrix::identity(5).unwrap();
+    assert!(matches!(
+        wide_inverse_product(singular, &derivative, 5),
+        Err(DeseqError::InvalidDimensions { context, expected: 5, actual: 0 })
+            if context == "Cox-Reid weighted design inverse"
+    ));
 }
 
 #[test]
