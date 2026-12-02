@@ -809,8 +809,8 @@ abs(dev - dev_old) / (abs(dev) + 0.1) < betaTol
 After IRLS, Rust applies the same row-routing predicate DESeq2 uses before its
 optim backup: non-finite beta rows, non-positive coefficient variances, and,
 when `IrlsOptions.use_optim` is enabled, non-converged rows are fallback
-candidates. Routed rows are refit with a mature pure-Rust L-BFGS-B port on the
-log2 coefficient scale, using the same `[-30, 30]` coefficient bounds,
+candidates. Routed rows are refit by `rcompat-lbfgsb` on the log2 coefficient
+scale, using the same `[-30, 30]` coefficient bounds,
 100-iteration default, five correction pairs, and normal-prior penalty shape as
 DESeq2's backup path. The primary candidate uses independently implemented
 R-compatible negative-binomial callback arithmetic, objective-only calls with
