@@ -58,7 +58,7 @@ fn converged_dispersion_selects_the_oracle_root_and_the_active_bound() {
         )
         .design(&design);
         let trace = line_search_dispersion(input).unwrap();
-        let estimate = estimate_dispersion(input).unwrap();
+        let estimate = estimate_dispersion(input, None).unwrap();
         assert_eq!(trace.dispersion.to_bits(), estimate.dispersion.to_bits());
         assert_eq!(trace.root_diagnostics, estimate.root_diagnostics);
         assert_eq!(trace.iter, estimate.iter + 2);

@@ -244,9 +244,13 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
         weight_threshold: 0.25,
         ..Default::default()
     };
-    let subset = prepare_weighted_cox_reid_subset(Some(&design), Some(&weights), options).unwrap();
+    let input = DispersionFitInput::new(&[], &[], 0.125, options, weights.len())
+        .design(&design)
+        .weights(&weights);
+    let mut scratch = CoxReidSubset::default();
+    let subset = prepare_weighted_cox_reid_subset(input, &mut scratch).unwrap();
     let prepared = CoxReidPreparation {
-        subset: Some(&subset),
+        subset: Some(subset),
         ..Default::default()
     };
     assert!(subset.samples.iter().eq([0, 1, 2]));
@@ -288,10 +292,15 @@ fn weighted_full_columns_use_the_shared_design_products() {
         weight_threshold: 0.25,
         ..Default::default()
     };
-    let select =
-        || prepare_weighted_cox_reid_subset(Some(&design), Some(&weights), options).unwrap();
-    let first = select();
-    let (second, allocations) = test_allocations::count(select);
+    let input = DispersionFitInput::new(&[], &[], 0.125, options, weights.len())
+        .design(&design)
+        .weights(&weights);
+    let mut first_scratch = CoxReidSubset::default();
+    let mut second_scratch = CoxReidSubset::default();
+    let first = prepare_weighted_cox_reid_subset(input, &mut first_scratch).unwrap();
+    let (second, allocations) = test_allocations::count(|| {
+        prepare_weighted_cox_reid_subset(input, &mut second_scratch).unwrap()
+    });
     assert_eq!(allocations, 0);
     assert!(second.samples.iter().eq([0, 1, 4]));
     assert_eq!(second.columns.capacity(), 0);
@@ -315,7 +324,7 @@ fn weighted_full_columns_use_the_shared_design_products() {
     };
     let baseline = assemble(CoxReidPreparation::default());
     let prepared = assemble(CoxReidPreparation {
-        subset: Some(&second),
+        subset: Some(second),
         ..Default::default()
     });
     assert_same_crossproducts(baseline, prepared);
@@ -328,16 +337,81 @@ fn weighted_sample_mask_and_vector_preserve_threshold_order() {
     weights[7] = 0.25;
     weights[63] = 0.8;
     weights[64] = 1.0;
-    let (mask, allocations) = test_allocations::count(|| CoxReidSamples::new(&weights[..64], 0.25));
+    let mut samples = CoxReidSamples::default();
+    let ((), allocations) = test_allocations::count(|| samples.select(&weights[..64], 0.25));
     assert_eq!(allocations, 0);
-    let mut mask = mask.iter();
+    let mut mask = samples.iter();
     assert_eq!(mask.len(), 2);
     assert_eq!(mask.next(), Some(1));
     assert_eq!(mask.len(), 1);
     assert!(mask.eq([63]));
 
-    let samples = CoxReidSamples::new(&weights, 0.25);
+    samples.select(&weights, 0.25);
     let kept = samples.iter();
     assert_eq!(kept.len(), 3);
     assert!(kept.eq([1, 63, 64]));
+}
+
+#[test]
+fn large_weighted_subset_reuses_buffers_across_different_genes() {
+    let weights = [0.8; 65];
+    let means = [10.0; 65];
+    let mut dropped = weights;
+    dropped[64] = 0.25;
+    let mut changed = weights;
+    changed[0] = 0.0;
+    changed[64] = 0.0;
+    let design = DesignMatrix::from_row_major(
+        weights.len(),
+        2,
+        (0..weights.len())
+            .flat_map(|sample| [1.0, f64::from(sample == 64)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    let options = GeneWiseDispersionOptions {
+        use_cox_reid: true,
+        weight_threshold: 0.25,
+        ..Default::default()
+    };
+    let input = DispersionFitInput::new(&[], &means, 0.125, options, weights.len()).design(&design);
+    let mut scratch = CoxReidSubset::default();
+    prepare_weighted_cox_reid_subset(input.weights(&weights), &mut scratch).unwrap();
+    prepare_weighted_cox_reid_subset(input.weights(&dropped), &mut scratch).unwrap();
+
+    for (row, keeps_all_columns) in [(&weights, true), (&changed, false), (&dropped, false)] {
+        let cold_selection = || {
+            let mut local = CoxReidSubset::default();
+            prepare_weighted_cox_reid_subset(input.weights(row), &mut local).unwrap();
+            local
+        };
+        let (_, before) = test_allocations::count(cold_selection);
+        let (subset, after) = test_allocations::count(|| {
+            prepare_weighted_cox_reid_subset(input.weights(row), &mut scratch).unwrap()
+        });
+        assert!(before >= if keeps_all_columns { 1 } else { 3 });
+        assert_eq!(after, 0);
+        assert_eq!(subset.products.is_some(), keeps_all_columns);
+        assert!(subset.samples.iter().eq(retained_samples(row, 0.25)));
+        let assemble = |preparation| {
+            cox_reid_weighted_design_matrices_prepared(
+                &design,
+                &means,
+                0.125,
+                Some(row),
+                options.weight_threshold,
+                CoxReidMatrixOrder::SecondDerivative,
+                preparation,
+            )
+            .unwrap()
+        };
+        assert_same_crossproducts(
+            assemble(CoxReidPreparation::default()),
+            assemble(CoxReidPreparation {
+                subset: Some(subset),
+                ..Default::default()
+            }),
+        );
+    }
 }

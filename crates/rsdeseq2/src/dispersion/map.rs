@@ -1,7 +1,8 @@
 use crate::design::DesignMatrix;
 use crate::dispersion::gene_est::{
-    DispersionFitInput, DispersionPrior, DispersionRootDiagnostics, GeneWiseDispersionFitMethod,
-    GeneWiseDispersionOptions, estimate_dispersion, grid_search_dispersion,
+    CoxReidSubset, DispersionFitInput, DispersionPrior, DispersionRootDiagnostics,
+    GeneWiseDispersionFitMethod, GeneWiseDispersionOptions, estimate_dispersion,
+    grid_search_dispersion_with_scratch, map_dispersion_rows, reuse_cox_reid_subset,
 };
 use crate::errors::{DeseqError, invalid_dimensions, validate_matrix_shape};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
@@ -150,7 +151,9 @@ pub fn estimate_map_dispersions(
 
     // Genes are independent; fit them in parallel and assign in gene order so
     // the lowest failing gene's error is the one reported.
-    let fit_gene = |gene: usize| -> Result<Option<GeneMap>, DeseqError> {
+    let fit_gene = |mut scratch: Option<&mut CoxReidSubset>,
+                    gene: usize|
+     -> Result<Option<GeneMap>, DeseqError> {
         if input.all_zero[gene] {
             return Ok(None);
         }
@@ -176,17 +179,20 @@ pub fn estimate_map_dispersions(
         }
         // Without Cox-Reid the line search gets no design; the grid fallback
         // always gets one, as in DESeq2's estimateDispersionsMAP.
-        let line_search = estimate_dispersion(if options.use_cox_reid {
-            fit_input.design(input.design)
-        } else {
-            fit_input
-        })?;
+        let line_search = estimate_dispersion(
+            if options.use_cox_reid {
+                fit_input.design(input.design)
+            } else {
+                fit_input
+            },
+            scratch.as_deref_mut(),
+        )?;
         let line_converged =
             line_search.root_diagnostics.is_some() || line_search.iter < options.maxit;
         let map_value = if line_converged {
             line_search.dispersion
         } else {
-            grid_search_dispersion(fit_input.design(input.design))?.0
+            grid_search_dispersion_with_scratch(fit_input.design(input.design), scratch)?.0
         };
         if !map_value.is_finite() || map_value <= 0.0 {
             return Err(DeseqError::InvalidDispersion {
@@ -210,10 +216,16 @@ pub fn estimate_map_dispersions(
             root_diagnostics: line_search.root_diagnostics,
         }))
     };
-    let fits = (0..input.counts.n_genes())
-        .into_par_iter()
-        .map(fit_gene)
-        .collect::<Vec<_>>();
+    let fits = map_dispersion_rows(
+        (0..input.counts.n_genes()).into_par_iter(),
+        reuse_cox_reid_subset(
+            input.counts.n_samples(),
+            input.observation_weights.is_some(),
+            options.use_cox_reid,
+        ),
+        fit_gene,
+    )
+    .collect::<Vec<_>>();
     for (gene, fit) in fits.into_iter().enumerate() {
         let Some(fit) = fit? else {
             continue;

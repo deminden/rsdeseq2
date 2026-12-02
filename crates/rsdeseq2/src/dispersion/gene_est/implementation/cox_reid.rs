@@ -17,35 +17,30 @@ pub(super) struct CoxReidPreparation<'a> {
     pub(super) subset: Option<&'a CoxReidSubset>,
 }
 
-pub(super) struct CoxReidSubset {
+#[derive(Default)]
+pub(crate) struct CoxReidSubset {
     samples: CoxReidSamples,
     columns: Vec<usize>,
     products: Option<Arc<PreparedCoxReidDesign>>,
     active_columns: RefCell<Vec<(usize, f64)>>,
 }
 
+#[derive(Default)]
 struct CoxReidSamples {
     mask: u64,
     indices: Vec<usize>,
 }
 
 impl CoxReidSamples {
-    fn new(weights: &[f64], threshold: f64) -> Self {
+    fn select(&mut self, weights: &[f64], threshold: f64) {
+        self.mask = 0;
+        self.indices.clear();
         if weights.len() > u64::BITS as usize {
-            return Self {
-                mask: 0,
-                indices: cox_reid_sample_indices(Some(weights), weights.len(), threshold),
-            };
+            self.indices.extend(retained_samples(weights, threshold));
+            return;
         }
-        let mut mask = 0;
-        for (sample, &weight) in weights.iter().enumerate() {
-            if weight > threshold {
-                mask |= 1u64 << sample;
-            }
-        }
-        Self {
-            mask,
-            indices: Vec::new(),
+        for sample in retained_samples(weights, threshold) {
+            self.mask |= 1u64 << sample;
         }
     }
 
@@ -85,38 +80,65 @@ impl Iterator for CoxReidSampleIter<'_> {
 
 impl ExactSizeIterator for CoxReidSampleIter<'_> {}
 
-pub(super) fn prepare_weighted_cox_reid_subset(
-    design: Option<&DesignMatrix>,
-    weights: Option<&[f64]>,
-    options: GeneWiseDispersionOptions,
-) -> Option<CoxReidSubset> {
+pub(super) fn prepare_weighted_cox_reid_subset<'a>(
+    input: DispersionFitInput<'_>,
+    scratch: &'a mut CoxReidSubset,
+) -> Option<&'a CoxReidSubset> {
+    let options = input.options;
     if !options.use_cox_reid {
         return None;
     }
-    let design = design?;
-    let weights = weights?;
+    let design = input.design?;
+    let weights = input.weights?;
     validate_observation_weight_slice(Some(weights), design.n_samples(), "Cox-Reid weights")
         .ok()?;
-    let samples = CoxReidSamples::new(weights, options.weight_threshold);
-    let columns = cox_reid_column_subselection(design, samples.iter()).ok()?;
-    let products = if columns.is_none() {
+    scratch.samples.select(weights, options.weight_threshold);
+    scratch.products = None;
+    let all_columns =
+        select_cox_reid_columns(&mut scratch.columns, design, scratch.samples.iter()).ok()?;
+    scratch.products = if all_columns {
         design.cached_cox_products(|| prepare_cox_reid_products(design))
     } else {
         None
     };
-    let (columns, active_columns) = if products.is_some() {
-        (Vec::new(), Vec::new())
+    let active = scratch.active_columns.get_mut();
+    active.clear();
+    if scratch.products.is_none() {
+        if all_columns {
+            scratch.columns.extend(0..design.n_coefficients());
+        }
+        if active.capacity() < scratch.columns.len() {
+            *active = try_alloc_matrix(scratch.columns.len(), 1, "Cox-Reid active columns").ok()?;
+        }
+    }
+    Some(scratch)
+}
+
+pub(crate) fn map_dispersion_rows<I, T>(
+    rows: I,
+    reuse_subset: bool,
+    fit: impl Fn(Option<&mut CoxReidSubset>, I::Item) -> T + Sync + Send,
+) -> impl IndexedParallelIterator<Item = T>
+where
+    I: IndexedParallelIterator,
+    T: Send,
+{
+    use rayon::iter::Either;
+    if reuse_subset {
+        Either::Left(rows.map_init(CoxReidSubset::default, move |subset, row| {
+            fit(Some(subset), row)
+        }))
     } else {
-        let columns = columns.unwrap_or_else(|| (0..design.n_coefficients()).collect());
-        let active = try_alloc_matrix(columns.len(), 1, "Cox-Reid active columns").ok()?;
-        (columns, active)
-    };
-    Some(CoxReidSubset {
-        samples,
-        columns,
-        products,
-        active_columns: RefCell::new(active_columns),
-    })
+        Either::Right(rows.map(move |row| fit(None, row)))
+    }
+}
+
+pub(crate) fn reuse_cox_reid_subset(
+    n_samples: usize,
+    has_observation_weights: bool,
+    use_cox_reid: bool,
+) -> bool {
+    n_samples > u64::BITS as usize && has_observation_weights && use_cox_reid
 }
 
 pub(super) fn prepare_unweighted_cox_reid_design(
@@ -465,11 +487,16 @@ pub(super) fn cox_reid_design_matrices_impl<
         );
     }
     let selected_samples = cox_reid_sample_indices(weights, mu.len(), weight_threshold);
-    let selected_columns = match weights {
-        Some(_) => cox_reid_column_subselection(design, selected_samples.iter().copied())?
-            .unwrap_or_else(|| (0..design.n_coefficients()).collect()),
-        None => (0..design.n_coefficients()).collect(),
-    };
+    let mut selected_columns = Vec::new();
+    if weights.is_none()
+        || select_cox_reid_columns(
+            &mut selected_columns,
+            design,
+            selected_samples.iter().copied(),
+        )?
+    {
+        selected_columns.extend(0..design.n_coefficients());
+    }
     let mut active_columns = Vec::new();
     cox_reid_selected_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
         design,
@@ -633,21 +660,26 @@ pub(super) fn cox_reid_sample_indices(
     weight_threshold: f64,
 ) -> Vec<usize> {
     match weights {
-        Some(weights) => weights
-            .iter()
-            .copied()
-            .enumerate()
-            .filter_map(|(sample, weight)| (weight > weight_threshold).then_some(sample))
-            .collect(),
+        Some(weights) => retained_samples(weights, weight_threshold).collect(),
         None => (0..n_samples).collect(),
     }
 }
 
-fn cox_reid_column_subselection(
+fn retained_samples(weights: &[f64], threshold: f64) -> impl Iterator<Item = usize> + '_ {
+    weights
+        .iter()
+        .copied()
+        .enumerate()
+        .filter_map(move |(sample, weight)| (weight > threshold).then_some(sample))
+}
+
+fn select_cox_reid_columns(
+    selected: &mut Vec<usize>,
     design: &DesignMatrix,
     selected_samples: impl Iterator<Item = usize> + Clone,
-) -> Result<Option<Vec<usize>>, DeseqError> {
-    let mut selected: Option<Vec<usize>> = None;
+) -> Result<bool, DeseqError> {
+    selected.clear();
+    let mut all_columns = true;
     for column in 0..design.n_coefficients() {
         let mut sum_abs = 0.0;
         for sample in selected_samples.clone() {
@@ -659,17 +691,19 @@ fn cox_reid_column_subselection(
             )?;
         }
         if sum_abs > 0.0 {
-            if let Some(selected) = &mut selected {
+            if !all_columns {
                 selected.push(column);
             }
-        } else if selected.is_none() {
-            let mut retained =
-                try_alloc_matrix(design.n_coefficients(), 1, "Cox-Reid selected columns")?;
-            retained.extend(0..column);
-            selected = Some(retained);
+        } else if all_columns {
+            if selected.capacity() < design.n_coefficients() {
+                *selected =
+                    try_alloc_matrix(design.n_coefficients(), 1, "Cox-Reid selected columns")?;
+            }
+            selected.extend(0..column);
+            all_columns = false;
         }
     }
-    Ok(selected)
+    Ok(all_columns)
 }
 
 #[inline(never)]

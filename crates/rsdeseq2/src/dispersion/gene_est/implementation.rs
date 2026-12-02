@@ -25,6 +25,7 @@ pub use fit::*;
 mod compatible;
 mod grid;
 pub use grid::grid_search_dispersion;
+pub(crate) use grid::grid_search_dispersion_with_scratch;
 mod root;
 
 // Negative-binomial likelihood kernels and derivatives.

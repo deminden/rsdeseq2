@@ -7,6 +7,13 @@ use crate::numeric::math::ProfileMath;
 /// (`fitDispGridWrapper`); returns the dispersion and the number of
 /// objective evaluations.
 pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usize), DeseqError> {
+    grid_search_dispersion_with_scratch(input, None)
+}
+
+pub(crate) fn grid_search_dispersion_with_scratch(
+    input: DispersionFitInput<'_>,
+    scratch: Option<&mut CoxReidSubset>,
+) -> Result<(f64, usize), DeseqError> {
     let counts = input.counts;
     let mu = input.mu;
     let design = input.design;
@@ -34,7 +41,8 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
     let max_disp = max_dispersion(options, n_samples);
     validate_dispersion_bounds(options.min_disp, max_disp)?;
     let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
-    let subset = prepare_weighted_cox_reid_subset(design, weights, options);
+    let mut local = CoxReidSubset::default();
+    let subset = prepare_weighted_cox_reid_subset(input, scratch.unwrap_or(&mut local));
     let objective = DispersionObjectiveInput {
         precision: options.precision,
         counts,
@@ -46,7 +54,7 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
         weight_threshold: options.weight_threshold,
         prepared_cox: CoxReidPreparation {
             products: products.as_deref(),
-            subset: subset.as_ref(),
+            subset,
         },
         count_cache: None,
     };

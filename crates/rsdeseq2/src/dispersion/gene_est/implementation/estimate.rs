@@ -241,42 +241,49 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
             &irls_means
         };
 
-        let updates = fit_genes
-            .par_iter()
-            .copied()
-            .enumerate()
-            .map(
-                |(compact_row, gene)| -> Result<
-                    (usize, Vec<f64>, GeneDispersionFitDiagnostics),
-                    DeseqError,
-                > {
-                    let mean_row = if linear_means.is_some() { gene } else { compact_row };
-                    let fit_mu_raw = fit_mu.row(mean_row)?;
-                    let fit_mu = fit_mu_raw
-                        .iter()
-                        .copied()
-                        .map(|value| value.max(options.min_mu))
-                        .collect::<Vec<_>>();
-                        // The reference refits pair active count and mean rows with
-                        // weights at the same compact position in the original sequence
-                        // of nonzero genes.
-                    let weight_row = input
-                        .observation_weights
-                        .map(|weights| weights.row(fitting_gene_order[compact_row]))
-                        .transpose()?;
-                    let diagnostics = fit_dispersion_for_gene_detailed_with_weights(
-                        input.counts.row(gene)?,
-                        &fit_mu,
-                        input.design,
-                        alpha_hat[gene],
+        let updates = map_dispersion_rows(
+            fit_genes.par_iter().copied().enumerate(),
+            reuse_cox_reid_subset(
+                input.counts.n_samples(),
+                input.observation_weights.is_some(),
+                options.use_cox_reid,
+            ),
+            |scratch, (compact_row, gene)| {
+                let mean_row = if linear_means.is_some() {
+                    gene
+                } else {
+                    compact_row
+                };
+                let fit_mu_raw = fit_mu.row(mean_row)?;
+                let fit_mu = fit_mu_raw
+                    .iter()
+                    .copied()
+                    .map(|value| value.max(options.min_mu))
+                    .collect::<Vec<_>>();
+                // The reference refits pair active count and mean rows with
+                // weights at the same compact position in the original sequence
+                // of nonzero genes.
+                let weight_row = input
+                    .observation_weights
+                    .map(|weights| weights.row(fitting_gene_order[compact_row]))
+                    .transpose()?;
+                let diagnostics = fit_dispersion_for_gene_with_scratch(
+                    DispersionFitInput {
+                        counts: input.counts.row(gene)?,
+                        mu: &fit_mu,
+                        design: Some(input.design),
+                        initial_dispersion: alpha_hat[gene],
                         options,
-                        input.counts.n_samples(),
-                        weight_row,
-                    )?;
-                    Ok((gene, fit_mu, diagnostics))
-                },
-            )
-            .collect::<Result<Vec<_>, DeseqError>>()?;
+                        n_samples: input.counts.n_samples(),
+                        prior: None,
+                        weights: weight_row,
+                    },
+                    scratch,
+                )?;
+                Ok((gene, fit_mu, diagnostics))
+            },
+        )
+        .collect::<Result<Vec<_>, DeseqError>>()?;
 
         for (gene, fit_mu, diagnostics) in updates {
             let start = gene * input.counts.n_samples();
@@ -402,9 +409,14 @@ fn finalize_gene_wise_dispersions(
     iterations: &[usize],
     dispersions: &mut [f64],
 ) -> Result<Vec<bool>, DeseqError> {
-    let final_rows = (0..input.counts.n_genes())
-        .into_par_iter()
-        .map(|gene| -> Result<(usize, f64, bool), DeseqError> {
+    let final_rows = map_dispersion_rows(
+        (0..input.counts.n_genes()).into_par_iter(),
+        reuse_cox_reid_subset(
+            input.counts.n_samples(),
+            input.observation_weights.is_some(),
+            options.use_cox_reid,
+        ),
+        |scratch, gene| -> Result<(usize, f64, bool), DeseqError> {
             if input.all_zero[gene] {
                 return Ok((gene, f64::NAN, false));
             }
@@ -418,21 +430,25 @@ fn finalize_gene_wise_dispersions(
                     .observation_weights
                     .map(|weights| weights.row(gene))
                     .transpose()?;
-                estimate = grid_search_dispersion(DispersionFitInput {
-                    counts: input.counts.row(gene)?,
-                    mu,
-                    design: Some(input.design),
-                    initial_dispersion: estimate,
-                    options,
-                    n_samples: input.counts.n_samples(),
-                    prior: None,
-                    weights: weight_row,
-                })?
+                estimate = grid_search_dispersion_with_scratch(
+                    DispersionFitInput {
+                        counts: input.counts.row(gene)?,
+                        mu,
+                        design: Some(input.design),
+                        initial_dispersion: estimate,
+                        options,
+                        n_samples: input.counts.n_samples(),
+                        prior: None,
+                        weights: weight_row,
+                    },
+                    scratch,
+                )?
                 .0;
             }
             Ok((gene, estimate.clamp(options.min_disp, max_disp), converged))
-        })
-        .collect::<Result<Vec<_>, DeseqError>>()?;
+        },
+    )
+    .collect::<Result<Vec<_>, DeseqError>>()?;
 
     let mut converged = vec![false; input.counts.n_genes()];
     for (gene, estimate, row_converged) in final_rows {
