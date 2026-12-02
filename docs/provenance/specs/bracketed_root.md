@@ -69,9 +69,11 @@ Use the proposal when the gene-wise estimate lies strictly within the
 dispersion bounds, the mixing fraction is strictly between zero and one,
 and the proposed log dispersion is strictly inside the crossing. It
 must be closer than the midpoint to the secant crossing of the MAP
-score. Retain the midpoint for other cases. Keep the global grid scan,
-objective comparison, and rounding bounds. Keep the reported starting
-dispersion and the Compatible search independent of the trial hint.
+score. Retain the midpoint for other cases, including when both input
+estimates coincide or only the trend is available. Keep the global grid
+scan, objective comparison, and rounding bounds. Keep the reported MAP
+starting dispersion and the Compatible search independent of the trial
+hint.
 
 Verify route identity and the `1e-12` relative bound on the matched-input
 oracle panel. Compare the distribution of score evaluations and paired
