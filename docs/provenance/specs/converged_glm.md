@@ -38,6 +38,12 @@ local residual correction for the smooth score. Accumulate
 the row predictor and score with two binary64 words, using error-free sums
 and fused products. Reduce the exponent with a two-word representation of
 `log(2)` and sum the Taylor series on an interval of width `log(2)`.
+Evaluate the degree-24 Taylor polynomial in descending degree order.
+For degree `j`, store the rounded binary64 value of the exact rational
+`1/j!` and the rounded residual after subtracting that value from the
+rational. This gives the same polynomial as the nested Taylor divisions
+using two-word multiply and add operations. The exact truncation error
+on the reduced interval is bounded by `exp(abs(r)) abs(r)^25 / 25!`.
 The analytic slope is the observed negative-binomial information.
 Use the two-word scale factor for predictors, score, curvature and ridge
 when the starting coefficients are expressed in log2 units. Solve for a correction
