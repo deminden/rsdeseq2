@@ -44,13 +44,6 @@ the score and bound without evaluating curvature. The scalar solver
 accepts that trial using the score alone. Other trials still evaluate
 curvature for the safeguarded Newton proposal.
 
-For a Converged MAP fit, take the midpoint of the log gene-wise
-estimate and the prior's log trend as the first refinement trial
-when it lies strictly inside the sign-changing bracket. Otherwise
-start at the bracket midpoint. The grid scan and root comparison
-still cover the full dispersion interval. Keep the existing
-reported MAP initialization and Compatible stopping rules.
-
 The Converged path retains the maximizing candidate. The existing
 Compatible checks for a small objective change and a grid fallback
 belong to its stopping and recovery policy. Exact and approximate
