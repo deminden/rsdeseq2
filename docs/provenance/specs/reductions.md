@@ -265,3 +265,17 @@ Test positive subnormal and very large means and offsets, nonfinite log
 offsets, and an overflowing scaled residual followed by a later invalid
 input. Compare bitwise outputs and paired compact timings in both
 precision modes.
+
+## Gene-wise fitted mean storage
+
+The active gene indices are ascending and unique. Split the output
+mean matrix into disjoint mutable rows for those indices before
+dispatching the fits. Leave inactive rows and their previous values
+intact. Each fit writes the existing pointwise mean floor into its
+assigned row and lends that row to the dispersion optimizer. Rejoin
+only the fit diagnostics in active gene order. A failure still
+reports the first failing active gene and discards the partial fit.
+
+Check sparse rows across successive selections and count heap
+allocations for the row-selection and fill path. Require exact outputs
+and no measurable slowdown in paired compact runs.
