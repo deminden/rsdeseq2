@@ -7,8 +7,7 @@ use std::cell::RefCell;
 
 #[cfg(test)]
 mod tests;
-// Fixed design products for the unweighted optimizer path. Products are
-// checked at their original evaluation point, after the mean/weight checks.
+// Fixed design products for the unweighted optimizer path.
 type PreparedCoxReidDesign = crate::design::SharedDesignProducts;
 
 #[derive(Clone, Copy, Default)]
@@ -207,7 +206,7 @@ impl CoxReidDesignMatrices {
     }
 
     #[inline]
-    fn add_product(
+    fn add_product<const CHECKED: bool>(
         &mut self,
         left_idx: usize,
         right_idx: usize,
@@ -220,33 +219,54 @@ impl CoxReidDesignMatrices {
             d_xtwx,
             d2_xtwx,
         } = self;
-        checked_matrix_add_assign(
+        let add = |sum: &mut f64, weight, context: &str| {
+            if CHECKED {
+                let term =
+                    checked::try_mul(x_product, weight).nonfinite_at(context, Some(sample))?;
+                checked_matrix_add_assign(sum, term, sample, context)
+            } else {
+                *sum += x_product * weight;
+                Ok(())
+            }
+        };
+        add(
             &mut xtwx[(left_idx, right_idx)],
-            checked::try_mul(x_product, weight_terms.weight)
-                .nonfinite_at("Cox-Reid weighted design xtwx", Some(sample))?,
-            sample,
+            weight_terms.weight,
             "Cox-Reid weighted design xtwx",
         )?;
 
         if let Some(d_xtwx) = d_xtwx {
-            checked_matrix_add_assign(
+            add(
                 &mut d_xtwx[(left_idx, right_idx)],
-                checked::try_mul(x_product, weight_terms.d_weight)
-                    .nonfinite_at("Cox-Reid weighted design derivative", Some(sample))?,
-                sample,
+                weight_terms.d_weight,
                 "Cox-Reid weighted design derivative",
             )?;
         }
         if let Some(d2_xtwx) = d2_xtwx {
-            checked_matrix_add_assign(
+            add(
                 &mut d2_xtwx[(left_idx, right_idx)],
-                checked::try_mul(x_product, weight_terms.d2_weight)
-                    .nonfinite_at("Cox-Reid weighted design second derivative", Some(sample))?,
-                sample,
+                weight_terms.d2_weight,
                 "Cox-Reid weighted design second derivative",
             )?;
         }
         Ok(())
+    }
+
+    fn all_finite(&self) -> bool {
+        std::iter::once(&self.xtwx)
+            .chain(&self.d_xtwx)
+            .chain(&self.d2_xtwx)
+            .flat_map(DenseMatrix::as_slice)
+            .all(|value| value.is_finite())
+    }
+
+    fn clear(&mut self) {
+        for matrix in std::iter::once(&mut self.xtwx)
+            .chain(&mut self.d_xtwx)
+            .chain(&mut self.d2_xtwx)
+        {
+            matrix.as_mut_slice().fill(0.0);
+        }
     }
 
     fn fill_lower_triangle(&mut self) {
@@ -417,7 +437,13 @@ fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVA
             for (right_idx, right_value) in active_columns.iter().copied().skip(left_pos) {
                 let x_product = checked::try_mul(left_value, right_value)
                     .nonfinite_at("Cox-Reid weighted design product", Some(sample))?;
-                matrices.add_product(left_idx, right_idx, x_product, &weight_terms, sample)?;
+                matrices.add_product::<true>(
+                    left_idx,
+                    right_idx,
+                    x_product,
+                    &weight_terms,
+                    sample,
+                )?;
             }
         }
     }
@@ -444,6 +470,42 @@ pub(super) fn cox_reid_prepared_design_matrices<
         });
     }
     let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
+    let defer_checks = alpha >= 1e-100;
+    if !defer_checks
+        || accumulate_prepared_design::<DERIVATIVE, SECOND_DERIVATIVE, false>(
+            &mut matrices,
+            mu,
+            alpha,
+            prepared,
+        )
+        .is_err()
+        || !matrices.all_finite()
+    {
+        // Replay in sample order to preserve the first failing operation.
+        if defer_checks {
+            matrices.clear();
+        }
+        accumulate_prepared_design::<DERIVATIVE, SECOND_DERIVATIVE, true>(
+            &mut matrices,
+            mu,
+            alpha,
+            prepared,
+        )?;
+    }
+    matrices.fill_lower_triangle();
+    Ok(matrices)
+}
+
+fn accumulate_prepared_design<
+    const DERIVATIVE: bool,
+    const SECOND_DERIVATIVE: bool,
+    const CHECKED: bool,
+>(
+    matrices: &mut CoxReidDesignMatrices,
+    mu: &[f64],
+    alpha: f64,
+    prepared: &PreparedCoxReidDesign,
+) -> Result<(), DeseqError> {
     for (sample, &mu) in mu.iter().enumerate() {
         validate_positive_mu(mu, sample)?;
         let products = &prepared.products[prepared.offsets[sample]..prepared.offsets[sample + 1]];
@@ -453,18 +515,23 @@ pub(super) fn cox_reid_prepared_design_matrices<
         let weight_terms =
             cox_reid_weight_terms_for_order::<DERIVATIVE, SECOND_DERIVATIVE>(mu, alpha, sample)?;
         for &(left_idx, right_idx, x_product) in products {
-            if !x_product.is_finite() {
+            if CHECKED && !x_product.is_finite() {
                 return Err(DeseqError::NonFiniteValue {
                     context: "Cox-Reid weighted design product".to_string(),
                     index: Some(sample),
                     value: x_product,
                 });
             }
-            matrices.add_product(left_idx, right_idx, x_product, &weight_terms, sample)?;
+            matrices.add_product::<CHECKED>(
+                left_idx,
+                right_idx,
+                x_product,
+                &weight_terms,
+                sample,
+            )?;
         }
     }
-    matrices.fill_lower_triangle();
-    Ok(matrices)
+    Ok(())
 }
 
 pub(super) fn cox_reid_sample_indices(

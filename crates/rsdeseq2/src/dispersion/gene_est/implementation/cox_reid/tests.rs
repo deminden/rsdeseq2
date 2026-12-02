@@ -2,6 +2,99 @@ use super::*;
 use crate::test_allocations;
 
 #[test]
+fn prepared_crossproducts_match_checked_sample_order() {
+    let design = DesignMatrix::from_row_major(
+        5,
+        3,
+        vec![
+            1., 0., -9., 1., 0.125, 3., 1., -42., 0., 0., 0., 0., 1., 0.001, -1.,
+        ],
+        None,
+    )
+    .unwrap();
+    let mu = [1.25, 4.0e3, 0.125, 3., 9.];
+    let prepared = prepare_cox_reid_products(&design).unwrap();
+    for alpha in [5e-101, 1e-100, 0.25, 48.0] {
+        let candidate =
+            cox_reid_prepared_design_matrices::<true, true>(&design, &mu, alpha, &prepared)
+                .unwrap();
+        let baseline = cox_reid_design_matrices_impl::<true, true>(
+            &design,
+            &mu,
+            alpha,
+            None,
+            0.0,
+            CoxReidPreparation::default(),
+        )
+        .unwrap();
+        for (left, right) in [
+            (baseline.xtwx, candidate.xtwx),
+            (baseline.d_xtwx.unwrap(), candidate.d_xtwx.unwrap()),
+            (baseline.d2_xtwx.unwrap(), candidate.d2_xtwx.unwrap()),
+        ] {
+            assert!(
+                left.as_slice()
+                    .iter()
+                    .map(|x| x.to_bits())
+                    .eq(right.as_slice().iter().map(|x| x.to_bits()))
+            );
+        }
+    }
+}
+
+#[test]
+fn prepared_crossproduct_overflow_reports_the_first_failing_sample() {
+    let invalid_means = [0.0_f64.next_up(), f64::NAN];
+    let cases = [
+        (
+            [1e200, 1.0].as_slice(),
+            invalid_means.as_slice(),
+            "Cox-Reid weighted design product",
+            0,
+            f64::INFINITY,
+        ),
+        (
+            [1e154, 1.0].as_slice(),
+            [10.0, 1.0].as_slice(),
+            "Cox-Reid weighted design xtwx",
+            0,
+            f64::INFINITY,
+        ),
+        (
+            [1e154, 1e154, 1.0].as_slice(),
+            [1.0, 1.0, 1.0].as_slice(),
+            "Cox-Reid weighted design xtwx",
+            1,
+            f64::INFINITY,
+        ),
+        (
+            [5e153, 1.0].as_slice(),
+            [10.0, 1.0].as_slice(),
+            "Cox-Reid weighted design derivative",
+            0,
+            f64::NEG_INFINITY,
+        ),
+        (
+            [2e153, 1.0].as_slice(),
+            [10.0, 1.0].as_slice(),
+            "Cox-Reid weighted design second derivative",
+            0,
+            f64::INFINITY,
+        ),
+    ];
+    for (column, mu, expected_context, expected_sample, expected_value) in cases {
+        let design = DesignMatrix::from_row_major(column.len(), 1, column.to_vec(), None).unwrap();
+        let prepared = prepare_cox_reid_products(&design).unwrap();
+        let outcome = cox_reid_prepared_design_matrices::<true, true>(&design, mu, 0.1, &prepared);
+        assert!(matches!(
+            outcome,
+            Err(DeseqError::NonFiniteValue { context, index: Some(sample), value })
+                if context == expected_context && sample == expected_sample && value == expected_value
+        ));
+    }
+}
+
+#[test]
 fn curvature_traces_reuse_full_products_without_changing_their_bits() {
     let values = [5.0e8, -9.4, 0.0, -0.0, 3.42e-5, -1.2345e4];
     for order in [1, 4, 6, 8] {
