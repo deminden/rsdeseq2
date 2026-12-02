@@ -185,3 +185,18 @@ determinant needs only the current row interchange, so it need not store
 an interchange vector or copy the matrix. Check bits on matrices with
 pivot permutations and singularities, then check both Portable manifests
 and paired weighted and unweighted compact fits.
+
+## Reuse of LU storage in Cox–Reid derivatives
+
+For crossproducts of order greater than four, factor the owned crossproduct
+in place while applying each row interchange to the identity right-hand side.
+The interchanges precede forward and backward substitution. They affect
+different storage from the factorization, so applying them as they are chosen
+preserves the permutation and both triangular solves. Report a zero pivot
+through the existing singular-crossproduct error.
+
+The right-hand side becomes the inverse. Reuse the factored crossproduct
+as the output of the first matrix multiplication, using the same product
+kernel and checked trace reduction. The score uses this product directly.
+Curvature uses it as the first of its two product buffers. Orders up to
+four still use the closed-form inverse on the crossproduct itself.
