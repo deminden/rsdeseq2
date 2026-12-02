@@ -115,6 +115,22 @@ Verify exact curvature traces for small and blocked product shapes.
 Count the temporary matrix allocations and check both Portable
 manifests. Compare timings on the compact fixture in both modes.
 
+## Converged dispersion likelihood sums
+
+The likelihood, score and curvature retain the original sample order
+and compensated weighted sum. The normal pass records whether all
+means are finite and positive while applying the binary64 arithmetic
+directly. It checks the completed sum for finiteness. A nonfinite
+product or partial sum propagates to the completed sum, including
+through the compensation terms.
+
+On failure, replay in sample order with the original checked
+multiplication and addition, and report the first failing operation or
+mean. Keep the score's magnitude sum and its nonfinite behavior. Check
+weighted-term overflow, sum overflow and an invalid mean following an
+earlier overflow. Both Portable manifests, oracle routes and compact
+result exports must match.
+
 ## Weighted Cox–Reid sample and column selection
 
 During a gene-wise or MAP dispersion search, Cox–Reid uses the same design,
