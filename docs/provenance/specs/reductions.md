@@ -268,13 +268,12 @@ precision modes.
 
 ## Gene-wise fitted mean storage
 
-The active gene indices are ascending and unique. Fill their rows in
-the output mean matrix with the existing pointwise mean floor before
-dispatching the fits. Leave inactive rows and their previous values
-intact. Each optimizer borrows its row. Rejoin only the fit
-diagnostics in active gene order. A failure still reports the first
-failing active gene and discards the partial fit.
+Floor linear fitted means when converting them back to count units,
+after computing the rough dispersion. Floor the selected GLM means in
+their compact matrix. Each optimizer borrows its row from the resulting
+matrix. Copy the completed rows and diagnostics to the full output in
+active gene order. Inactive rows retain their previous values.
 
-Check sparse rows across successive selections and count heap
-allocations for the row-selection and fill path. Require exact outputs
-and no measurable slowdown in paired compact runs.
+Check sparse rows across successive selections. The borrowed row path
+requires no temporary allocation per gene. Require exact outputs and
+no measurable slowdown in paired compact runs.
