@@ -219,7 +219,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
             break;
         }
 
-        let irls_means;
+        let mut irls_means;
         let fit_mu = if let Some(means) = &linear_means {
             means
         } else {
@@ -238,6 +238,9 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                 mean_options.clone(),
                 &fit_genes,
             )?;
+            for value in irls_means.as_mut_slice() {
+                *value = value.max(options.min_mu);
+            }
             &irls_means
         };
 
@@ -250,12 +253,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                 } else {
                     compact_row
                 };
-                let fit_mu_raw = fit_mu.row(mean_row)?;
-                let fit_mu = fit_mu_raw
-                    .iter()
-                    .copied()
-                    .map(|value| value.max(options.min_mu))
-                    .collect::<Vec<_>>();
+                let fit_mu = fit_mu.row(mean_row)?;
                 // The reference refits pair active count and mean rows with
                 // weights at the same compact position in the original sequence
                 // of nonzero genes.
@@ -266,7 +264,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                 let diagnostics = fit_dispersion_for_gene_with_scratch(
                     DispersionFitInput {
                         counts: input.counts.row(gene)?,
-                        mu: &fit_mu,
+                        mu: fit_mu,
                         design: Some(input.design),
                         initial_dispersion: alpha_hat[gene],
                         options,
@@ -283,7 +281,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
         for (gene, fit_mu, diagnostics) in updates {
             let start = gene * input.counts.n_samples();
-            mu_values[start..start + input.counts.n_samples()].copy_from_slice(&fit_mu);
+            mu_values[start..start + input.counts.n_samples()].copy_from_slice(fit_mu);
             alpha_hat_new[gene] = diagnostics.estimate.min(max_disp);
             disp_iter[gene] = diagnostics.iterations;
             initial_lp[gene] = diagnostics.initial_lp;
@@ -375,7 +373,7 @@ fn prepare_dispersion_means(
                 None => input.size_factors,
             };
             for (value, factor) in row.iter_mut().zip(factors) {
-                *value *= factor;
+                *value = (*value * factor).max(options.min_mu);
             }
         }
         let means = RowMajorMatrix::from_row_major(input.counts.n_genes(), samples, values)?;
