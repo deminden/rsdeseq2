@@ -164,9 +164,9 @@ absolute differences across the eleven contrasts.
 
 ### Release-build benchmark
 
-On the eleven full GTEx contrasts, Compatible took 47.75 seconds with
-one worker and 16.14 seconds with four. Peak memory was 252.66 MiB and
-253.03 MiB, respectively. Timing totals sum the per-contrast medians from
+On the eleven full GTEx contrasts, Compatible took 35.05 seconds with
+one worker and 12.43 seconds with four. Peak memory was 249.50 MiB and
+253.02 MiB, respectively. Timing totals sum the per-contrast medians from
 three alternating pairs per contrast.
 [Release-build benchmark](docs/benchmarks.md#080-release-build-comparison)
 
