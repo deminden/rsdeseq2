@@ -108,6 +108,16 @@ The count assignment and values belong to the solve, so neither the
 ordering nor the cache contents depend on the worker count. Retain the
 scalar evaluation when the optional cache allocation fails.
 
+The dispersion workspace retains storage for the ordered samples,
+sample-to-slot indices and gamma-family slots. Each solve clears the
+active lengths before assigning slots and initializes the slots and
+short-score selection from the new counts and means. Only storage
+capacity persists between genes. After warming at a given sample count,
+preparation and reuse at that size or smaller require zero allocations.
+Check a second gene with a different sample-to-slot mapping and the
+same inverse dispersion to detect stale values. Verify both Portable
+manifests and pair compact timings in both precision modes.
+
 ## Shared prefixes for short score recurrences
 
 The short recurrence for the digamma integral remainder can emit a
