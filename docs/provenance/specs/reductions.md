@@ -131,6 +131,27 @@ path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
 
+## Finiteness of prepared Cox–Reid crossproducts
+
+The prepared unweighted assembler sums the same cached design products
+in sample order. In each upper-triangle cell, keep the separate
+binary64 multiplication by the weight and addition to the accumulator.
+After accumulation, confirm that all cells of each requested matrix
+are finite before mirroring the upper triangle.
+
+A nonfinite product contributes a nonfinite term even with zero
+weight. A nonfinite term or partial sum cannot become finite in a later
+addition. If a matrix contains a nonfinite entry or the evaluation
+fails at a mean or weight, zero the accumulators and replay the checked
+loop in its original order. This reports the first failing operation
+with its sample and matrix context, even when a later sample has an
+invalid mean. Dispersions below `1e-100` retain the checked path.
+
+Compare all three matrices bit for bit with the checked path on finite
+designs. Exercise overflow in the cached product, the weighted term
+and the partial sum. Check the original error order, both Portable
+manifests and the paired compact timings.
+
 ## In-place determinant for the Cox–Reid objective
 
 The objective owns its Cox–Reid crossproduct, so the determinant may use
