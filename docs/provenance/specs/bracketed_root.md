@@ -31,6 +31,9 @@ A sampled score of zero at a bound belongs to that bound. Report
 the number of interior roots and the selected route. Gene-wise and
 MAP callers choose the same optimizer policy, with the MAP prior
 added to the objective and both derivatives.
+Store the 33 fixed points in an array for each solve. Generate them
+with the same checked multiplication and addition as the variable
+grid and finish checking the points before evaluating the first score.
 During refinement the score-rounding estimate is four binary64
 epsilons times the sum of absolute contributions before cancellation.
 
