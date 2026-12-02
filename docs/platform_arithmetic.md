@@ -25,6 +25,22 @@ The far-tail normal log-density uses one fused multiply-add on every profile.
 A one-ulp log-density difference can grow when posterior variance subtracts
 close moments, so the rounding is fixed rather than left to the compiler.
 
+## Windows toolchains
+
+The Windows CLI release uses `x86_64-pc-windows-msvc`. The R source
+package builds the Rust bridge for `x86_64-pc-windows-gnullvm` with
+LLVM-MinGW and the Universal C Runtime. The UCRT build matches both
+Portable manifests in x86-64 Windows PE under QEMU.
+[Platform validation](testing-parity.md#080-validation) ·
+[Rust target documentation](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html)
+
+The legacy GNU/MSVCRT build differs on the Portable manifests. For
+`(1 + 2⁻²⁷) × (1 + 2⁻²⁶) + 2⁻⁶⁵`, it returns
+`0x3ff0000006000000`. The once-rounded result is
+`0x3ff0000006000001`, which the UCRT build returns. Redirecting
+fused multiply-add calls to the Rust math library in a diagnostic
+GNU build recovered both manifests.
+
 ## Windows and Intel macOS CDFs
 
 Ultra-narrow uniform intervals can differ across original R arithmetic schedules.

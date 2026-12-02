@@ -3,9 +3,9 @@
 //! Results that depend on floating-point details can follow one of the following
 //! profiles:
 //!
-//! - `Portable` (the default): binary64 reductions and pure-Rust maths (the
-//!   `libm` crate and ports of the special functions), so the same input gives
-//!   the same bits on every operating system and architecture.
+//! - `Portable` (the default): binary64 reductions, elementary functions
+//!   from the Rust `libm` crate and independently written special functions.
+//!   The same input gives the same bits on the supported targets.
 //! - `RMacos`: R on macOS. Binary64 reductions with the host C library
 //!   (Apple's libm), as in R there. Available on macOS.
 //! - `RBinary64`: R-compatible binary64 reductions and host elementary
@@ -25,7 +25,7 @@ use crate::errors::Error;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum NumericProfile {
-    /// Binary64 reductions and pure-Rust maths: identical bits on every host.
+    /// Binary64 reductions and pure-Rust maths across the supported targets.
     Portable,
     /// R on macOS: binary64 reductions and the host C maths library.
     /// Available only on macOS.

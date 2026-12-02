@@ -55,13 +55,6 @@ gene-wise initial value or prior variance left the trial count at ten.
 [Matched-input replay](../provenance/observations/map_cutoff_matched_replay_1.54.0.tsv)
 · [Replay script](../../scripts/provenance/probe_map_matched_inputs.R)
 
-A fused log-gamma replay near the cutoff recovered the ten-trial result
-with the captured DESeq2 inputs. The Portable inputs still took eleven
-trials. The trial also moved the blocked random split 05 away from its
-observed DESeq2 result and was discarded. The strict standard-error gate
-remains open at the same `4.53e-12` excess.
-[Fused replay observations](../provenance/specs/compatible_map_roundoff.md#fused-log-gamma-replay-at-the-cutoff)
-
 The fixed-dispersion Wald check passes on the compact 512-gene panel
 and on all 56,200 genes in the frozen blocked contrast. Its largest
 log2 fold-change error is `2.79e-6` on the full cohort. The compact
@@ -93,21 +86,9 @@ coefficient. Rounding just the size factors to the fixture's 15 digits
 moves DESeq2's coefficient by `1.61e-6`. Supplying the full-precision
 size factors to Rust shrinks the gap to `2.62e-6`. The finite-difference
 fallback is sensitive to inputs at that scale, and size-factor rounding
-accounts for only part of the Rust–R gap. Compensated summation in the
-Compatible objective increased the worst gap to
-`3.15e-6` and was discarded. Tighter convergence would improve
-agreement with the estimating equations while increasing the gap to the
-full-cohort DESeq2 result. The investigation left the production fit as it
-was.
-A separate one-gene trial used direct subtraction of the full
-objective in the finite-difference stencil. It reduced the discrepancy
-with the fixture's rounded factors and increased it with the
-full-precision factors. The production stencil remains in place.
-Using a dedicated binary exponential inside the centered gradient
-reduced the direct one-row GLM probe's error on DESeq2's full-precision offsets from
-`3.79e-6` to `3.24e-6`. On the offsets calculated by Rust for the full
-cohort, the error stayed at `2.79e-6`. This trial failed the precision
-screen for the full fit.
+accounts for only part of the Rust–R gap. The solution of the penalized
+estimating equations differs from the full-cohort DESeq2 result by about
+`6.96e-4`.
 [DESeq2 replay script](../../scripts/provenance/probe_fixed_wald_fallback.R)
 
 ## Cook's distance after fallback

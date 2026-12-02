@@ -8,8 +8,8 @@ design, trend and prior. Maximum relative error against the 80- and
 the oracle. The search found no case with multiple stationary points in
 this replay. Outputs were byte-identical at one and four workers on macOS.
 The Portable manifests also match on Linux arm64, Linux x86-64 under
-QEMU and macOS x86-64 under Rosetta. The Windows library cross-check
-passed. [Platform validation](../testing-parity.md#080-validation)
+QEMU, macOS x86-64 under Rosetta and Windows PE x86-64 with UCRT.
+[Platform validation](../testing-parity.md#080-validation)
 [Matched-input measurements](../data/precision_dispersion_root_accuracy.tsv)
 
 The three gamma-family differences passed a two-ULP gate on 4,356

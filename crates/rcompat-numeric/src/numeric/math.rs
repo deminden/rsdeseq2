@@ -5,8 +5,9 @@
 //! that host. Under `Portable` they call the pure-Rust `libm` crate, whose
 //! results do not depend on the operating system or architecture.
 //!
-//! `sqrt`, `mul_add` and `powi` are left on `f64`: the first two are
-//! correctly rounded everywhere and `powi` is a fixed multiplication chain.
+//! `sqrt`, `mul_add` and `powi` use the standard `f64` operations. The
+//! Portable profile requires correctly rounded square root and fused
+//! multiply-add. The Windows builds use MSVC or LLVM-MinGW with UCRT.
 
 use super::profile::host_libm;
 

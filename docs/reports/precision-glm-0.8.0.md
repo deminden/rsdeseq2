@@ -69,8 +69,8 @@ Both cases retain their fallback route and convergence flags. The
 frozen 1,868-case replay retained its precision metrics and routes,
 including standard errors and log p-values. The additional cases are
 checked in both the host R profile and Portable on macOS. Their Portable
-outputs match bit for bit at one and four workers on macOS and Linux,
-including the x86-64 replays.
+outputs match bit for bit at one and four workers on macOS, Linux and
+Windows PE x86-64 with UCRT.
 [Fallback specification](../provenance/specs/converged_glm.md#smooth-fallback)
 
 The two-word exponential evaluates the even and odd parts of its

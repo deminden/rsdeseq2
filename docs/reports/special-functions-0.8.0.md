@@ -24,22 +24,12 @@ ends. It returns the reciprocal near zero and scales the product before
 dividing for very negative arguments. The six cases include finite
 values outside the former R range guards.
 
-The longer trigamma expansion fixed the observed truncation error and
-changed 164 Portable golden fields through the dispersion-prior fit.
-It requires a fresh eleven-contrast parity comparison. The production
-sweep still reports its original trigamma accuracy and overflow errors.
-
-The shared root-centered digamma trial reduced the maximum error of
-the positive-only function from 8.76 × 10¹⁸ ULP to 1 ULP on 50 inputs.
-It also reversed the order of two nearly equal beta-binomial posterior
-tail probabilities, moving four s-values in the fixed apeglm reference
-check. That trial was reverted.
-
 The reduced grid is a CI gate. Its frozen 400- and 440-digit references
 cover 3,281 inputs. Cases that currently miss their target have an
 explicit key, observed error bound and reason. A new exact-case failure
 or a larger error fails the gate. The full audit covers 32,349 inputs and
-records the remaining 404 exceptions.
+records 404 exceptions, including trigamma truncation and overflow and
+the error of the positive-only digamma function near its zero.
 [Reduced oracle inputs](../data/special_function_accuracy_reduced_inputs.tsv)
 · [Reduced case limits](../data/special_function_accuracy_reduced_limits.tsv)
 · [Full audit exceptions](../data/special_function_accuracy_open.tsv)
