@@ -118,11 +118,10 @@ manifests. Compare timings on the compact fixture in both modes.
 ## Converged dispersion likelihood sums
 
 The likelihood, score and curvature retain the original sample order
-and compensated weighted sum. The normal pass records whether all
-means are finite and positive while applying the binary64 arithmetic
-directly. It checks the completed sum for finiteness. A nonfinite
-product or partial sum propagates to the completed sum, including
-through the compensation terms.
+and compensated weighted sum. The normal pass validates each mean
+and applies the binary64 arithmetic directly. It checks the completed
+sum for finiteness. A nonfinite product or partial sum propagates to
+the completed sum, including through the compensation terms.
 
 On failure, replay in sample order with the original checked
 multiplication and addition, and report the first failing operation or

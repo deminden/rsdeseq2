@@ -69,6 +69,18 @@ pub(super) fn dispersion_likelihood_with_scale(
         ));
     }
 
+    match converged_sums::<false>(input, shape, alpha, order) {
+        Ok(sums) if sums.0.is_finite() => Ok(sums),
+        _ => converged_sums::<true>(input, shape, alpha, order),
+    }
+}
+
+fn converged_sums<const CHECKED: bool>(
+    input: DispersionObjectiveInput<'_>,
+    shape: f64,
+    alpha: f64,
+    order: LikelihoodOrder,
+) -> Result<(f64, f64), DeseqError> {
     let mut total = 0.0;
     let mut rounding = 0.0;
     let mut scale = 0.0;
@@ -85,11 +97,19 @@ pub(super) fn dispersion_likelihood_with_scale(
             .as_mut()
             .map_or_else(CountTerms::default, |cache| cache.sample(sample, shape));
         let (term, magnitude) = sample_likelihood(count, mu, shape, alpha, order, counts);
-        let weighted = checked::try_mul(weight, term)
-            .nonfinite_at("dispersion objective weighted term", Some(sample))?;
+        let weighted = if CHECKED {
+            checked::try_mul(weight, term)
+                .nonfinite_at("dispersion objective weighted term", Some(sample))?
+        } else {
+            weight * term
+        };
         let adjusted = weighted - rounding;
-        let next = checked::try_add(total, adjusted)
-            .nonfinite_at("dispersion objective sum", Some(sample))?;
+        let next = if CHECKED {
+            checked::try_add(total, adjusted)
+                .nonfinite_at("dispersion objective sum", Some(sample))?
+        } else {
+            total + adjusted
+        };
         rounding = (next - total) - adjusted;
         total = next;
         scale += weight * magnitude;

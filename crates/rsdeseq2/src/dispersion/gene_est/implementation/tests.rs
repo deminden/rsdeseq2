@@ -41,6 +41,38 @@ fn converged_dispersion_preserves_the_score_near_the_poisson_limit() {
 }
 
 #[test]
+fn converged_dispersion_replays_the_first_sample_error() {
+    for (mu, weights, expected_context, expected_index) in [
+        (
+            [2.0, 0.0],
+            [f64::MAX, 1.0],
+            "dispersion objective weighted term",
+            0,
+        ),
+        ([2.0, 2.0], [1e308, 1e308], "dispersion objective sum", 1),
+        ([2.0, -0.5], [1.0, 1.0], "dispersion mean", 1),
+    ] {
+        let objective = DispersionObjectiveInput {
+            precision: Precision::Converged,
+            counts: &[0, 0],
+            mu: &mu,
+            design: None,
+            use_cox_reid: false,
+            prior: None,
+            weights: Some(&weights),
+            weight_threshold: 0.0,
+            prepared_cox: CoxReidPreparation::default(),
+            count_cache: None,
+        };
+        assert!(matches!(
+            dispersion_log_posterior_objective(objective, 0.0),
+            Err(DeseqError::NonFiniteValue { context, index: Some(index), .. })
+                if context == expected_context && index == expected_index
+        ));
+    }
+}
+
+#[test]
 fn converged_dispersion_selects_the_oracle_root_and_the_active_bound() {
     let design = DesignMatrix::from_row_major(2, 1, vec![1.0, 1.0], None).unwrap();
     let fit = |min_disp| {
