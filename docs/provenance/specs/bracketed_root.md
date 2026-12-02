@@ -13,6 +13,10 @@ error. Also stop when the retained interval is at most four local
 binary64 spacings wide or its midpoint rounds to an endpoint. In that
 case use the endpoint with the smaller absolute score.
 
+A caller may supply a first trial strictly between the endpoints. Use
+the midpoint when it is absent or outside that interval. The bracket,
+rounding and iteration checks apply to either first trial.
+
 Try Newton's proposal `x - score / derivative` when it is strictly
 inside the bracket. Use the midpoint when the proposal is non-finite,
 lies outside the bracket, or the previous Newton evaluation reduced
@@ -48,6 +52,30 @@ The Converged path retains the maximizing candidate. The existing
 Compatible checks for a small objective change and a grid fallback
 belong to its stopping and recovery policy. Exact and approximate
 score evaluations can remain separate when scanning and refining.
+
+## Starting a MAP refinement
+
+For a Converged MAP crossing from a positive to a negative score, use
+the previous gene-wise estimate and the trend to propose the first
+trial. Let `g` be the log gene-wise estimate, `m` the log trend and
+`v` the prior variance. Approximate the slope `s` of the MAP score by
+the secant through the crossing endpoints. The prior contributes
+`-(x - m) / v`, so the data log-likelihood slope in this approximation
+is `s + 1/v`. Linearizing the data score around its gene-wise zero
+gives `s*(x - g) + (m - g)/v = 0`, or
+`x = g + (m - g) * ((-1/v) / s)`.
+
+Use the proposal when the gene-wise estimate lies strictly within the
+dispersion bounds, the mixing fraction is strictly between zero and one,
+and the proposed log dispersion is strictly inside the crossing. It
+must be closer than the midpoint to the secant crossing of the MAP
+score. Retain the midpoint for other cases. Keep the global grid scan,
+objective comparison, and rounding bounds. Keep the reported starting
+dispersion and the Compatible search independent of the trial hint.
+
+Verify route identity and the `1e-12` relative bound on the matched-input
+oracle panel. Compare the distribution of score evaluations and paired
+compact timings with the midpoint start.
 
 ## Estimates and single-gene diagnostics
 
