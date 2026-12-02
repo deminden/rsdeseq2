@@ -139,6 +139,15 @@ column was dropped, reuse the active-column buffer for that subset.
 Verify that skipped samples remain excluded from mean validation and
 that the full-column path needs no active-column allocation.
 
+For weighted designs with at most 64 samples, the retained sample set
+fits in one bit mask. Iterate set bits from least to most significant
+to preserve ascending sample order. Larger designs retain the index
+vector. Check column sums in their existing order and materialize an
+index vector only after the first dropped column, preserving the
+preceding indices. A full-column solve with shared products therefore
+allocates neither selector. Standalone and streaming paths can
+materialize the full column range when needed.
+
 ## Finiteness of prepared Cox–Reid crossproducts
 
 The prepared assembler sums the same cached design products in retained
