@@ -1,6 +1,22 @@
 use super::*;
 use crate::test_allocations;
 
+fn assert_same_crossproducts(left: CoxReidDesignMatrices, right: CoxReidDesignMatrices) {
+    for (left, right) in [
+        (left.xtwx, right.xtwx),
+        (left.d_xtwx.unwrap(), right.d_xtwx.unwrap()),
+        (left.d2_xtwx.unwrap(), right.d2_xtwx.unwrap()),
+    ] {
+        assert_eq!(left.shape(), right.shape());
+        assert!(
+            left.as_slice()
+                .iter()
+                .map(|x| x.to_bits())
+                .eq(right.as_slice().iter().map(|x| x.to_bits()))
+        );
+    }
+}
+
 #[test]
 fn prepared_crossproducts_match_checked_sample_order() {
     let design = DesignMatrix::from_row_major(
@@ -15,9 +31,14 @@ fn prepared_crossproducts_match_checked_sample_order() {
     let mu = [1.25, 4.0e3, 0.125, 3., 9.];
     let prepared = prepare_cox_reid_products(&design).unwrap();
     for alpha in [5e-101, 1e-100, 0.25, 48.0] {
-        let candidate =
-            cox_reid_prepared_design_matrices::<true, true>(&design, &mu, alpha, &prepared)
-                .unwrap();
+        let candidate = cox_reid_prepared_design_matrices::<true, true>(
+            &design,
+            &mu,
+            alpha,
+            &prepared,
+            0..mu.len(),
+        )
+        .unwrap();
         let baseline = cox_reid_design_matrices_impl::<true, true>(
             &design,
             &mu,
@@ -27,18 +48,7 @@ fn prepared_crossproducts_match_checked_sample_order() {
             CoxReidPreparation::default(),
         )
         .unwrap();
-        for (left, right) in [
-            (baseline.xtwx, candidate.xtwx),
-            (baseline.d_xtwx.unwrap(), candidate.d_xtwx.unwrap()),
-            (baseline.d2_xtwx.unwrap(), candidate.d2_xtwx.unwrap()),
-        ] {
-            assert!(
-                left.as_slice()
-                    .iter()
-                    .map(|x| x.to_bits())
-                    .eq(right.as_slice().iter().map(|x| x.to_bits()))
-            );
-        }
+        assert_same_crossproducts(baseline, candidate);
     }
 }
 
@@ -85,7 +95,13 @@ fn prepared_crossproduct_overflow_reports_the_first_failing_sample() {
     for (column, mu, expected_context, expected_sample, expected_value) in cases {
         let design = DesignMatrix::from_row_major(column.len(), 1, column.to_vec(), None).unwrap();
         let prepared = prepare_cox_reid_products(&design).unwrap();
-        let outcome = cox_reid_prepared_design_matrices::<true, true>(&design, mu, 0.1, &prepared);
+        let outcome = cox_reid_prepared_design_matrices::<true, true>(
+            &design,
+            mu,
+            0.1,
+            &prepared,
+            0..mu.len(),
+        );
         assert!(matches!(
             outcome,
             Err(DeseqError::NonFiniteValue { context, index: Some(sample), value })
@@ -183,17 +199,54 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
             test_allocations::count(|| assemble(alpha, CoxReidPreparation::default()));
         let (candidate, after) = test_allocations::count(|| assemble(alpha, prepared));
         assert_eq!((before, after), (6, 3));
-        for (left, right) in [
-            (baseline.xtwx, candidate.xtwx),
-            (baseline.d_xtwx.unwrap(), candidate.d_xtwx.unwrap()),
-            (baseline.d2_xtwx.unwrap(), candidate.d2_xtwx.unwrap()),
-        ] {
-            assert!(
-                left.as_slice()
-                    .iter()
-                    .zip(right.as_slice())
-                    .all(|(a, b)| a.to_bits() == b.to_bits())
-            );
-        }
+        assert_same_crossproducts(baseline, candidate);
     }
+}
+
+#[test]
+fn weighted_full_columns_use_the_shared_design_products() {
+    let design = DesignMatrix::from_row_major(
+        5,
+        2,
+        vec![1., 0., 1., 0.125, 1., -42., 0., 0., 1., 1.],
+        None,
+    )
+    .unwrap();
+    let weights = [1., 0.26, 0.25, 0., 0.8];
+    let options = GeneWiseDispersionOptions {
+        use_cox_reid: true,
+        weight_threshold: 0.25,
+        ..Default::default()
+    };
+    let select =
+        || prepare_weighted_cox_reid_subset(Some(&design), Some(&weights), options).unwrap();
+    let first = select();
+    let (second, allocations) = test_allocations::count(select);
+    assert_eq!(allocations, 2);
+    assert_eq!(second.samples, [0, 1, 4]);
+    assert_eq!(second.columns, [0, 1]);
+    assert_eq!(second.active_columns.borrow().capacity(), 0);
+    assert!(Arc::ptr_eq(
+        first.products.as_ref().unwrap(),
+        second.products.as_ref().unwrap(),
+    ));
+
+    let assemble = |preparation| {
+        cox_reid_weighted_design_matrices_prepared(
+            &design,
+            &[0.5, 1.25, f64::NAN, f64::INFINITY, 3.],
+            0.125,
+            Some(&weights),
+            options.weight_threshold,
+            CoxReidMatrixOrder::SecondDerivative,
+            preparation,
+        )
+        .unwrap()
+    };
+    let baseline = assemble(CoxReidPreparation::default());
+    let prepared = assemble(CoxReidPreparation {
+        subset: Some(&second),
+        ..Default::default()
+    });
+    assert_same_crossproducts(baseline, prepared);
 }

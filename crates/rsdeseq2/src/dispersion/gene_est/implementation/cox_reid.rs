@@ -4,6 +4,7 @@ use crate::matrix::{try_alloc_matrix, try_zero_matrix};
 use crate::numeric::math::ProfileMath;
 use rcompat_numeric::math::dense::matmul_to;
 use std::cell::RefCell;
+use std::sync::Arc;
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ pub(super) struct CoxReidPreparation<'a> {
 pub(super) struct CoxReidSubset {
     samples: Vec<usize>,
     columns: Vec<usize>,
+    products: Option<Arc<PreparedCoxReidDesign>>,
     active_columns: RefCell<Vec<(usize, f64)>>,
 }
 
@@ -37,10 +39,20 @@ pub(super) fn prepare_weighted_cox_reid_subset(
     let samples =
         cox_reid_sample_indices(Some(weights), design.n_samples(), options.weight_threshold);
     let columns = cox_reid_column_indices(design, &samples).ok()?;
-    let active_columns = try_alloc_matrix(columns.len(), 1, "Cox-Reid active columns").ok()?;
+    let products = if columns.len() == design.n_coefficients() {
+        design.cached_cox_products(|| prepare_cox_reid_products(design))
+    } else {
+        None
+    };
+    let active_columns = if products.is_some() {
+        Vec::new()
+    } else {
+        try_alloc_matrix(columns.len(), 1, "Cox-Reid active columns").ok()?
+    };
     Some(CoxReidSubset {
         samples,
         columns,
+        products,
         active_columns: RefCell::new(active_columns),
     })
 }
@@ -49,7 +61,7 @@ pub(super) fn prepare_unweighted_cox_reid_design(
     design: Option<&DesignMatrix>,
     weights: Option<&[f64]>,
     use_cox_reid: bool,
-) -> Option<std::sync::Arc<PreparedCoxReidDesign>> {
+) -> Option<Arc<PreparedCoxReidDesign>> {
     if weights.is_some() || !use_cox_reid {
         return None;
     }
@@ -364,10 +376,23 @@ pub(super) fn cox_reid_design_matrices_impl<
     validate_weight_threshold(weight_threshold, "Cox-Reid weight threshold")?;
     if let Some(products) = prepared.products {
         return cox_reid_prepared_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
-            design, mu, alpha, products,
+            design,
+            mu,
+            alpha,
+            products,
+            0..mu.len(),
         );
     }
     if let Some(subset) = prepared.subset {
+        if let Some(products) = subset.products.as_deref() {
+            return cox_reid_prepared_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
+                design,
+                mu,
+                alpha,
+                products,
+                subset.samples.iter().copied(),
+            );
+        }
         return cox_reid_selected_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
             design,
             mu,
@@ -459,10 +484,11 @@ pub(super) fn cox_reid_prepared_design_matrices<
     mu: &[f64],
     alpha: f64,
     prepared: &PreparedCoxReidDesign,
+    samples: impl ExactSizeIterator<Item = usize> + Clone,
 ) -> Result<CoxReidDesignMatrices, DeseqError> {
-    // The prepared unweighted subset is exactly all samples and columns.
+    // Prepared products keep all the original design columns.
     let p = design.n_coefficients();
-    if mu.is_empty() || p == 0 {
+    if samples.len() == 0 || p == 0 {
         return Err(DeseqError::InvalidDimensions {
             context: "Cox-Reid weighted design subset".to_string(),
             expected: design.n_coefficients(),
@@ -477,6 +503,7 @@ pub(super) fn cox_reid_prepared_design_matrices<
             mu,
             alpha,
             prepared,
+            samples.clone(),
         )
         .is_err()
         || !matrices.all_finite()
@@ -490,6 +517,7 @@ pub(super) fn cox_reid_prepared_design_matrices<
             mu,
             alpha,
             prepared,
+            samples,
         )?;
     }
     matrices.fill_lower_triangle();
@@ -505,8 +533,10 @@ fn accumulate_prepared_design<
     mu: &[f64],
     alpha: f64,
     prepared: &PreparedCoxReidDesign,
+    samples: impl Iterator<Item = usize>,
 ) -> Result<(), DeseqError> {
-    for (sample, &mu) in mu.iter().enumerate() {
+    for sample in samples {
+        let mu = mu[sample];
         validate_positive_mu(mu, sample)?;
         let products = &prepared.products[prepared.offsets[sample]..prepared.offsets[sample + 1]];
         if products.is_empty() {
