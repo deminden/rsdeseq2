@@ -9,11 +9,9 @@ wrapped runs check interface equality.
 
 ### 0.8.0 validation
 
-The macOS, Linux and R checks below used revision `719a229`.
-The Windows PE replay used the Rust sources from `590251c`, Rust
-1.96.0 and LLVM-MinGW 20261117.
-Each Portable golden replay checked one and four workers against
-the same manifests.
+The checks used revision `b40fab1`. The Windows PE replay used Rust
+1.96.0 and LLVM-MinGW 20261117. Each Portable golden replay checked
+one and four workers against the same manifests.
 
 | Check | Result |
 | --- | --- |
@@ -21,7 +19,8 @@ the same manifests.
 | Ubuntu 26.04 arm64 and x86-64 under QEMU user emulation | Rust 1.96.0 builds matched 8,032 Compatible and 458 Converged fields on each target |
 | Windows x86-64, LLVM-MinGW UCRT under Windows PE | 8,032 Compatible and 458 Converged fields matched. The weak-GLM fits also matched macOS bit for bit |
 | Windows x86-64, MSVC | The library and CLI passed cross-target type checks. The hosted platform workflow runs the MSVC binaries and both manifests on Windows |
-| Rust and CLI | Workspace tests, Clippy, licence and provenance gates passed |
+| Rust and CLI | Workspace tests, Clippy, the Rust 1.96 workspace check, licence and provenance gates passed |
+| Rust source archives | All five crates built offline with all features and passed their packaged library tests |
 | R source package | R 4.6.2 passed 2,909 test expectations, with one package-check warning for the Rust runtime's `_abort` import |
 | Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces |
 | Full fixed-dispersion Wald fit | The 56,200-gene comparison passed with maximum absolute fold-change error of 2.79 × 10⁻⁶ |

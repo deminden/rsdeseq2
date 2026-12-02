@@ -3,7 +3,7 @@
 ## 0.8.0 release-build comparison
 
 The two Rust binaries used Rust 1.99.0 and Cargo's release profile on
-the same Apple M5. Revision `719a229` ran in its default Compatible
+the same Apple M5. Revision `b40fab1` ran in its default Compatible
 mode. The baseline was tag `v0.7.0` at `98c8ac95`. Three alternating
 pairs per contrast used the same eleven GTEx inputs under Portable.
 The benchmark covers process startup, input parsing, Wald fitting and
@@ -12,13 +12,13 @@ disabled.
 
 | Workers | 0.7.0 wall time | 0.8.0 wall time | 0.7.0 peak RSS | 0.8.0 peak RSS |
 | --- | ---: | ---: | ---: | ---: |
-| 1 worker | 42.13 s | 35.05 s | 257.14 MiB | 249.50 MiB |
-| 4 workers | 14.52 s | 12.43 s | 258.92 MiB | 253.02 MiB |
+| 1 worker | 41.60 s | 34.04 s | 256.27 MiB | 249.59 MiB |
+| 4 workers | 14.52 s | 12.12 s | 259.16 MiB | 252.62 MiB |
 
 Wall times sum the per-contrast medians. Peak RSS is the largest
 measurement per binary and worker setting. The summed times fell by
-16.8% with one worker and 14.4% with four. Resampling pairs within each
-contrast gave 95% intervals of 0.823–0.841 and 0.853–0.863 for the
+18.2% with one worker and 16.6% with four. Resampling pairs within each
+contrast gave 95% intervals of 0.8175–0.8195 and 0.8321–0.8375 for the
 summed-time ratios. All 66 candidate output files matched
 the hashes from the verified DESeq2 1.54.0 comparison.
 [Paired release timings](data/precision_0.8.0_release_timings.tsv)

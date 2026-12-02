@@ -176,7 +176,7 @@ four workers.
 ## Three-way panel
 
 The 80-digit oracle uses the frozen selection of 2,000 distinct genes
-and 2,037 gene–contrast cases. The new capture supplies DESeq2 1.54.0’s
+and 2,037 gene–contrast cases. The reference capture supplies DESeq2 1.54.0’s
 observed inputs at each stage. The scoreboard reports absolute,
 relative and ULP differences among Compatible, DESeq2 and the oracle.
 The route census has 14,259 rows covering all panel cases. It records
