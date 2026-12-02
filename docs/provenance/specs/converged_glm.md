@@ -132,7 +132,16 @@ through the absolute entries of the inverse observed information.
 Use Cholesky solves on scaled unit columns. When the accumulated bound
 could exceed `1e-13` of a coefficient's magnitude, apply the two-word
 residual correction. Restrict each correction to `1e-10` times the
-larger of 1 and that coefficient's magnitude.
+larger of 1 and that coefficient's magnitude for the ordinary local
+correction. In the log2 fallback a larger finite coefficient correction
+can still be local when the information is weak in its direction.
+Allow it when the natural-log predictor change `log(2) X delta` is at
+most `sqrt(binary64 epsilon)` in every sample. The squared predictor
+change is then at the binary64 relative rounding scale for the local
+Taylor expansion, and the ridge term is quadratic in the coefficients.
+Use the same two-word score-improvement and coefficient-rounding
+checks for the resulting trial. This safeguard changes neither the
+ordinary IRLS correction nor any validation tolerance.
 
 ## Significance attribution
 
