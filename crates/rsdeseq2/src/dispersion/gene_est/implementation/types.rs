@@ -1,7 +1,7 @@
 use super::*;
 pub(super) use crate::matrix::DenseMatrix;
 pub(super) use crate::numeric::special::{digamma, ln_gamma};
-pub(super) use rcompat_numeric::math::dense::{determinant_in_place, matmul, try_inverse_in_place};
+pub(super) use rcompat_numeric::math::dense::{determinant_in_place, try_inverse_in_place};
 
 pub(super) use crate::Precision;
 pub(super) use crate::design::DesignMatrix;

@@ -73,6 +73,27 @@ impl DenseMatrix {
         Self::try_from_element(nrows, ncols, 0.0, context)
     }
 
+    /// Reset to a zero matrix of the requested shape, reusing existing capacity.
+    pub fn try_reset_zeros(
+        &mut self,
+        nrows: usize,
+        ncols: usize,
+        context: &str,
+    ) -> Result<(), Error> {
+        if let Some(len) = nrows
+            .checked_mul(ncols)
+            .filter(|&len| len <= self.data.capacity())
+        {
+            self.nrows = nrows;
+            self.ncols = ncols;
+            self.data.clear();
+            self.data.resize(len, 0.0);
+        } else {
+            *self = Self::try_zeros(nrows, ncols, context)?;
+        }
+        Ok(())
+    }
+
     /// A `nrows` by `ncols` matrix of zeros.
     pub fn zeros(nrows: usize, ncols: usize) -> Result<Self, Error> {
         Self::try_zeros(nrows, ncols, "dense matrix")

@@ -154,10 +154,11 @@ and clear the active-column buffer when preparing a gene. Keep the
 workspace capacity for subsequent genes, including when a full-column
 gene follows one with dropped columns. Release the previous cached
 products reference before selecting the new subset. Use the existing
-checked construction path on preparation failure. Smaller designs and
-unweighted fits use local preparation. Check both fallbacks and verify
-that changing the retained samples and columns needs no allocation once
-the workspace has sufficient capacity.
+checked construction path on preparation failure. Smaller weighted
+designs keep the packed mask. Unweighted fits use cached products when
+available without selecting a subset. Check both fallbacks and verify that
+changing the retained samples and columns needs no allocation once the
+workspace has sufficient capacity.
 
 ## Finiteness of prepared Cox–Reid crossproducts
 

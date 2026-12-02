@@ -12,7 +12,7 @@ pub fn grid_search_dispersion(input: DispersionFitInput<'_>) -> Result<(f64, usi
 
 pub(crate) fn grid_search_dispersion_with_scratch(
     input: DispersionFitInput<'_>,
-    scratch: Option<&mut CoxReidSubset>,
+    scratch: Option<&mut DispersionWorkspace>,
 ) -> Result<(f64, usize), DeseqError> {
     let counts = input.counts;
     let mu = input.mu;
@@ -41,8 +41,9 @@ pub(crate) fn grid_search_dispersion_with_scratch(
     let max_disp = max_dispersion(options, n_samples);
     validate_dispersion_bounds(options.min_disp, max_disp)?;
     let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
-    let mut local = CoxReidSubset::default();
-    let subset = prepare_weighted_cox_reid_subset(input, scratch.unwrap_or(&mut local));
+    let mut local = DispersionWorkspace::default();
+    let workspace = scratch.unwrap_or(&mut local);
+    let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
         counts,
@@ -55,6 +56,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
         prepared_cox: CoxReidPreparation {
             products: products.as_deref(),
             subset,
+            dense: Some(&workspace.dense),
         },
         count_cache: None,
     };

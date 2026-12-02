@@ -1,8 +1,8 @@
 use crate::design::DesignMatrix;
 use crate::dispersion::gene_est::{
-    CoxReidSubset, DispersionFitInput, DispersionPrior, DispersionRootDiagnostics,
+    DispersionFitInput, DispersionPrior, DispersionRootDiagnostics, DispersionWorkspace,
     GeneWiseDispersionFitMethod, GeneWiseDispersionOptions, estimate_dispersion,
-    grid_search_dispersion_with_scratch, map_dispersion_rows, reuse_cox_reid_subset,
+    grid_search_dispersion_with_scratch, map_dispersion_rows,
 };
 use crate::errors::{DeseqError, invalid_dimensions, validate_matrix_shape};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
@@ -151,7 +151,7 @@ pub fn estimate_map_dispersions(
 
     // Genes are independent; fit them in parallel and assign in gene order so
     // the lowest failing gene's error is the one reported.
-    let fit_gene = |mut scratch: Option<&mut CoxReidSubset>,
+    let fit_gene = |mut scratch: Option<&mut DispersionWorkspace>,
                     gene: usize|
      -> Result<Option<GeneMap>, DeseqError> {
         if input.all_zero[gene] {
@@ -218,11 +218,7 @@ pub fn estimate_map_dispersions(
     };
     let fits = map_dispersion_rows(
         (0..input.counts.n_genes()).into_par_iter(),
-        reuse_cox_reid_subset(
-            input.counts.n_samples(),
-            input.observation_weights.is_some(),
-            options.use_cox_reid,
-        ),
+        options.use_cox_reid,
         fit_gene,
     )
     .collect::<Vec<_>>();

@@ -1,11 +1,12 @@
 use super::*;
 use crate::test_allocations;
+use rcompat_numeric::math::dense::matmul;
 
 fn assert_same_crossproducts(left: CoxReidDesignMatrices, right: CoxReidDesignMatrices) {
     for (left, right) in [
         (left.xtwx, right.xtwx),
-        (left.d_xtwx.unwrap(), right.d_xtwx.unwrap()),
-        (left.d2_xtwx.unwrap(), right.d2_xtwx.unwrap()),
+        (left.d_xtwx, right.d_xtwx),
+        (left.d2_xtwx, right.d2_xtwx),
     ] {
         assert_eq!(left.shape(), right.shape());
         assert!(
@@ -31,21 +32,25 @@ fn prepared_crossproducts_match_checked_sample_order() {
     let mu = [1.25, 4.0e3, 0.125, 3., 9.];
     let prepared = prepare_cox_reid_products(&design).unwrap();
     for alpha in [5e-101, 1e-100, 0.25, 48.0] {
-        let candidate = cox_reid_prepared_design_matrices::<true, true>(
+        let mut candidate = CoxReidDesignMatrices::default();
+        cox_reid_prepared_design_matrices::<true, true>(
             &design,
             &mu,
             alpha,
             &prepared,
             0..mu.len(),
+            &mut candidate,
         )
         .unwrap();
-        let baseline = cox_reid_design_matrices_impl::<true, true>(
+        let mut baseline = CoxReidDesignMatrices::default();
+        cox_reid_design_matrices_impl::<true, true>(
             &design,
             &mu,
             alpha,
             None,
             0.0,
             CoxReidPreparation::default(),
+            &mut baseline,
         )
         .unwrap();
         assert_same_crossproducts(baseline, candidate);
@@ -101,6 +106,7 @@ fn prepared_crossproduct_overflow_reports_the_first_failing_sample() {
             0.1,
             &prepared,
             0..mu.len(),
+            &mut CoxReidDesignMatrices::default(),
         );
         assert!(matches!(
             outcome,
@@ -140,8 +146,15 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
             ]
         });
         let (actual, after) = test_allocations::count(|| {
-            let first = matmul(inverse, derivative).unwrap();
-            curvature_traces(inverse, derivative, curvature, first).unwrap()
+            let mut first = matmul(inverse, derivative).unwrap();
+            curvature_traces(
+                inverse,
+                derivative,
+                curvature,
+                &mut first,
+                &mut DenseMatrix::default(),
+            )
+            .unwrap()
         });
         let (second, curvature, first) = actual;
         assert_eq!(
@@ -155,7 +168,7 @@ fn curvature_traces_reuse_full_products_without_changing_their_bits() {
 #[test]
 fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
     for order in [5, 6, 8, 9] {
-        let factors = DenseMatrix::try_from_fn(order, order, "pivoted crossproduct", |i, j| {
+        let mut factors = DenseMatrix::try_from_fn(order, order, "pivoted crossproduct", |i, j| {
             if i == (j + 1) % order {
                 12.0 + j as f64
             } else {
@@ -170,26 +183,45 @@ fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
         let ((expected_product, expected_curvature), before) = test_allocations::count(|| {
             assert!(try_inverse_in_place(&mut baseline).unwrap());
             assert!(try_inverse_in_place(&mut baseline_curvature).unwrap());
-            let first = matmul(&baseline_curvature, &derivative).unwrap();
+            let mut first = matmul(&baseline_curvature, &derivative).unwrap();
             (
                 matmul(&baseline, &derivative).unwrap(),
-                curvature_traces(&baseline_curvature, &derivative, &curvature, first).unwrap(),
+                curvature_traces(
+                    &baseline_curvature,
+                    &derivative,
+                    &curvature,
+                    &mut first,
+                    &mut DenseMatrix::default(),
+                )
+                .unwrap(),
             )
         });
-        let second_factors = factors.clone();
-        let ((actual_product, actual_curvature), after) = test_allocations::count(|| {
-            let (_, product) = wide_inverse_product(factors, &derivative, order).unwrap();
-            let (inverse, first) =
-                wide_inverse_product(second_factors, &derivative, order).unwrap();
-            let curvature = curvature_traces(&inverse, &derivative, &curvature, first).unwrap();
-            (product, curvature)
+        let mut second_factors = factors.clone();
+        let (actual_curvature, after) = test_allocations::count(|| {
+            wide_inverse_product(
+                &mut factors,
+                &derivative,
+                &mut DenseMatrix::default(),
+                order,
+            )
+            .unwrap();
+            let mut inverse = DenseMatrix::default();
+            wide_inverse_product(&mut second_factors, &derivative, &mut inverse, order).unwrap();
+            curvature_traces(
+                &inverse,
+                &derivative,
+                &curvature,
+                &mut second_factors,
+                &mut DenseMatrix::default(),
+            )
+            .unwrap()
         });
         assert!(
             expected_product
                 .as_slice()
                 .iter()
                 .map(|x| x.to_bits())
-                .eq(actual_product.as_slice().iter().map(|x| x.to_bits()))
+                .eq(factors.as_slice().iter().map(|x| x.to_bits()))
         );
         assert_eq!(
             [
@@ -203,10 +235,10 @@ fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
         assert_eq!((before, after), (7, 3));
     }
 
-    let singular = DenseMatrix::zeros(5, 5).unwrap();
+    let mut singular = DenseMatrix::zeros(5, 5).unwrap();
     let derivative = DenseMatrix::identity(5).unwrap();
     assert!(matches!(
-        wide_inverse_product(singular, &derivative, 5),
+        wide_inverse_product(&mut singular, &derivative, &mut DenseMatrix::default(), 5),
         Err(DeseqError::InvalidDimensions { context, expected: 5, actual: 0 })
             if context == "Cox-Reid weighted design inverse"
     ));
@@ -257,13 +289,12 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
     assert_eq!(subset.columns, [0, 1]);
 
     let assemble = |alpha, preparation| {
-        cox_reid_weighted_design_matrices_prepared(
+        crossproducts_for_test(
             &design,
             &[0.5, 1.25, 23., 957., 3.],
             alpha,
             Some(&weights),
             options.weight_threshold,
-            CoxReidMatrixOrder::SecondDerivative,
             preparation,
         )
         .unwrap()
@@ -311,13 +342,12 @@ fn weighted_full_columns_use_the_shared_design_products() {
     ));
 
     let assemble = |preparation| {
-        cox_reid_weighted_design_matrices_prepared(
+        crossproducts_for_test(
             &design,
             &[0.5, 1.25, f64::NAN, f64::INFINITY, 3.],
             0.125,
             Some(&weights),
             options.weight_threshold,
-            CoxReidMatrixOrder::SecondDerivative,
             preparation,
         )
         .unwrap()
@@ -395,13 +425,12 @@ fn large_weighted_subset_reuses_buffers_across_different_genes() {
         assert_eq!(subset.products.is_some(), keeps_all_columns);
         assert!(subset.samples.iter().eq(retained_samples(row, 0.25)));
         let assemble = |preparation| {
-            cox_reid_weighted_design_matrices_prepared(
+            crossproducts_for_test(
                 &design,
                 &means,
                 0.125,
                 Some(row),
                 options.weight_threshold,
-                CoxReidMatrixOrder::SecondDerivative,
                 preparation,
             )
             .unwrap()
@@ -413,5 +442,79 @@ fn large_weighted_subset_reuses_buffers_across_different_genes() {
                 ..Default::default()
             }),
         );
+    }
+}
+
+fn crossproducts_for_test(
+    design: &DesignMatrix,
+    mu: &[f64],
+    alpha: f64,
+    weights: Option<&[f64]>,
+    weight_threshold: f64,
+    prepared: CoxReidPreparation<'_>,
+) -> Result<CoxReidDesignMatrices, DeseqError> {
+    let mut matrices = CoxReidDesignMatrices::default();
+    cox_reid_design_matrices_impl::<true, true>(
+        design,
+        mu,
+        alpha,
+        weights,
+        weight_threshold,
+        prepared,
+        &mut matrices,
+    )?;
+    Ok(matrices)
+}
+
+#[test]
+fn cox_reid_matrix_workspace_reuses_all_buffers_across_orders() {
+    crate::numeric_profile();
+    let means = [0.125, 8.0, 100.0, 17.0, 993.0, 43.125, 6.0, 0.25, 13.0];
+    let dense = RefCell::new(CoxReidDenseWorkspace::default());
+    for order in [6, 4, 5, 6] {
+        let rows = (0..means.len())
+            .flat_map(|sample| {
+                (0..order).map(move |column| {
+                    if sample % order == column {
+                        1.0
+                    } else {
+                        (sample + column) as f64 / 80.0
+                    }
+                })
+            })
+            .collect();
+        let design = DesignMatrix::from_row_major(means.len(), order, rows, None).unwrap();
+        let products = prepare_cox_reid_products(&design).unwrap();
+        let evaluate = |log_alpha, prepared| {
+            let value = cox_reid_adjustment_weighted_with_threshold_prepared(
+                &design, &means, log_alpha, None, 0.0, prepared,
+            )?;
+            let derivative = cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
+                &design, &means, log_alpha, None, 0.0, prepared,
+            )?;
+            let curvature = cox_reid_adjustment_second_derivative_weighted_with_threshold_prepared(
+                &design, &means, log_alpha, None, 0.0, prepared,
+            )?;
+            Ok::<_, DeseqError>([value, derivative, curvature].map(f64::to_bits))
+        };
+        let fresh = CoxReidPreparation {
+            products: Some(&products),
+            ..Default::default()
+        };
+        let reused = CoxReidPreparation {
+            dense: Some(&dense),
+            ..fresh
+        };
+        if dense.borrow().crossproducts.xtwx.is_empty() {
+            let (_, first) = test_allocations::count(|| evaluate(-0.75, reused).unwrap());
+            assert_eq!(first, 5);
+        }
+        for log_alpha in [-0.75, 4.25] {
+            let (expected, before) =
+                test_allocations::count(|| evaluate(log_alpha, fresh).unwrap());
+            let (actual, after) = test_allocations::count(|| evaluate(log_alpha, reused).unwrap());
+            assert_eq!(actual, expected);
+            assert_eq!((before, after), (9, 0));
+        }
     }
 }

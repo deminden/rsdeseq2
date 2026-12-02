@@ -243,11 +243,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
 
         let updates = map_dispersion_rows(
             fit_genes.par_iter().copied().enumerate(),
-            reuse_cox_reid_subset(
-                input.counts.n_samples(),
-                input.observation_weights.is_some(),
-                options.use_cox_reid,
-            ),
+            options.use_cox_reid,
             |scratch, (compact_row, gene)| {
                 let mean_row = if linear_means.is_some() {
                     gene
@@ -411,11 +407,7 @@ fn finalize_gene_wise_dispersions(
 ) -> Result<Vec<bool>, DeseqError> {
     let final_rows = map_dispersion_rows(
         (0..input.counts.n_genes()).into_par_iter(),
-        reuse_cox_reid_subset(
-            input.counts.n_samples(),
-            input.observation_weights.is_some(),
-            options.use_cox_reid,
-        ),
+        options.use_cox_reid,
         |scratch, gene| -> Result<(usize, f64, bool), DeseqError> {
             if input.all_zero[gene] {
                 return Ok((gene, f64::NAN, false));

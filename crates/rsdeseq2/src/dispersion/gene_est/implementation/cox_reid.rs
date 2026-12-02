@@ -1,6 +1,6 @@
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
-use crate::matrix::{try_alloc_matrix, try_zero_matrix};
+use crate::matrix::try_alloc_matrix;
 use crate::numeric::math::ProfileMath;
 use rcompat_numeric::math::dense::{lu_solve_in_place, matmul_to};
 use std::cell::RefCell;
@@ -15,10 +15,17 @@ type PreparedCoxReidDesign = crate::design::SharedDesignProducts;
 pub(super) struct CoxReidPreparation<'a> {
     pub(super) products: Option<&'a PreparedCoxReidDesign>,
     pub(super) subset: Option<&'a CoxReidSubset>,
+    pub(super) dense: Option<&'a RefCell<CoxReidDenseWorkspace>>,
 }
 
 #[derive(Default)]
-pub(crate) struct CoxReidSubset {
+pub(crate) struct DispersionWorkspace {
+    pub(super) subset: CoxReidSubset,
+    pub(super) dense: RefCell<CoxReidDenseWorkspace>,
+}
+
+#[derive(Default)]
+pub(super) struct CoxReidSubset {
     samples: CoxReidSamples,
     columns: Vec<usize>,
     products: Option<Arc<PreparedCoxReidDesign>>,
@@ -116,29 +123,23 @@ pub(super) fn prepare_weighted_cox_reid_subset<'a>(
 
 pub(crate) fn map_dispersion_rows<I, T>(
     rows: I,
-    reuse_subset: bool,
-    fit: impl Fn(Option<&mut CoxReidSubset>, I::Item) -> T + Sync + Send,
+    use_cox_reid: bool,
+    fit: impl Fn(Option<&mut DispersionWorkspace>, I::Item) -> T + Sync + Send,
 ) -> impl IndexedParallelIterator<Item = T>
 where
     I: IndexedParallelIterator,
     T: Send,
 {
     use rayon::iter::Either;
-    if reuse_subset {
-        Either::Left(rows.map_init(CoxReidSubset::default, move |subset, row| {
-            fit(Some(subset), row)
-        }))
+    if use_cox_reid {
+        Either::Left(
+            rows.map_init(DispersionWorkspace::default, move |workspace, row| {
+                fit(Some(workspace), row)
+            }),
+        )
     } else {
         Either::Right(rows.map(move |row| fit(None, row)))
     }
-}
-
-pub(crate) fn reuse_cox_reid_subset(
-    n_samples: usize,
-    has_observation_weights: bool,
-    use_cox_reid: bool,
-) -> bool {
-    n_samples > u64::BITS as usize && has_observation_weights && use_cox_reid
 }
 
 pub(super) fn prepare_unweighted_cox_reid_design(
@@ -260,49 +261,75 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
             Requirement::FiniteAndPositive,
         ));
     }
-    let mut matrices = cox_reid_weighted_design_matrices_prepared(
-        design,
-        mu,
-        alpha,
-        weights,
-        weight_threshold,
-        CoxReidMatrixOrder::Value,
-        prepared,
-    )?;
-    let determinant = determinant_in_place(&mut matrices.xtwx)?;
-    if !determinant.is_finite() || determinant <= 0.0 {
-        return Err(DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design determinant".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        });
-    }
-    Ok(-0.5 * determinant.ln_p())
+    prepared.evaluate(|workspace| {
+        cox_reid_design_matrices_impl::<false, false>(
+            design,
+            mu,
+            alpha,
+            weights,
+            weight_threshold,
+            prepared,
+            &mut workspace.crossproducts,
+        )?;
+        let determinant = determinant_in_place(&mut workspace.crossproducts.xtwx)?;
+        if !determinant.is_finite() || determinant <= 0.0 {
+            return Err(DeseqError::InvalidDimensions {
+                context: "Cox-Reid weighted design determinant".to_string(),
+                expected: design.n_coefficients(),
+                actual: 0,
+            });
+        }
+        Ok(-0.5 * determinant.ln_p())
+    })
 }
 
+#[derive(Default)]
+pub(super) struct CoxReidDenseWorkspace {
+    crossproducts: CoxReidDesignMatrices,
+    product: DenseMatrix,
+    intermediate: DenseMatrix,
+}
+
+impl CoxReidPreparation<'_> {
+    fn evaluate<T>(
+        self,
+        evaluate: impl FnOnce(&mut CoxReidDenseWorkspace) -> Result<T, DeseqError>,
+    ) -> Result<T, DeseqError> {
+        if let Some(dense) = self.dense {
+            evaluate(&mut dense.borrow_mut())
+        } else {
+            evaluate(&mut CoxReidDenseWorkspace::default())
+        }
+    }
+}
+
+#[derive(Default)]
 pub(super) struct CoxReidDesignMatrices {
     xtwx: DenseMatrix,
-    d_xtwx: Option<DenseMatrix>,
-    d2_xtwx: Option<DenseMatrix>,
+    d_xtwx: DenseMatrix,
+    d2_xtwx: DenseMatrix,
 }
 
 impl CoxReidDesignMatrices {
-    fn new<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(
+    fn prepare<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(
+        &mut self,
         columns: usize,
-    ) -> Result<Self, DeseqError> {
-        Ok(Self {
-            xtwx: try_zero_matrix(columns, columns, "Cox-Reid crossproduct")?,
-            d_xtwx: DERIVATIVE
-                .then(|| try_zero_matrix(columns, columns, "Cox-Reid derivative"))
-                .transpose()?,
-            d2_xtwx: SECOND_DERIVATIVE
-                .then(|| try_zero_matrix(columns, columns, "Cox-Reid second derivative"))
-                .transpose()?,
-        })
+    ) -> Result<(), DeseqError> {
+        self.xtwx
+            .try_reset_zeros(columns, columns, "Cox-Reid crossproduct")?;
+        if DERIVATIVE {
+            self.d_xtwx
+                .try_reset_zeros(columns, columns, "Cox-Reid derivative")?;
+        }
+        if SECOND_DERIVATIVE {
+            self.d2_xtwx
+                .try_reset_zeros(columns, columns, "Cox-Reid second derivative")?;
+        }
+        Ok(())
     }
 
     #[inline]
-    fn add_product<const CHECKED: bool>(
+    fn add_product<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool, const CHECKED: bool>(
         &mut self,
         left_idx: usize,
         right_idx: usize,
@@ -331,14 +358,14 @@ impl CoxReidDesignMatrices {
             "Cox-Reid weighted design xtwx",
         )?;
 
-        if let Some(d_xtwx) = d_xtwx {
+        if DERIVATIVE {
             add(
                 &mut d_xtwx[(left_idx, right_idx)],
                 weight_terms.d_weight,
                 "Cox-Reid weighted design derivative",
             )?;
         }
-        if let Some(d2_xtwx) = d2_xtwx {
+        if SECOND_DERIVATIVE {
             add(
                 &mut d2_xtwx[(left_idx, right_idx)],
                 weight_terms.d2_weight,
@@ -348,24 +375,26 @@ impl CoxReidDesignMatrices {
         Ok(())
     }
 
-    fn all_finite(&self) -> bool {
-        std::iter::once(&self.xtwx)
-            .chain(&self.d_xtwx)
-            .chain(&self.d2_xtwx)
-            .flat_map(DenseMatrix::as_slice)
-            .all(|value| value.is_finite())
+    fn all_finite<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(&self) -> bool {
+        fn finite(matrix: &DenseMatrix) -> bool {
+            matrix.as_slice().iter().all(|value| value.is_finite())
+        }
+        finite(&self.xtwx)
+            && (!DERIVATIVE || finite(&self.d_xtwx))
+            && (!SECOND_DERIVATIVE || finite(&self.d2_xtwx))
     }
 
-    fn clear(&mut self) {
-        for matrix in std::iter::once(&mut self.xtwx)
-            .chain(&mut self.d_xtwx)
-            .chain(&mut self.d2_xtwx)
-        {
-            matrix.as_mut_slice().fill(0.0);
+    fn clear<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(&mut self) {
+        self.xtwx.fill(0.0);
+        if DERIVATIVE {
+            self.d_xtwx.fill(0.0);
+        }
+        if SECOND_DERIVATIVE {
+            self.d2_xtwx.fill(0.0);
         }
     }
 
-    fn fill_lower_triangle(&mut self) {
+    fn fill_lower_triangle<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(&mut self) {
         let Self {
             xtwx,
             d_xtwx,
@@ -376,58 +405,14 @@ impl CoxReidDesignMatrices {
         for left in 0..p {
             for right in (left + 1)..p {
                 xtwx[(right, left)] = xtwx[(left, right)];
-                if let Some(matrix) = d_xtwx {
-                    matrix[(right, left)] = matrix[(left, right)];
+                if DERIVATIVE {
+                    d_xtwx[(right, left)] = d_xtwx[(left, right)];
                 }
-                if let Some(matrix) = d2_xtwx {
-                    matrix[(right, left)] = matrix[(left, right)];
+                if SECOND_DERIVATIVE {
+                    d2_xtwx[(right, left)] = d2_xtwx[(left, right)];
                 }
             }
         }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum CoxReidMatrixOrder {
-    Value,
-    Derivative,
-    SecondDerivative,
-}
-
-pub(super) fn cox_reid_weighted_design_matrices_prepared(
-    design: &DesignMatrix,
-    mu: &[f64],
-    alpha: f64,
-    weights: Option<&[f64]>,
-    weight_threshold: f64,
-    order: CoxReidMatrixOrder,
-    prepared: CoxReidPreparation<'_>,
-) -> Result<CoxReidDesignMatrices, DeseqError> {
-    match order {
-        CoxReidMatrixOrder::Value => cox_reid_design_matrices_impl::<false, false>(
-            design,
-            mu,
-            alpha,
-            weights,
-            weight_threshold,
-            prepared,
-        ),
-        CoxReidMatrixOrder::Derivative => cox_reid_design_matrices_impl::<true, false>(
-            design,
-            mu,
-            alpha,
-            weights,
-            weight_threshold,
-            prepared,
-        ),
-        CoxReidMatrixOrder::SecondDerivative => cox_reid_design_matrices_impl::<true, true>(
-            design,
-            mu,
-            alpha,
-            weights,
-            weight_threshold,
-            prepared,
-        ),
     }
 }
 
@@ -441,7 +426,8 @@ pub(super) fn cox_reid_design_matrices_impl<
     weights: Option<&[f64]>,
     weight_threshold: f64,
     prepared: CoxReidPreparation<'_>,
-) -> Result<CoxReidDesignMatrices, DeseqError> {
+    matrices: &mut CoxReidDesignMatrices,
+) -> Result<(), DeseqError> {
     if design.n_samples() != mu.len() {
         return Err(invalid_dimensions(
             "Cox-Reid design samples",
@@ -465,6 +451,7 @@ pub(super) fn cox_reid_design_matrices_impl<
             alpha,
             products,
             0..mu.len(),
+            matrices,
         );
     }
     if let Some(subset) = prepared.subset {
@@ -475,6 +462,7 @@ pub(super) fn cox_reid_design_matrices_impl<
                 alpha,
                 products,
                 subset.samples.iter(),
+                matrices,
             );
         }
         return cox_reid_selected_design_matrices::<DERIVATIVE, SECOND_DERIVATIVE>(
@@ -484,6 +472,7 @@ pub(super) fn cox_reid_design_matrices_impl<
             subset.samples.iter(),
             &subset.columns,
             &mut subset.active_columns.borrow_mut(),
+            matrices,
         );
     }
     let selected_samples = cox_reid_sample_indices(weights, mu.len(), weight_threshold);
@@ -505,6 +494,7 @@ pub(super) fn cox_reid_design_matrices_impl<
         selected_samples.iter().copied(),
         &selected_columns,
         &mut active_columns,
+        matrices,
     )
 }
 
@@ -515,7 +505,8 @@ fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVA
     selected_samples: impl ExactSizeIterator<Item = usize>,
     selected_columns: &[usize],
     active_columns: &mut Vec<(usize, f64)>,
-) -> Result<CoxReidDesignMatrices, DeseqError> {
+    matrices: &mut CoxReidDesignMatrices,
+) -> Result<(), DeseqError> {
     if selected_samples.len() == 0 || selected_columns.is_empty() {
         return Err(DeseqError::InvalidDimensions {
             context: "Cox-Reid weighted design subset".to_string(),
@@ -526,7 +517,7 @@ fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVA
     // Weighted Cox-Reid drops samples below threshold, then drops columns that
     // are zero on the retained sample subset before building determinant terms.
     let p = selected_columns.len();
-    let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
+    matrices.prepare::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
     if active_columns.capacity() < p {
         *active_columns = try_alloc_matrix(p, 1, "Cox-Reid active columns")?;
     }
@@ -552,7 +543,7 @@ fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVA
             for (right_idx, right_value) in active_columns.iter().copied().skip(left_pos) {
                 let x_product = checked::try_mul(left_value, right_value)
                     .nonfinite_at("Cox-Reid weighted design product", Some(sample))?;
-                matrices.add_product::<true>(
+                matrices.add_product::<DERIVATIVE, SECOND_DERIVATIVE, true>(
                     left_idx,
                     right_idx,
                     x_product,
@@ -562,8 +553,8 @@ fn cox_reid_selected_design_matrices<const DERIVATIVE: bool, const SECOND_DERIVA
             }
         }
     }
-    matrices.fill_lower_triangle();
-    Ok(matrices)
+    matrices.fill_lower_triangle::<DERIVATIVE, SECOND_DERIVATIVE>();
+    Ok(())
 }
 
 pub(super) fn cox_reid_prepared_design_matrices<
@@ -575,7 +566,8 @@ pub(super) fn cox_reid_prepared_design_matrices<
     alpha: f64,
     prepared: &PreparedCoxReidDesign,
     samples: impl ExactSizeIterator<Item = usize> + Clone,
-) -> Result<CoxReidDesignMatrices, DeseqError> {
+    matrices: &mut CoxReidDesignMatrices,
+) -> Result<(), DeseqError> {
     // Prepared products keep all the original design columns.
     let p = design.n_coefficients();
     if samples.len() == 0 || p == 0 {
@@ -585,33 +577,29 @@ pub(super) fn cox_reid_prepared_design_matrices<
             actual: 0,
         });
     }
-    let mut matrices = CoxReidDesignMatrices::new::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
+    matrices.prepare::<DERIVATIVE, SECOND_DERIVATIVE>(p)?;
     let defer_checks = alpha >= 1e-100;
     if !defer_checks
         || accumulate_prepared_design::<DERIVATIVE, SECOND_DERIVATIVE, false>(
-            &mut matrices,
+            matrices,
             mu,
             alpha,
             prepared,
             samples.clone(),
         )
         .is_err()
-        || !matrices.all_finite()
+        || !matrices.all_finite::<DERIVATIVE, SECOND_DERIVATIVE>()
     {
         // Replay in sample order to preserve the first failing operation.
         if defer_checks {
-            matrices.clear();
+            matrices.clear::<DERIVATIVE, SECOND_DERIVATIVE>();
         }
         accumulate_prepared_design::<DERIVATIVE, SECOND_DERIVATIVE, true>(
-            &mut matrices,
-            mu,
-            alpha,
-            prepared,
-            samples,
+            matrices, mu, alpha, prepared, samples,
         )?;
     }
-    matrices.fill_lower_triangle();
-    Ok(matrices)
+    matrices.fill_lower_triangle::<DERIVATIVE, SECOND_DERIVATIVE>();
+    Ok(())
 }
 
 fn accumulate_prepared_design<
@@ -642,7 +630,7 @@ fn accumulate_prepared_design<
                     value: x_product,
                 });
             }
-            matrices.add_product::<CHECKED>(
+            matrices.add_product::<DERIVATIVE, SECOND_DERIVATIVE, CHECKED>(
                 left_idx,
                 right_idx,
                 x_product,
@@ -706,20 +694,43 @@ fn select_cox_reid_columns(
     Ok(all_columns)
 }
 
+fn first_inverse_product<'a>(
+    crossproduct: &'a mut DenseMatrix,
+    derivative: &DenseMatrix,
+    work: &'a mut DenseMatrix,
+    coefficients: usize,
+) -> Result<(&'a DenseMatrix, &'a mut DenseMatrix), DeseqError> {
+    let order = crossproduct.nrows();
+    if order > 4 {
+        wide_inverse_product(crossproduct, derivative, work, coefficients)?;
+        Ok((work, crossproduct))
+    } else {
+        if !try_inverse_in_place(crossproduct)? {
+            return Err(singular_crossproduct(coefficients));
+        }
+        work.try_reset_zeros(order, order, "matrix product")?;
+        matmul_to(crossproduct, derivative, work)?;
+        Ok((crossproduct, work))
+    }
+}
+
 #[inline(never)]
 fn wide_inverse_product(
-    mut crossproduct: DenseMatrix,
+    crossproduct: &mut DenseMatrix,
     derivative: &DenseMatrix,
+    inverse: &mut DenseMatrix,
     coefficients: usize,
-) -> Result<(DenseMatrix, DenseMatrix), DeseqError> {
+) -> Result<(), DeseqError> {
     let order = crossproduct.nrows();
-    let mut inverse = try_zero_matrix(order, order, "LU inverse")?;
-    inverse.fill_with_identity();
-    if !lu_solve_in_place(&mut crossproduct, inverse.as_mut_slice()) {
+    inverse.try_reset_zeros(order, order, "LU inverse")?;
+    for column in 0..order {
+        inverse[(column, column)] = 1.0;
+    }
+    if !lu_solve_in_place(crossproduct, inverse.as_mut_slice()) {
         return Err(singular_crossproduct(coefficients));
     }
-    matmul_to(&inverse, derivative, &mut crossproduct)?;
-    Ok((inverse, crossproduct))
+    matmul_to(inverse, derivative, crossproduct)?;
+    Ok(())
 }
 
 fn singular_crossproduct(coefficients: usize) -> DeseqError {
@@ -791,33 +802,25 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
     prepared: CoxReidPreparation<'_>,
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
-    let matrices = cox_reid_weighted_design_matrices_prepared(
-        design,
-        mu,
-        alpha,
-        weights,
-        weight_threshold,
-        CoxReidMatrixOrder::Derivative,
-        prepared,
-    )?;
-    let mut inverse = matrices.xtwx;
-    let d_xtwx = matrices
-        .d_xtwx
-        .ok_or_else(|| DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design derivative".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        })?;
-    let product = if inverse.nrows() > 4 {
-        wide_inverse_product(inverse, &d_xtwx, design.n_coefficients())?.1
-    } else {
-        if !try_inverse_in_place(&mut inverse)? {
-            return Err(singular_crossproduct(design.n_coefficients()));
-        }
-        matmul(&inverse, &d_xtwx)?
-    };
-    let trace = matrix_trace(&product, "Cox-Reid trace product")?;
-    Ok(-0.5 * trace * alpha)
+    prepared.evaluate(|workspace| {
+        cox_reid_design_matrices_impl::<true, false>(
+            design,
+            mu,
+            alpha,
+            weights,
+            weight_threshold,
+            prepared,
+            &mut workspace.crossproducts,
+        )?;
+        let (_, product) = first_inverse_product(
+            &mut workspace.crossproducts.xtwx,
+            &workspace.crossproducts.d_xtwx,
+            &mut workspace.product,
+            design.n_coefficients(),
+        )?;
+        let trace = matrix_trace(product, "Cox-Reid trace product")?;
+        Ok(-0.5 * trace * alpha)
+    })
 }
 
 /// Second derivative of the Cox-Reid adjustment with respect to log alpha.
@@ -874,57 +877,50 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
     prepared: CoxReidPreparation<'_>,
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
-    let matrices = cox_reid_weighted_design_matrices_prepared(
-        design,
-        mu,
-        alpha,
-        weights,
-        weight_threshold,
-        CoxReidMatrixOrder::SecondDerivative,
-        prepared,
-    )?;
-    let mut inverse = matrices.xtwx;
-    let d_xtwx = matrices
-        .d_xtwx
-        .ok_or_else(|| DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design derivative".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        })?;
-    let d2_xtwx = matrices
-        .d2_xtwx
-        .ok_or_else(|| DeseqError::InvalidDimensions {
-            context: "Cox-Reid weighted design second derivative".to_string(),
-            expected: design.n_coefficients(),
-            actual: 0,
-        })?;
-    let (second_trace, curvature_trace, first_trace) = if inverse.nrows() > 4 {
-        let (inverse, product) = wide_inverse_product(inverse, &d_xtwx, design.n_coefficients())?;
-        curvature_traces(&inverse, &d_xtwx, &d2_xtwx, product)?
-    } else {
-        if !try_inverse_in_place(&mut inverse)? {
-            return Err(singular_crossproduct(design.n_coefficients()));
-        }
-        let product = matmul(&inverse, &d_xtwx)?;
-        curvature_traces(&inverse, &d_xtwx, &d2_xtwx, product)?
-    };
-    let second_alpha = 0.5 * (second_trace - curvature_trace);
-    let first_log_alpha = -0.5 * first_trace * alpha;
-    checked_cox_reid_log_alpha_second_derivative(second_alpha, alpha, first_log_alpha)
+    prepared.evaluate(|workspace| {
+        cox_reid_design_matrices_impl::<true, true>(
+            design,
+            mu,
+            alpha,
+            weights,
+            weight_threshold,
+            prepared,
+            &mut workspace.crossproducts,
+        )?;
+        let matrices = &mut workspace.crossproducts;
+        let (inverse, product) = first_inverse_product(
+            &mut matrices.xtwx,
+            &matrices.d_xtwx,
+            &mut workspace.product,
+            design.n_coefficients(),
+        )?;
+        let (second_trace, curvature_trace, first_trace) = curvature_traces(
+            inverse,
+            &matrices.d_xtwx,
+            &matrices.d2_xtwx,
+            product,
+            &mut workspace.intermediate,
+        )?;
+        let second_alpha = 0.5 * (second_trace - curvature_trace);
+        let first_log_alpha = -0.5 * first_trace * alpha;
+        checked_cox_reid_log_alpha_second_derivative(second_alpha, alpha, first_log_alpha)
+    })
 }
 
 fn curvature_traces(
     inverse: &DenseMatrix,
     derivative: &DenseMatrix,
     curvature: &DenseMatrix,
-    mut product: DenseMatrix,
+    product: &mut DenseMatrix,
+    intermediate: &mut DenseMatrix,
 ) -> Result<(f64, f64, f64), DeseqError> {
-    let mut intermediate = matmul(&product, inverse)?;
-    let first_trace = matrix_trace(&product, "Cox-Reid trace product");
-    matmul_to(&intermediate, derivative, &mut product)?;
-    let second_trace = matrix_trace(&product, "Cox-Reid second trace product")?;
-    matmul_to(inverse, curvature, &mut intermediate)?;
-    let curvature_trace = matrix_trace(&intermediate, "Cox-Reid trace product")?;
+    intermediate.try_reset_zeros(product.nrows(), inverse.ncols(), "matrix product")?;
+    matmul_to(product, inverse, intermediate)?;
+    let first_trace = matrix_trace(product, "Cox-Reid trace product");
+    matmul_to(intermediate, derivative, product)?;
+    let second_trace = matrix_trace(product, "Cox-Reid second trace product")?;
+    matmul_to(inverse, curvature, intermediate)?;
+    let curvature_trace = matrix_trace(intermediate, "Cox-Reid trace product")?;
     Ok((second_trace, curvature_trace, first_trace?))
 }
 

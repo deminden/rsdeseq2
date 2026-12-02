@@ -46,7 +46,7 @@ pub(super) fn fit_dispersion_for_gene_detailed(
 
 pub(super) fn fit_dispersion_for_gene_with_scratch(
     input: DispersionFitInput<'_>,
-    mut scratch: Option<&mut CoxReidSubset>,
+    mut scratch: Option<&mut DispersionWorkspace>,
 ) -> Result<GeneDispersionFitDiagnostics, DeseqError> {
     let options = input.options;
     match (options.precision, options.fit_method) {
@@ -233,14 +233,14 @@ pub fn line_search_dispersion(
 
 pub(crate) fn estimate_dispersion(
     input: DispersionFitInput<'_>,
-    scratch: Option<&mut CoxReidSubset>,
+    scratch: Option<&mut DispersionWorkspace>,
 ) -> Result<DispersionSolution, DeseqError> {
     solve_dispersion(input, scratch, |estimate, _| Ok(estimate))
 }
 
 fn solve_dispersion<T>(
     input: DispersionFitInput<'_>,
-    scratch: Option<&mut CoxReidSubset>,
+    scratch: Option<&mut DispersionWorkspace>,
     finish: impl FnOnce(DispersionSolution, DispersionObjectiveInput<'_>) -> Result<T, DeseqError>,
 ) -> Result<T, DeseqError> {
     let counts = input.counts;
@@ -274,8 +274,9 @@ fn solve_dispersion<T>(
     }
 
     let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
-    let mut local = CoxReidSubset::default();
-    let subset = prepare_weighted_cox_reid_subset(input, scratch.unwrap_or(&mut local));
+    let mut local = DispersionWorkspace::default();
+    let workspace = scratch.unwrap_or(&mut local);
+    let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
         counts,
@@ -288,6 +289,7 @@ fn solve_dispersion<T>(
         prepared_cox: CoxReidPreparation {
             products: products.as_deref(),
             subset,
+            dense: Some(&workspace.dense),
         },
         count_cache: None,
     };
