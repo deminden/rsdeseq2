@@ -31,6 +31,10 @@ refit ran, a `refit` row. It excludes genes skipped for all-zero counts
 or failed observation weights. `NA` indicates unavailable covariance.
 Rust callers can retrieve the count with `DeseqFit::nonfinite_covariance_rows`.
 
+Wald and LRT use `--precision compatible` by default. Use
+`--precision converged` for numerical validation and investigating
+unusual fits. [Fitting precision](compatibility.md#fitting-precision)
+
 ```bash
 rsdeseq2 size-factors \
   --counts counts.tsv \

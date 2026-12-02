@@ -11,9 +11,9 @@ contrasts, including a matched 0.7.0 release baseline.
 [DESeq2 1.54.0 comparison](reports/precision-deseq2-1.54.0.md)
 · [Validation procedure](testing-parity.md)
 
-Compatible is the 0.8.0 default and targets DESeq2 1.54.0 stopping
-behavior. Converged is an opt-in mode that solves the estimating
-equations to tighter tolerances. The matched-input reports cover
+Compatible is the 0.8.0 default for routine analyses. Converged is
+an opt-in mode for numerical validation and investigating unusual fits.
+The matched-input reports cover
 dispersion, coefficients and trend fitting. [Dispersion](reports/precision-dispersion-0.8.0.md)
 · [Coefficients](reports/precision-glm-0.8.0.md)
 · [Trend](reports/precision-trend-0.8.0.md)

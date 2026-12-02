@@ -5,8 +5,8 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 ## 0.8.0
 
 - Use Compatible by default in the crate, CLI and R package, with
-  DESeq2 1.54.0 as the reference. Converged is opt-in and uses the
-  multiprecision oracle for verification.
+  DESeq2 1.54.0 as the reference. Converged is opt-in for numerical
+  validation and investigating unusual fits.
 - Use `Analysis::expanded_beta_prior` with `ExpandedDesign`, `SuppliedBetaPrior`
   and `ResultColumn` for the supplied-dispersion expanded Wald fit. This
   replaces the 40 `fit_expanded_*_wald_*_results*` functions. Size factors

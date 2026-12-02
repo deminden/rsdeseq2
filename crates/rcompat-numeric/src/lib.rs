@@ -32,6 +32,6 @@ pub enum Precision {
     /// Follow the reference implementation's convergence behavior.
     #[default]
     Compatible,
-    /// Solve the documented estimating equations to near rounding precision.
+    /// Use tighter tolerances for numerical validation and investigating unusual fits.
     Converged,
 }

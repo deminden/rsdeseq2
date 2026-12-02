@@ -71,6 +71,24 @@ differently from R
 
 ## Numerical expectations
 
+### Fitting precision
+
+Compatible is the default in Rust, the CLI and R. It follows DESeq2
+1.54.0 fitting and stopping rules and is the mode to use for routine
+analyses and DESeq2 comparisons.
+
+Converged is an opt-in mode for numerical validation and investigating
+unusual fits, including sparse genes. It solves the estimating equations
+to tighter tolerances. Multiprecision oracle tests check the numerical
+accuracy of those solutions.
+The two modes can give different standard errors and significance calls.
+In the eleven-contrast GTEx replay, Converged took about ten times as long
+as Compatible. [GLM precision report](reports/precision-glm-0.8.0.md)
+· [Significance comparisons](reports/precision-deseq2-1.54.0.md#converged-significance-checks)
+· [Paired timings](benchmarks.md#both-precision-modes)
+
+### Arithmetic and reference comparisons
+
 Accuracy uses independent original-R/DESeq2/ashr/apeglm references and
 field-specific absolute/relative bounds. Exact equality between standalone
 and R-wrapped execution is checked separately. This does not imply bitwise

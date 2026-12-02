@@ -14,6 +14,10 @@ dispersion estimation and Wald or full/reduced LRT fitting. Formula metadata is
 translated in R; expressions and design values are computed in Rust.
 `estimateDispersionsRust()` returns final dispersions from the same pipeline.
 
+Fitting defaults to `precision = "compatible"`. Use
+`precision = "converged"` for numerical validation and investigating
+unusual fits. [Fitting precision](compatibility.md#fitting-precision)
+
 Matrix/list inputs return `rsdeseq2RustFit`, retaining counts, design, coefficients,
 covariance, normalization, test and result state. Dataset fits return the dataset
 with the Rust fit in metadata, `mu`/original `cooks` assays, and implemented row

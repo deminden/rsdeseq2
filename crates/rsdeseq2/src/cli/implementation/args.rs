@@ -376,7 +376,7 @@ pub(super) struct LrtArgs {
 
 #[derive(Clone, Copy, Debug, clap::Args)]
 pub(super) struct AnalysisModeArgs {
-    /// Numerical convergence policy.
+    /// Fitting precision. Use converged for numerical validation and investigating unusual fits.
     #[arg(long, value_enum, default_value = "compatible")]
     pub(super) precision: PrecisionArg,
     /// Include natural log p-value and adjusted p-value columns.

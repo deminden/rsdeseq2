@@ -29,7 +29,7 @@ the hashes from the verified DESeq2 1.54.0 comparison.
 A release build of `9001d9b` ran both modes on the same eleven contrasts
 and Apple M5, using one alternating pair per contrast at each worker
 count. Wall time is the sum across contrasts. Peak RSS is the largest
-per-process measurement.
+per-process measurement. [Fitting precision](compatibility.md#fitting-precision)
 
 | Workers | Compatible wall time | Converged wall time | Compatible peak RSS | Converged peak RSS |
 | --- | ---: | ---: | ---: | ---: |

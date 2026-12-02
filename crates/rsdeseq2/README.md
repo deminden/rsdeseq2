@@ -4,8 +4,7 @@ Run DESeq2-compatible RNA-seq differential expression in Rust. Use the crate
 in your application or run the standalone command-line tool. Both run without
 R or DESeq2.
 
-Compatible mode uses DESeq2 1.54.0 as its reference. Converged mode is
-available for fits that meet tighter numerical convergence criteria.
+The default analysis uses DESeq2 1.54.0 as its reference.
 [Validation and performance][benchmark]
 
 ## Install

@@ -85,8 +85,10 @@ Only perform these steps after an explicit publication request:
 
 1. Select committed source, confirm an unused version/tag and align all own
    package versions. Complete the source and numerical gates above.
-2. Verify the installation instructions, CI for the selected commit,
-   release notes, package contents and artifact identities.
+2. Verify the installation instructions, release notes, package contents
+   and artifact identities. Check CI for the selected commit, including
+   the [Platform checks workflow](../.github/workflows/platform-checks.yml)
+   and its native Windows MSVC job.
 3. If the required numeric, formula or shrinkage crate versions are new,
    publish them first with the matching `rcompat-vX.Y.Z` workflow. The
    collation dependency retains version 0.1.0 for the 0.8.0 package.

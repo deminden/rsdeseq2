@@ -136,7 +136,7 @@ Options:
       --output <OUTPUT>
           Output TSV path
       --precision <PRECISION>
-          Numerical convergence policy [default: compatible] [possible values: compatible, converged]
+          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
       --log-probabilities
           Include natural log p-value and adjusted p-value columns
   -h, --help

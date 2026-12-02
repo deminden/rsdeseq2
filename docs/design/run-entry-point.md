@@ -12,6 +12,7 @@ selects the design, test and outputs for one run.
 | Design | `Analysis::new(counts, design)` for a numeric matrix, `Analysis::formula(counts, formula)` for the builder's model frame, or `Analysis::without_design(counts)` for size factors |
 | Test and dispersion | Wald with estimated dispersion by default. Use `lrt` or `lrt_formula` to supply a reduced design, and `fixed_dispersion` to supply dispersions |
 | Mean model and trend | `means(MeanModel)` selects automatic, GLM or linear means. `fit_type(FitType)` overrides the builder's trend for one run |
+| Precision | Compatible by default. Use `precision(Precision::Converged)` for [numerical validation and fit diagnostics](../compatibility.md#fitting-precision) |
 | Result column | `result(ResultColumn)` selects a coefficient or contrast |
 | Other output controls | `cooks_replacement` requests replacement and refitting, `stop_after(Stage)` selects an early stage, and `beta_prior(true)` selects the supported formula beta-prior Wald fit |
 

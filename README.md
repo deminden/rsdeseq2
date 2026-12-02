@@ -144,8 +144,8 @@ workflows.
 
 ## Validation and Performance
 
-Compatible mode in 0.8.0 targets the current stable DESeq2 release,
-1.54.0 in Bioconductor 3.24. [DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
+The default analysis in 0.8.0 targets DESeq2 1.54.0 in Bioconductor 3.24.
+[DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
 · [0.8.0 compatibility measurements](docs/reports/precision-deseq2-1.54.0.md)
 
 Portable Compatible fits were compared with an independent DESeq2 1.54.0

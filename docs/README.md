@@ -7,6 +7,7 @@ These guides describe the workflows and validation of rsdeseq2 0.8.0.
 | Run file-based analysis | [CLI](cli.md) |
 | Use R fits, results, transforms and shrinkage | [R wrapper](r-wrapper.md) |
 | Check supported methods and limits | [Compatibility](compatibility.md), [numerical ownership contract](native-supported-contract.md) |
+| Choose fitting precision | [Fitting precision](compatibility.md#fitting-precision) |
 | Understand statistical implementation | [Algorithms](algorithms.md), [platform arithmetic](platform_arithmetic.md), [summation rules](summation-rules.md), [DESeq2 quirks](deseq2-quirks.md) |
 | Review precision, speed and memory | [Current validation](testing-parity.md#ci-status), [DESeq2 precision measurements](reports/precision-deseq2-1.54.0.md), [benchmark procedure](benchmarks.md) |
 | Reproduce data and independent references | [Reproducibility](reproducibility.md) |
