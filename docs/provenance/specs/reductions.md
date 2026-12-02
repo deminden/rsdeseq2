@@ -242,6 +242,10 @@ through the final addition. Check the completed response vector for
 finiteness. On a domain or response failure, replay the checked operations
 in sample order to preserve the first failing field, sample, and value.
 
+Select the logarithm implementation once per response fill under the active
+numeric profile. Check the input domain and the response finiteness in one
+pass over the completed vector.
+
 Test positive subnormal and very large means and offsets, nonfinite log
 offsets, and an overflowing scaled residual followed by a later invalid
 input. Compare bitwise outputs and paired compact timings in both
