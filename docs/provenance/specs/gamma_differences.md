@@ -141,3 +141,11 @@ unused, the same scalar functions fill the slots on first use.
 Check the emitted values bit for bit against the scalar recurrence
 and check exact Portable fit output. Compare both modes on paired
 compact fits.
+
+The curvature can share the trigamma integral recurrence over the
+same selected counts. Advance its compensated sum with the scalar
+term `-s * s * (s / (1 + s))`, where `s = 1 / (a + k)`. Preserve
+the scalar nonfinite-term handling. Store the endpoints in the
+trigamma integral slots before the curvature calculation and retain
+any digamma values already cached at the same inverse dispersion.
+Requests outside the short recurrence use the scalar path.
