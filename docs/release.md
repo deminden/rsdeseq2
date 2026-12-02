@@ -17,6 +17,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo +1.96.0 check --locked --workspace --all-targets
 python3 scripts/validation/check_docs.py
+python3 scripts/validation/check_module_cycles.py
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 cargo package --locked --all-features -p rsdeseq2
 ```

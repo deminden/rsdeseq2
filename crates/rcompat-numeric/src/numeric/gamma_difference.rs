@@ -1,7 +1,7 @@
 //! Differences of the gamma family over an integer count interval.
 
+use super::elementary::log1pmx;
 use super::math::ProfileMath;
-use crate::probability::log1pmx;
 
 const RECURRENCE_LIMIT: u32 = 32;
 const STIRLING_START: f64 = 16.0;

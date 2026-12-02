@@ -1,5 +1,6 @@
 //! Stable gamma normalization and chi-square tails.
 use super::quadrature::integrate_positive_tail;
+use crate::numeric::elementary::log1pmx;
 use crate::numeric::math::ProfileMath;
 use crate::numeric::special::{gamma_lr, gamma_ur};
 
@@ -52,24 +53,6 @@ pub fn stirling_correction(mut a: f64) -> f64 {
                                 + square
                                     * (-1.0 / 1680.0
                                         + square * (1.0 / 1188.0 - square * (691.0 / 360360.0))))))
-}
-
-/// Stable remainder log(1+x)-x, needed in gamma and beta log densities.
-pub fn log1pmx(x: f64) -> f64 {
-    if x.abs() > 0.125 {
-        return x.ln_1p_p() - x;
-    }
-    let mut term = -0.5 * x * x;
-    let mut sum = term;
-    for k in 2..128 {
-        let k = f64::from(k);
-        term *= -x * k / (k + 1.0);
-        sum += term;
-        if term.abs() <= sum.abs() * f64::EPSILON {
-            break;
-        }
-    }
-    sum
 }
 
 /// Upper tail of a chi-square statistic for large degrees of freedom.

@@ -3,7 +3,7 @@
 //! needed when posterior moments subtract nearby log probabilities.
 #![allow(clippy::excessive_precision)]
 
-use crate::numeric::math::ProfileMath;
+use super::math::ProfileMath;
 
 const CENTRAL_LIMIT: f64 = 0.67448975;
 

@@ -4,7 +4,7 @@
 /// probabilities underflow. Infinite arguments have their limiting values;
 /// NaN propagates. This does not change the existing Wald probability path.
 pub fn normal_log_upper_tail(q: f64) -> f64 {
-    crate::probability::normal_log_upper_tail(q)
+    crate::numeric::normal_log::normal_log_upper_tail(q)
 }
 
 /// Standard normal log CDF, retaining small log probabilities near one.

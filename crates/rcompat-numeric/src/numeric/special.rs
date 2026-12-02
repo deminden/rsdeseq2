@@ -28,6 +28,7 @@
 //! profile gives the same bits on every host.
 
 use crate::numeric::math::ProfileMath;
+use crate::numeric::normal_log::normal_log_upper_tail;
 use crate::numeric::normal_tail::normal_upper_tail;
 
 const PI: f64 = std::f64::consts::PI;
@@ -942,7 +943,7 @@ pub fn gamma_log_ur(a: f64, x: f64) -> f64 {
             if log_ratio >= -0.5 {
                 let exponent = a * log_ratio;
                 let z = (-2.0 * exponent).sqrt();
-                let normal_log = crate::probability::normal_log_upper_tail(z);
+                let normal_log = normal_log_upper_tail(z);
                 let eta = (-2.0 * log_ratio).sqrt();
                 let scale = (exponent - normal_log - 0.5 * ((2.0 * PI).ln_p() + a.ln_p())).exp_p();
                 return normal_log + (scale * temme_series(a, eta)).ln_1p_p();
