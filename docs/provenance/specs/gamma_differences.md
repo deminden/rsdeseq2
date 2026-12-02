@@ -107,3 +107,27 @@ accumulation unchanged. A gene with unique counts skips the cache.
 The count assignment and values belong to the solve, so neither the
 ordering nor the cache contents depend on the worker count. Retain the
 scalar evaluation when the optional cache allocation fails.
+
+## Shared prefixes for short score recurrences
+
+The short recurrence for the digamma integral remainder can emit a
+value at each requested count while advancing a single compensated
+sum. Advance the recurrence in ascending integer order and read
+the sum and its residual at each requested endpoint. Preserve the
+first nonfinite term or partial sum for subsequent endpoints. If a
+request is outside the short recurrence or precedes the running
+endpoint, evaluate that request with the scalar routine.
+
+Use the prefix for repeated positive counts up to 32. The solve
+selects it when the sum of those counts minus the largest is at
+least 64, so it avoids at least 64 recurrence steps each time it runs.
+Compute an upper bound on the absolute count-minus-mean differences
+for those samples. At shape at least twice that bound, with a finite
+shape-plus-mean denominator throughout, they all use the integral
+score formula. Fill their existing slots before the score reduction.
+Keep the original sample order and weighting. When the prefix is
+unused, the same scalar functions fill the slots on first use.
+
+Check the emitted values bit for bit against the scalar recurrence
+and check exact Portable fit output. Compare both modes on paired
+compact fits.
