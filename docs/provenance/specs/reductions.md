@@ -231,3 +231,18 @@ same order. On nonfinite assembly, clear the active buffers before checked
 replay. Test cold and warm allocations on both sides of the LU threshold,
 including changing retained-column shapes, and require exact output and
 no measurable regression on compact weighted and unweighted fits.
+
+## IRLS working response validation
+
+IRLS uses precomputed log offsets. Form each response as the sum of
+`log(mu) + (-log(offset))` and `(count + (-mu)) / mu`, in the existing
+binary64 order. Track whether all means and offsets are strictly positive
+and finite. Given that domain, a nonfinite intermediate remains nonfinite
+through the final addition. Check the completed response vector for
+finiteness. On a domain or response failure, replay the checked operations
+in sample order to preserve the first failing field, sample, and value.
+
+Test positive subnormal and very large means and offsets, nonfinite log
+offsets, and an overflowing scaled residual followed by a later invalid
+input. Compare bitwise outputs and paired compact timings in both
+precision modes.
