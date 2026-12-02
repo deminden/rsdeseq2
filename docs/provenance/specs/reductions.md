@@ -268,13 +268,12 @@ precision modes.
 
 ## Gene-wise fitted mean storage
 
-The active gene indices are ascending and unique. Split the output
-mean matrix into disjoint mutable rows for those indices before
+The active gene indices are ascending and unique. Fill their rows in
+the output mean matrix with the existing pointwise mean floor before
 dispatching the fits. Leave inactive rows and their previous values
-intact. Each fit writes the existing pointwise mean floor into its
-assigned row and lends that row to the dispersion optimizer. Rejoin
-only the fit diagnostics in active gene order. A failure still
-reports the first failing active gene and discards the partial fit.
+intact. Each optimizer borrows its row. Rejoin only the fit
+diagnostics in active gene order. A failure still reports the first
+failing active gene and discards the partial fit.
 
 Check sparse rows across successive selections and count heap
 allocations for the row-selection and fill path. Require exact outputs
