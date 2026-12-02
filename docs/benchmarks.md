@@ -63,6 +63,10 @@ runs the same result-only command for both binaries in alternating order, record
 wall time and peak RSS per process, applies the 2% summed-throughput rule and
 requires byte-identical results unless `--allow-output-change` is given. It does
 not replace the accepted DESeq2 comparison.
+To measure the cost of Converged on the same build, use that binary for
+both inputs and pass `--precision converged --baseline-precision compatible
+--allow-output-change`. Compare output hashes for each mode independently
+when replaying across worker counts.
 
 ## Pull request timing gate
 
