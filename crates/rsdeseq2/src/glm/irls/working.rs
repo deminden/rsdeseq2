@@ -77,18 +77,9 @@ fn working_weight(mu: f64, dispersion: f64) -> f64 {
 
 #[cfg(test)]
 pub(super) fn working_response(mu: &[f64], nf: &[f64], y: &[f64]) -> Result<Vec<f64>, DeseqError> {
-    working_response_with_log_factors(mu, nf, y, None)
-}
-
-#[cfg(test)]
-pub(super) fn working_response_with_log_factors(
-    mu: &[f64],
-    nf: &[f64],
-    y: &[f64],
-    log_nf: Option<&[f64]>,
-) -> Result<Vec<f64>, DeseqError> {
+    let log_nf = nf.iter().copied().map(f64::ln_p).collect::<Vec<_>>();
     let mut output = Vec::with_capacity(mu.len());
-    working_response_into(mu, nf, y, log_nf, &mut output)?;
+    working_response_into(mu, nf, y, &log_nf, &mut output)?;
     Ok(output)
 }
 
@@ -96,45 +87,120 @@ pub(super) fn working_response_into(
     mu: &[f64],
     nf: &[f64],
     y: &[f64],
-    log_nf: Option<&[f64]>,
+    log_nf: &[f64],
     output: &mut Vec<f64>,
 ) -> Result<(), DeseqError> {
     output.clear();
-    let values = mu
+    let samples = mu
         .iter()
-        .copied()
-        .zip(nf.iter().copied())
-        .zip(y.iter().copied())
-        .enumerate()
-        .map(
-            |(sample, ((mu, factor), count))| -> Result<f64, DeseqError> {
-                validate_positive_finite(mu, "mu", sample)?;
-                validate_positive_finite(factor, "normalization factor", sample)?;
-                let normalized_mean = match log_nf {
-                    Some(values) => checked::try_add(mu.ln_p(), -values[sample]),
-                    None => stable_log_normalized_mean(mu, factor),
-                };
-                let log_normalized_mu = normalized_mean
-                    .nonfinite_at("IRLS working response normalized mean", Some(sample))?;
-                let residual = checked::try_add(count, -mu)
-                    .nonfinite_at("IRLS working response residual", Some(sample))?;
-                let scaled_residual = checked::try_div(residual, mu)
-                    .nonfinite_at("IRLS working response scaled residual", Some(sample))?;
-                Ok(checked::try_add(log_normalized_mu, scaled_residual)
-                    .nonfinite_at("IRLS working response", Some(sample))?)
-            },
-        );
-    for value in values {
-        output.push(value?);
+        .zip(nf)
+        .zip(y)
+        .zip(log_nf)
+        .map(|(((&mean, &factor), &count), &log_factor)| (mean, factor, count, log_factor));
+    if crate::numeric_profile().uses_host_libm() {
+        extend_response(output, samples.clone(), f64::ln);
+    } else {
+        extend_response(output, samples.clone(), libm::log);
+    }
+    let valid =
+        mu.iter()
+            .zip(nf)
+            .zip(output.iter())
+            .fold(true, |valid, ((&mean, &factor), &value)| {
+                valid
+                    & (mean > 0.0)
+                    & mean.is_finite()
+                    & (factor > 0.0)
+                    & factor.is_finite()
+                    & value.is_finite()
+            });
+    if !valid {
+        output.clear();
+        for (sample, (mean, factor, count, log_factor)) in samples.enumerate() {
+            output.push(checked_response(sample, mean, factor, count, log_factor)?);
+        }
     }
     Ok(())
 }
 
-pub(super) fn stable_log_normalized_mean(mu: f64, factor: f64) -> checked::Checked {
-    for value in [mu, factor] {
-        if !value.is_finite() || value <= 0.0 {
-            return checked::reject(value);
+#[inline]
+fn extend_response(
+    output: &mut Vec<f64>,
+    samples: impl Iterator<Item = (f64, f64, f64, f64)>,
+    ln: impl Fn(f64) -> f64,
+) {
+    output.extend(samples.map(|(mean, _, count, log_factor)| {
+        let log_normalized_mean = ln(mean) + (-log_factor);
+        let residual = count + (-mean);
+        log_normalized_mean + residual / mean
+    }));
+}
+
+#[cold]
+fn checked_response(
+    sample: usize,
+    mean: f64,
+    factor: f64,
+    count: f64,
+    log_factor: f64,
+) -> Result<f64, DeseqError> {
+    validate_positive_finite(mean, "mu", sample)?;
+    validate_positive_finite(factor, "normalization factor", sample)?;
+    let log_normalized_mean = checked::try_add(mean.ln_p(), -log_factor)
+        .nonfinite_at("IRLS working response normalized mean", Some(sample))?;
+    let residual = checked::try_add(count, -mean)
+        .nonfinite_at("IRLS working response residual", Some(sample))?;
+    let scaled_residual = checked::try_div(residual, mean)
+        .nonfinite_at("IRLS working response scaled residual", Some(sample))?;
+    Ok(checked::try_add(log_normalized_mean, scaled_residual)
+        .nonfinite_at("IRLS working response", Some(sample))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn response_matches_checked_operations_at_binary64_limits() {
+        let means = [f64::from_bits(1), f64::MAX, 1.0, 0.125];
+        let factors = [f64::MAX, f64::from_bits(1), 1.0, 3.0];
+        let counts = [0.0, 3.0, 1.0, 0.25];
+        let logs = factors.map(f64::ln_p);
+        let expected = std::array::from_fn::<_, 4, _>(|sample| {
+            checked_response(
+                sample,
+                means[sample],
+                factors[sample],
+                counts[sample],
+                logs[sample],
+            )
+            .unwrap()
+            .to_bits()
+        });
+        let mut output = Vec::new();
+        working_response_into(&means, &factors, &counts, &logs, &mut output).unwrap();
+        assert!(output.iter().map(|value| value.to_bits()).eq(expected));
+    }
+
+    #[test]
+    fn response_replay_preserves_the_first_failure() {
+        for (mean, factor, count, log_factor) in [
+            (f64::MIN_POSITIVE, 1.0, f64::MAX, 0.0),
+            (f64::MAX, 1.0, -f64::MAX, 0.0),
+            (1.0, 1.0, 1.0, f64::INFINITY),
+            (1.0, f64::INFINITY, 1.0, 0.0),
+            (f64::INFINITY, 1.0, 1.0, 0.0),
+        ] {
+            let means = [1.0, mean, 0.0];
+            let factors = [1.0, factor, 1.0];
+            let counts = [1.0, count, 1.0];
+            let logs = [0.0, log_factor, 0.0];
+            let expected = checked_response(1, mean, factor, count, log_factor).unwrap_err();
+            let mut output = Vec::new();
+            let actual =
+                working_response_into(&means, &factors, &counts, &logs, &mut output).unwrap_err();
+            assert_eq!(actual.to_string(), expected.to_string());
+            assert_eq!(output, [0.0]);
         }
     }
-    checked::try_add(mu.ln_p(), -factor.ln_p())
 }

@@ -134,7 +134,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             previous_beta.copy_from_slice(beta);
         }
         working_weights_into(mu, dispersion, weight_row, w)?;
-        working_response_into(mu, nf, y, Some(log_nf), z)?;
+        working_response_into(mu, nf, y, log_nf, z)?;
         if !solve_weighted_least_squares(
             least_squares,
             input.x,
@@ -316,7 +316,8 @@ impl CoefficientRefinement {
 fn irls_working_vectors_reuse_the_worker_capacity() {
     let _ = crate::numeric_profile();
     let mut scratch = IrlsScratch::new(4, 2, false, false).unwrap();
-    let factors = [1.0, 0.6, 1.25, 1.5];
+    let factors: [f64; 4] = [1.0, 0.6, 1.25, 1.5];
+    let log_factors = factors.map(f64::ln_p);
     let counts = [2.0, 0.0, 3.0, 41.0];
     let weights = [0.0, 1.0, 0.33, 1.0];
     for (means, weights) in [
@@ -324,14 +325,20 @@ fn irls_working_vectors_reuse_the_worker_capacity() {
         ([1.5, 2.0, 2.75, 29.0], Some(weights.as_slice())),
     ] {
         let ((expected_weights, expected_response), fresh) = crate::test_allocations::count(|| {
-            (
-                working_weights(&means, 0.25, weights).unwrap(),
-                working_response(&means, &factors, &counts).unwrap(),
-            )
+            let mut response = Vec::new();
+            working_response_into(&means, &factors, &counts, &log_factors, &mut response).unwrap();
+            (working_weights(&means, 0.25, weights).unwrap(), response)
         });
         let ((), reused) = crate::test_allocations::count(|| {
             working_weights_into(&means, 0.25, weights, &mut scratch.weights).unwrap();
-            working_response_into(&means, &factors, &counts, None, &mut scratch.response).unwrap();
+            working_response_into(
+                &means,
+                &factors,
+                &counts,
+                &log_factors,
+                &mut scratch.response,
+            )
+            .unwrap();
         });
         assert_eq!((fresh, reused), (2, 0));
         for (expected, actual) in [
