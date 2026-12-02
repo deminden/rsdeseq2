@@ -179,7 +179,7 @@ fn weighted_search_reuses_its_selection_and_preserves_each_matrix() {
         subset: Some(&subset),
         ..Default::default()
     };
-    assert_eq!(subset.samples, [0, 1, 2]);
+    assert!(subset.samples.iter().eq([0, 1, 2]));
     assert_eq!(subset.columns, [0, 1]);
 
     let assemble = |alpha, preparation| {
@@ -222,9 +222,9 @@ fn weighted_full_columns_use_the_shared_design_products() {
         || prepare_weighted_cox_reid_subset(Some(&design), Some(&weights), options).unwrap();
     let first = select();
     let (second, allocations) = test_allocations::count(select);
-    assert_eq!(allocations, 2);
-    assert_eq!(second.samples, [0, 1, 4]);
-    assert_eq!(second.columns, [0, 1]);
+    assert_eq!(allocations, 0);
+    assert!(second.samples.iter().eq([0, 1, 4]));
+    assert_eq!(second.columns.capacity(), 0);
     assert_eq!(second.active_columns.borrow().capacity(), 0);
     assert!(Arc::ptr_eq(
         first.products.as_ref().unwrap(),
@@ -249,4 +249,25 @@ fn weighted_full_columns_use_the_shared_design_products() {
         ..Default::default()
     });
     assert_same_crossproducts(baseline, prepared);
+}
+
+#[test]
+fn weighted_sample_mask_and_vector_preserve_threshold_order() {
+    let mut weights = [0.0; 65];
+    weights[1] = 0.3;
+    weights[7] = 0.25;
+    weights[63] = 0.8;
+    weights[64] = 1.0;
+    let (mask, allocations) = test_allocations::count(|| CoxReidSamples::new(&weights[..64], 0.25));
+    assert_eq!(allocations, 0);
+    let mut mask = mask.iter();
+    assert_eq!(mask.len(), 2);
+    assert_eq!(mask.next(), Some(1));
+    assert_eq!(mask.len(), 1);
+    assert!(mask.eq([63]));
+
+    let samples = CoxReidSamples::new(&weights, 0.25);
+    let kept = samples.iter();
+    assert_eq!(kept.len(), 3);
+    assert!(kept.eq([1, 63, 64]));
 }
