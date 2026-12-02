@@ -2,7 +2,7 @@
 
 use rcompat_numeric::numeric::gamma_difference::{
     digamma_diff, digamma_integral_remainder, digamma_integral_remainders, ln_gamma_diff,
-    trigamma_diff,
+    trigamma_diff, trigamma_integral_remainder, trigamma_integral_remainders,
 };
 
 fn from_hex(bits: &str) -> f64 {
@@ -10,7 +10,7 @@ fn from_hex(bits: &str) -> f64 {
 }
 
 #[test]
-fn digamma_integral_prefix_matches_scalar_endpoints() {
+fn integral_prefixes_match_scalar_endpoints() {
     let counts = [0, 1, 1, 7, 17, 32, 1, 50, 12, 32, 0];
     for a in [
         f64::NAN,
@@ -26,6 +26,12 @@ fn digamma_integral_prefix_matches_scalar_endpoints() {
         let expected = counts.map(|count| digamma_integral_remainder(a, count).to_bits());
         assert!(
             digamma_integral_remainders(a, counts)
+                .map(f64::to_bits)
+                .eq(expected)
+        );
+        let expected = counts.map(|count| trigamma_integral_remainder(a, count).to_bits());
+        assert!(
+            trigamma_integral_remainders(a, counts)
                 .map(f64::to_bits)
                 .eq(expected)
         );

@@ -1,4 +1,5 @@
-use crate::numeric::gamma_difference::digamma_integral_remainders;
+use super::converged_likelihood::LikelihoodOrder;
+use crate::numeric::gamma_difference::{digamma_integral_remainders, trigamma_integral_remainders};
 
 #[derive(Clone, Copy)]
 pub(super) enum CountTerm {
@@ -34,7 +35,7 @@ pub(super) struct CountCache {
     ordered: Vec<(usize, u32)>,
     slot_by_sample: Vec<usize>,
     slots: Vec<CountSlot>,
-    short_score: Option<ShortScoreCounts>,
+    short_counts: Option<ShortIntegralCounts>,
 }
 
 impl CountCache {
@@ -43,7 +44,7 @@ impl CountCache {
         self.ordered.clear();
         self.slot_by_sample.clear();
         self.slots.clear();
-        self.short_score = None;
+        self.short_counts = None;
         if self.ordered.try_reserve_exact(n).is_err() {
             return false;
         }
@@ -77,23 +78,34 @@ impl CountCache {
             }
             start = end;
         }
-        self.short_score = ShortScoreCounts::new(short_counts, short_total, &self.ordered, means);
+        self.short_counts =
+            ShortIntegralCounts::new(short_counts, short_total, &self.ordered, means);
         true
     }
 
-    pub(super) fn prepare_score(&mut self, shape: f64) {
-        let Some(short) = &self.short_score else {
+    pub(super) fn prepare_integrals(&mut self, shape: f64, order: LikelihoodOrder) {
+        let Some(short) = &self.short_counts else {
             return;
         };
         if shape < short.minimum_shape || !(shape + short.maximum_mean).is_finite() {
             return;
         }
         let counts = (1..=32).filter(|count| short.mask & (1 << (count - 1)) != 0);
-        for (slot, value) in self.slots[short.first_slot..]
-            .iter_mut()
-            .zip(digamma_integral_remainders(shape, counts))
-        {
-            slot.values_at(shape)[CountTerm::DigammaIntegral as usize] = Some(value);
+        let slots = &mut self.slots[short.first_slot..];
+        match order {
+            LikelihoodOrder::Value => {}
+            LikelihoodOrder::Score => fill_integral_slots(
+                slots,
+                shape,
+                CountTerm::DigammaIntegral,
+                digamma_integral_remainders(shape, counts),
+            ),
+            LikelihoodOrder::Curvature => fill_integral_slots(
+                slots,
+                shape,
+                CountTerm::TrigammaIntegral,
+                trigamma_integral_remainders(shape, counts),
+            ),
         }
     }
 
@@ -104,14 +116,25 @@ impl CountCache {
     }
 }
 
-struct ShortScoreCounts {
+fn fill_integral_slots(
+    slots: &mut [CountSlot],
+    shape: f64,
+    term: CountTerm,
+    values: impl Iterator<Item = f64>,
+) {
+    for (slot, value) in slots.iter_mut().zip(values) {
+        slot.values_at(shape)[term as usize] = Some(value);
+    }
+}
+
+struct ShortIntegralCounts {
     mask: u32,
     first_slot: usize,
     minimum_shape: f64,
     maximum_mean: f64,
 }
 
-impl ShortScoreCounts {
+impl ShortIntegralCounts {
     fn new(mask: u32, total: u32, ordered: &[(usize, u32)], means: &[f64]) -> Option<Self> {
         let largest = u32::BITS - mask.leading_zeros();
         if total - largest < 64 {
@@ -187,26 +210,33 @@ mod tests {
     }
 
     #[test]
-    fn short_score_prefix_fills_repeated_slots_for_its_shape() {
+    fn short_integral_prefixes_share_repeated_slots_for_their_shape() {
         let counts: Vec<u32> = (0..=17).rev().flat_map(|count| [count; 2]).collect();
         let means: Vec<f64> = counts.iter().map(|count| f64::from(*count) + 3.0).collect();
         let mut cache = CountCache::default();
         assert!(cache.prepare(&counts, &means));
-        cache.prepare_score(4.0);
+        cache.prepare_integrals(4.0, LikelihoodOrder::Score);
+        cache.prepare_integrals(4.0, LikelihoodOrder::Curvature);
         assert!(
             cache
                 .slots
                 .iter()
                 .all(|slot| slot.values.iter().all(Option::is_none))
         );
-        cache.prepare_score(8.0);
+        cache.prepare_integrals(8.0, LikelihoodOrder::Score);
+        cache.prepare_integrals(8.0, LikelihoodOrder::Curvature);
         for (sample, &count) in counts.iter().enumerate().filter(|(_, count)| **count != 0) {
-            let cached = cache
-                .sample(sample, 8.0)
-                .value(CountTerm::DigammaIntegral, || {
-                    panic!("short score slot for {count} was not filled")
-                });
+            let mut terms = cache.sample(sample, 8.0);
+            let cached = terms.value(CountTerm::DigammaIntegral, || {
+                panic!("short score slot for {count} was not filled")
+            });
             let expected = crate::numeric::gamma_difference::digamma_integral_remainder(8.0, count);
+            assert_eq!(cached.to_bits(), expected.to_bits());
+            let cached = terms.value(CountTerm::TrigammaIntegral, || {
+                panic!("short curvature slot for {count} was not filled")
+            });
+            let expected =
+                crate::numeric::gamma_difference::trigamma_integral_remainder(8.0, count);
             assert_eq!(cached.to_bits(), expected.to_bits());
         }
     }

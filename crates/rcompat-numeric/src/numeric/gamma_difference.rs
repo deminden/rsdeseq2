@@ -59,17 +59,47 @@ pub fn digamma_integral_remainders(
     a: f64,
     counts: impl IntoIterator<Item = u32>,
 ) -> impl Iterator<Item = f64> {
+    integral_remainders(a, counts, digamma_integral_term, digamma_integral_remainder)
+}
+
+/// Returns the integral of the squared reciprocal minus its discrete sum.
+pub fn trigamma_integral_remainder(a: f64, y: u32) -> f64 {
+    difference(a, y, GammaFamily::TrigammaIntegral)
+}
+
+/// Evaluates trigamma integral remainders for a sequence of counts.
+///
+/// Ascending counts through 32 share the compensated recurrence.
+/// Other requests use the scalar evaluation.
+pub fn trigamma_integral_remainders(
+    a: f64,
+    counts: impl IntoIterator<Item = u32>,
+) -> impl Iterator<Item = f64> {
+    integral_remainders(
+        a,
+        counts,
+        trigamma_integral_term,
+        trigamma_integral_remainder,
+    )
+}
+
+fn integral_remainders(
+    a: f64,
+    counts: impl IntoIterator<Item = u32>,
+    term: impl Fn(f64) -> f64,
+    scalar: impl Fn(f64, u32) -> f64,
+) -> impl Iterator<Item = f64> {
     let valid_shape = a.is_finite() && a > 0.0;
     let mut previous = 0;
     let mut sum = RecurrenceSum::default();
     let mut overflow = None;
     counts.into_iter().map(move |count| {
         if !valid_shape || count < previous || count > RECURRENCE_LIMIT {
-            return digamma_integral_remainder(a, count);
+            return scalar(a, count);
         }
         if overflow.is_none() {
             for step in previous..count {
-                if let Err(failure) = sum.add(digamma_integral_term(a + f64::from(step)), 0.0) {
+                if let Err(failure) = sum.add(term(a + f64::from(step)), 0.0) {
                     overflow = Some(failure);
                     break;
                 }
@@ -78,11 +108,6 @@ pub fn digamma_integral_remainders(
         previous = count;
         overflow.unwrap_or_else(|| sum.value())
     })
-}
-
-/// Returns the integral of the squared reciprocal minus its discrete sum.
-pub fn trigamma_integral_remainder(a: f64, y: u32) -> f64 {
-    difference(a, y, GammaFamily::TrigammaIntegral)
 }
 
 fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
@@ -135,6 +160,16 @@ fn digamma_integral_term(x: f64) -> f64 {
     }
 }
 
+#[inline]
+fn trigamma_integral_term(x: f64) -> f64 {
+    let inverse = x.recip();
+    if inverse.is_finite() {
+        -inverse * inverse * (inverse / (1.0 + inverse))
+    } else {
+        -inverse
+    }
+}
+
 #[derive(Default)]
 struct RecurrenceSum {
     sum: f64,
@@ -170,17 +205,7 @@ fn recurrence(a: f64, y: u32, kind: GammaFamily) -> f64 {
         let (term, low) = match kind {
             GammaFamily::CenteredLogGamma => (log1p_ratio(k, a, x), 0.0),
             GammaFamily::DigammaIntegral => (digamma_integral_term(x), 0.0),
-            GammaFamily::TrigammaIntegral => {
-                let inv = x.recip();
-                (
-                    if inv.is_finite() {
-                        -inv * inv * (inv / (1.0 + inv))
-                    } else {
-                        -inv
-                    },
-                    0.0,
-                )
-            }
+            GammaFamily::TrigammaIntegral => (trigamma_integral_term(x), 0.0),
             _ => recurrence_term(x, x_low, kind),
         };
         if let Err(failure) = sum.add(term, low) {

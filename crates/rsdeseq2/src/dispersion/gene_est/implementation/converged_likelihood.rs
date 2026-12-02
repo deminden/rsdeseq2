@@ -85,10 +85,10 @@ fn converged_sums<const CHECKED: bool>(
     let mut rounding = 0.0;
     let mut scale = 0.0;
     let mut count_cache = input.count_cache.map(std::cell::RefCell::borrow_mut);
-    if order == LikelihoodOrder::Score
+    if order != LikelihoodOrder::Value
         && let Some(cache) = &mut count_cache
     {
-        cache.prepare_score(shape);
+        cache.prepare_integrals(shape, order);
     }
     for (sample, (&count, &mu)) in input.counts.iter().zip(input.mu).enumerate() {
         validate_positive_mu(mu, sample)?;
