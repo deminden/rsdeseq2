@@ -148,6 +148,17 @@ preceding indices. A full-column solve with shared products therefore
 allocates neither selector. Standalone and streaming paths can
 materialize the full column range when needed.
 
+For weighted fits above 64 samples, the parallel gene loop supplies a
+subset workspace local to each Rayon work unit. Clear and refill indices
+and clear the active-column buffer when preparing a gene. Keep the
+workspace capacity for subsequent genes, including when a full-column
+gene follows one with dropped columns. Release the previous cached
+products reference before selecting the new subset. Use the existing
+checked construction path on preparation failure. Smaller designs and
+unweighted fits use local preparation. Check both fallbacks and verify
+that changing the retained samples and columns needs no allocation once
+the workspace has sufficient capacity.
+
 ## Finiteness of prepared Cox–Reid crossproducts
 
 The prepared assembler sums the same cached design products in retained
