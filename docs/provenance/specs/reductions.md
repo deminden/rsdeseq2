@@ -131,10 +131,18 @@ path so the original evaluation reports the error in context. Keep that
 path for standalone adjustment calls as well. Check exact Portable output
 and compare paired timings on a compact weighted fit before adopting reuse.
 
+When the weighted subset retains every design column, the original column
+indices still apply. The solve can share the design's cached products and
+assemble them over just its retained samples. Use the same sample order
+as the checked weighted assembler. If the cache is unavailable or any
+column was dropped, reuse the active-column buffer for that subset.
+Verify that skipped samples remain excluded from mean validation and
+that the full-column path needs no active-column allocation.
+
 ## Finiteness of prepared Cox–Reid crossproducts
 
-The prepared unweighted assembler sums the same cached design products
-in sample order. In each upper-triangle cell, keep the separate
+The prepared assembler sums the same cached design products in retained
+sample order. In each upper-triangle cell, keep the separate
 binary64 multiplication by the weight and addition to the accumulator.
 After accumulation, confirm that all cells of each requested matrix
 are finite before mirroring the upper triangle.
