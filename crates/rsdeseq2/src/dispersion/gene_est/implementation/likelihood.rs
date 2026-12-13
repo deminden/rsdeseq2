@@ -55,6 +55,37 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
     }
 }
 
+// One evaluation has one inverse dispersion and one kind of gamma term.
+// Cache just the common small counts on the stack, independent of means and
+// weights. Larger counts take the scalar path without sorting the row.
+const SMALL_COUNTS: usize = 32;
+
+struct SmallCountTerms {
+    values: [f64; SMALL_COUNTS],
+}
+
+impl SmallCountTerms {
+    #[inline]
+    fn new(zero: f64) -> Self {
+        // NaN marks a miss. A nonfinite result still reaches the caller's
+        // checked replay, exactly as in the scalar path.
+        let mut values = [f64::NAN; SMALL_COUNTS];
+        values[0] = zero;
+        Self { values }
+    }
+
+    #[inline]
+    fn get(&mut self, count: u32, compute: impl FnOnce() -> f64) -> f64 {
+        let Some(value) = self.values.get_mut(count as usize) else {
+            return compute();
+        };
+        if value.is_nan() {
+            *value = compute();
+        }
+        *value
+    }
+}
+
 // Each fast evaluation preserves the sample order. Replay with checked
 // arithmetic only on failure to identify the first failing sample and operation.
 fn compatible_likelihood_sum<const CHECKED: bool>(
@@ -71,6 +102,8 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
     } else {
         dispersion_lgamma(inv_alpha)
     };
+    // At zero count the centered correction cancels exactly.
+    let mut gamma = SmallCountTerms::new(if center_gamma { 0.0 } else { shape_term });
     let mut total = 0.0;
     for (sample, (count, mu)) in counts.iter().copied().zip(mu.iter().copied()).enumerate() {
         validate_positive_mu(mu, sample)?;
@@ -84,15 +117,24 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
         } else {
             (1.0 + mu_alpha).ln_p()
         };
-        let term = if center_gamma {
-            centered_dispersion_term(y, inv_alpha, shape_term, log_mean_factor)
-        } else {
-            let log_gamma_y = if count == 0 {
-                shape_term
+        let gamma_term = gamma.get(count, || {
+            if center_gamma {
+                centered_dispersion_gamma(y, inv_alpha, shape_term)
             } else {
                 dispersion_lgamma(y + inv_alpha)
+            }
+        });
+        let term = if center_gamma {
+            gamma_term - (y + inv_alpha) * log_mean_factor
+        } else {
+            // The checked sum is finite and positive, so its logarithm
+            // contributes nothing for zero counts.
+            let log_product = if count == 0 {
+                0.0
+            } else {
+                y * mu_plus_inv_alpha.ln_p()
             };
-            log_gamma_y - shape_term - y * mu_plus_inv_alpha.ln_p() - inv_alpha * log_mean_factor
+            gamma_term - shape_term - log_product - inv_alpha * log_mean_factor
         };
         if CHECKED && !term.is_finite() {
             return Err(DeseqError::NonFiniteValue {
@@ -118,20 +160,20 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
 // For shape r and count y, subtract y*log(r) from the log-gamma
 // difference before rounding. In the Stirling expansion, combine the
 // linear term -y with r*log1p(y/r) using log1p(y/r) - y/r.
-fn centered_dispersion_term(y: f64, shape: f64, correction: f64, log_mean_factor: f64) -> f64 {
+fn centered_dispersion_gamma(y: f64, shape: f64, correction: f64) -> f64 {
     let relative_y = y / shape;
-    (y - 0.5) * relative_y.ln_1p_p()
-        + shape * log1p_minus_x(relative_y)
+    let log_relative = relative_y.ln_1p_p();
+    (y - 0.5) * log_relative
+        + shape * log1p_minus_x(relative_y, log_relative)
         + stirling_log_gamma_correction(y + shape)
         - correction
-        - (y + shape) * log_mean_factor
 }
 
 // For small x, the alternating log1p series starts at -x²/2.
 // At x <= 1/8 the first omitted term is at most x^25/25.
-fn log1p_minus_x(x: f64) -> f64 {
+fn log1p_minus_x(x: f64, log1p: f64) -> f64 {
     if x > 0.125 {
-        return x.ln_1p_p() - x;
+        return log1p - x;
     }
     let mut power = -x * x;
     let mut sum = power / 2.0;
@@ -196,11 +238,6 @@ pub(super) fn dispersion_digamma(x: f64) -> f64 {
     if x <= 0.0 || !x.is_finite() {
         return digamma(x);
     }
-    let xln = x.ln_p();
-    if x * xln > 1.0 / (2.0 * f64::EPSILON) {
-        return xln;
-    }
-
     const WDTOL: f64 = 1.110_223_024_625_156_5e-16;
     if x < WDTOL {
         return -x.recip();
@@ -239,6 +276,11 @@ pub(super) fn dispersion_digamma(x: f64) -> f64 {
         let shifted = x + increment;
         (shifted, shifted.ln_p(), increment as i32)
     } else {
+        // Only unshifted arguments can reach the large-x shortcut.
+        let xln = x.ln_p();
+        if x * xln > 1.0 / (2.0 * f64::EPSILON) {
+            return xln;
+        }
         (x, xln, 0)
     };
 
@@ -332,17 +374,14 @@ fn compatible_score_sum<const CHECKED: bool>(
     inv_alpha: f64,
 ) -> Result<f64, DeseqError> {
     let digamma_inv_alpha = dispersion_digamma(inv_alpha);
+    let mut digamma = SmallCountTerms::new(digamma_inv_alpha);
     let mut derivative_alpha = 0.0;
     for (sample, (count, mu)) in counts.iter().copied().zip(mu.iter().copied()).enumerate() {
         validate_positive_mu(mu, sample)?;
         let observation_weight = weights.map(|values| values[sample]).unwrap_or(1.0);
         let y = f64::from(count);
         let mu_alpha = mu_alpha_terms(mu, alpha, sample, "dispersion objective derivative")?;
-        let digamma_y = if count == 0 {
-            digamma_inv_alpha
-        } else {
-            dispersion_digamma(y + inv_alpha)
-        };
+        let digamma_y = digamma.get(count, || dispersion_digamma(y + inv_alpha));
         let term = digamma_inv_alpha + mu_alpha.log1p - mu_alpha.ratio - digamma_y
             + y * mu_alpha.alpha_over_one_plus;
         if CHECKED {
@@ -506,6 +545,77 @@ mod tests {
     use super::*;
 
     #[test]
+    fn small_count_slots_are_lazy_and_local() {
+        let mut terms = SmallCountTerms::new(5.0);
+        assert_eq!(terms.get(0, || 1.0), 5.0);
+        assert_eq!(terms.get(31, || 7.0), 7.0);
+        assert_eq!(terms.get(31, || panic!("recomputed value")), 7.0);
+        for large in [32, u32::MAX] {
+            assert_eq!(terms.get(large, || 2.0), 2.0);
+            assert_eq!(terms.get(large, || 3.0), 3.0);
+        }
+        assert_eq!(SmallCountTerms::new(8.0).get(31, || 9.0), 9.0);
+    }
+
+    #[test]
+    fn repeated_counts_match_per_sample_likelihood_and_score_bits() {
+        // A single-sample evaluation cannot reuse a previous sample's term.
+        // Repeated counts must still use the correct mean and weight.
+        let counts = [0, 1, 31, 32, 1, 31, 0, 32, 7];
+        let means = [6.0, 0.5, 20.0, 7.5, 90.0, 0.125, 2.25, 50.0, 250.0];
+        let weights = [0.5, 0.0, 1.0, 2.0, 0.125, 0.75, 1.25, 0.5, 0.25];
+        for shape in [0.01_f64, 10.0, 10.0_f64.next_up(), 1.0e6] {
+            let alpha = shape.recip();
+            for weight in [None, Some(weights.as_slice())] {
+                for evaluate in [
+                    compatible_likelihood_sum::<false>,
+                    compatible_likelihood_sum::<true>,
+                    compatible_score_sum::<false>,
+                    compatible_score_sum::<true>,
+                ] {
+                    let mut expected = 0.0_f64;
+                    for sample in 0..counts.len() {
+                        expected += evaluate(
+                            &counts[sample..=sample],
+                            &means[sample..=sample],
+                            weight.map(|w| &w[sample..=sample]),
+                            alpha,
+                            shape,
+                        )
+                        .unwrap();
+                    }
+                    let actual = evaluate(&counts, &means, weight, alpha, shape).unwrap();
+                    assert_eq!(actual.to_bits(), expected.to_bits());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_counts_preserve_validation_and_checked_replay() {
+        let counts = [2, 2, 2];
+        let means = [1.0, 100.0, 0.0];
+        let weights = [1.0, f64::MAX, 1.0];
+        for evaluate in [
+            dispersion_nb_log_likelihood_kernel_weighted,
+            dispersion_nb_log_likelihood_kernel_derivative_weighted,
+        ] {
+            // Checked replay must report the earlier weighted overflow
+            // even though the fast path first encounters the invalid mean.
+            let error = evaluate(&counts, &means, 0.0, Some(&weights)).unwrap_err();
+            assert!(matches!(
+                error,
+                DeseqError::NonFiniteValue { index: Some(1), .. }
+            ));
+            let error = evaluate(&counts, &means, 0.0, None).unwrap_err();
+            assert!(matches!(
+                error,
+                DeseqError::NonFiniteValue { index: Some(2), .. }
+            ));
+        }
+    }
+
+    #[test]
     fn centered_likelihood_avoids_small_dispersion_cancellation() {
         // 80-digit reference from sum(log(r + i), i = 0..y-1) and the
         // remaining likelihood terms, using the exact binary64 input means.
@@ -517,12 +627,8 @@ mod tests {
         ] {
             let alpha = log_alpha.exp_p();
             let shape = alpha.recip();
-            let value = centered_dispersion_term(
-                y,
-                shape,
-                stirling_log_gamma_correction(shape),
-                (mu * alpha).ln_1p_p(),
-            );
+            let value = centered_dispersion_gamma(y, shape, stirling_log_gamma_correction(shape))
+                - (y + shape) * (mu * alpha).ln_1p_p();
             assert!(
                 value.to_bits().abs_diff(expected.to_bits()) <= 16,
                 "count {y}, mean {mu}, log dispersion {log_alpha}: {value} vs {expected}"

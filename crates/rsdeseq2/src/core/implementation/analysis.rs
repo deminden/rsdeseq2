@@ -235,6 +235,9 @@ pub struct Analysis<'a> {
     /// test and estimated dispersions.
     pub beta_prior: bool,
     pub(crate) supplied_beta_prior: Option<SuppliedBetaPrior<'a>>,
+    // Only run_wald_table may discard the replacement fit. Public analyses
+    // retain it for diagnostics, merged fit requests and later queries.
+    pub(super) table_only: bool,
 }
 
 impl<'a> Analysis<'a> {
@@ -281,6 +284,7 @@ impl<'a> Analysis<'a> {
             fit_type: None,
             beta_prior: false,
             supplied_beta_prior: None,
+            table_only: false,
         }
     }
 

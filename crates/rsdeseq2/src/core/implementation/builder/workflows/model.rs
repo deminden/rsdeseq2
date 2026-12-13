@@ -41,6 +41,10 @@ impl DeseqBuilder {
                     "MAP dispersions",
                 )
             })?;
+        // MAP is the last consumer of the dispersion-stage means. Both tests
+        // install their own fitted means, so release this genes × samples
+        // buffer before allocating either GLM.
+        fit.mu = None;
         let model = FixedDispersionGlmInput {
             counts,
             design: full,

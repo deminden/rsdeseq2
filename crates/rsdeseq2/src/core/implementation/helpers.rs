@@ -450,15 +450,14 @@ pub(super) fn expand_glm_fit(
             all_zero,
             false,
         )?,
-        beta: expand_matrix_with_nan_rows(&compact_fit.beta, all_zero)?,
-        beta_se: expand_matrix_with_nan_rows(&compact_fit.beta_se, all_zero)?,
-        beta_optim_start: expand_matrix_with_nan_rows(&compact_fit.beta_optim_start, all_zero)?,
+        beta: expand_matrix_with_nan_rows(compact_fit.beta, all_zero)?,
+        beta_se: expand_matrix_with_nan_rows(compact_fit.beta_se, all_zero)?,
+        beta_optim_start: expand_matrix_with_nan_rows(compact_fit.beta_optim_start, all_zero)?,
         beta_covariance: compact_fit
             .beta_covariance
-            .as_ref()
             .map(|matrix| expand_matrix_with_nan_rows(matrix, all_zero))
             .transpose()?,
-        mu: expand_matrix_with_nan_rows(&compact_fit.mu, all_zero)?,
+        mu: expand_matrix_with_nan_rows(compact_fit.mu, all_zero)?,
         beta_iter: expand_gene_values_with_fill_rows(&compact_fit.beta_iter, all_zero, 0)?,
         beta_optim_iter: expand_gene_values_with_nan_rows(&compact_fit.beta_optim_iter, all_zero)?,
         beta_optim_start_objective: expand_gene_values_with_nan_rows(
@@ -475,7 +474,7 @@ pub(super) fn expand_glm_fit(
         )?,
         model_matrix: compact_fit.model_matrix,
         n_terms: compact_fit.n_terms,
-        hat_diagonal: expand_matrix_with_nan_rows(&compact_fit.hat_diagonal, all_zero)?,
+        hat_diagonal: expand_matrix_with_nan_rows(compact_fit.hat_diagonal, all_zero)?,
     })
 }
 

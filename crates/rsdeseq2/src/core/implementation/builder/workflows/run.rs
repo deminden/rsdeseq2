@@ -97,6 +97,21 @@ impl DeseqBuilder {
         })
     }
 
+    #[cfg(feature = "cli")]
+    pub(crate) fn run_wald_table(
+        &self,
+        analysis: &Analysis<'_>,
+    ) -> Result<DeseqResults, DeseqError> {
+        let request = Analysis {
+            table_only: !analysis.log_probabilities,
+            ..*analysis
+        };
+        match self.run(&request)? {
+            RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) => Ok(output.results),
+            other => Err(shape_error("a Wald replacement table", &other)),
+        }
+    }
+
     fn run_validated(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
         let counts = analysis.counts;
         match analysis.design {
@@ -273,7 +288,9 @@ impl DeseqBuilder {
             },
         };
         match replacement {
-            Some(options) => builder.fit_replacement(data, column, dispersions, options),
+            Some(options) => {
+                builder.fit_replacement(data, column, dispersions, options, analysis.table_only)
+            }
             None => results(builder.fit_results(data, column, dispersions)),
         }
     }

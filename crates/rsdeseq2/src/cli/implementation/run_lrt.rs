@@ -34,7 +34,7 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         Some(&reduced_design),
         (target, contrast),
         cutoff,
-        mode,
+        (mode, false),
     )?;
     write_cli_analysis_outputs(outputs, &counts, &analysis)
 }

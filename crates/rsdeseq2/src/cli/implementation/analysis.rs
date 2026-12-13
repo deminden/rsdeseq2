@@ -67,7 +67,7 @@ pub(super) fn run_cli_model(
     reduced_design: Option<&crate::design::DesignMatrix>,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
     cutoff: Option<f64>,
-    mode: AnalysisModeArgs,
+    (mode, table_only): (AnalysisModeArgs, bool),
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let factor_contrast = contrast.has_factor();
     let ResultTargetArgs {
@@ -169,6 +169,15 @@ pub(super) fn run_cli_model(
     }
     if let Some(options) = &replacement {
         request = request.cooks_replacement(options);
+    }
+    if table_only && replacement.is_some() && reduced_design.is_none() && !mode.log_probabilities {
+        return Ok(CliAnalysisOutput {
+            results: builder.run_wald_table(&request)?,
+            fit: None,
+            refit: None,
+            cooks: None,
+            refit_plan: None,
+        });
     }
     match (builder.run(&request)?, reduced_design.is_some()) {
         (RunOutput::Results { fit, results }, _) => Ok(cli_fit_output((fit, results))),
