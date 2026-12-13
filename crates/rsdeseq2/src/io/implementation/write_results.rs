@@ -33,12 +33,67 @@ pub(super) fn write_deseq_results_with_row_header_tsv(
 ) -> Result<(), DeseqError> {
     validate_deseq_results_export(results)?;
     let names = results.column_names();
+    let mut writer = TsvWriter::from_path(path)?;
+    writer.write_record(std::iter::once(row_header).chain(names.iter().copied()))?;
+    write_result_rows(&mut writer, results, &names, fallback_prefix, None)?;
+    writer.flush()?;
+    Ok(())
+}
+
+#[cfg(feature = "cli")]
+pub(crate) fn write_contrast_results_tsv(
+    path: impl AsRef<Path>,
+    tables: impl IntoIterator<Item = Result<(String, DeseqResults), DeseqError>>,
+) -> Result<(), DeseqError> {
+    let mut writer = TsvWriter::from_path(path)?;
+    let mut header = None;
+    for table in tables {
+        let (label, results) = table?;
+        validate_deseq_results_export(&results)?;
+        let mut names = results.column_names();
+        // A contrast can have only missing p-values while another on the
+        // same fit has a nonmissing all-zero comparison. Keep one schema.
+        if results
+            .independent_filtering
+            .as_ref()
+            .is_some_and(|f| f.enabled)
+            && !names.contains(&"filtered")
+        {
+            names.push("filtered");
+        }
+        match &header {
+            None => {
+                writer.write_record(
+                    ["contrast", "gene"]
+                        .into_iter()
+                        .chain(names.iter().copied()),
+                )?;
+                header = Some(names.clone());
+            }
+            Some(columns) if columns != &names => {
+                return Err(crate::errors::invalid_options(format!(
+                    "result columns for contrast '{label}' differ from the first contrast"
+                )));
+            }
+            Some(_) => {}
+        }
+        write_result_rows(&mut writer, &results, &names, "gene", Some(&label))?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_result_rows(
+    writer: &mut TsvWriter,
+    results: &DeseqResults,
+    names: &[&str],
+    fallback_prefix: &str,
+    label: Option<&str>,
+) -> Result<(), DeseqError> {
     let columns = names
         .iter()
         .map(|name| results.column_view(name))
         .collect::<Vec<_>>();
-    let mut writer = TsvWriter::from_path(path)?;
-    writer.write_record(std::iter::once(row_header).chain(names))?;
 
     let mut fields = vec![String::new(); columns.len()];
     let mut fallback = String::new();
@@ -51,9 +106,13 @@ pub(super) fn write_deseq_results_with_row_header_tsv(
         for (column, field) in columns.iter().zip(&mut fields) {
             format_result_column_value(column, row, row_idx, field);
         }
-        writer.write_record(std::iter::once(gene).chain(fields.iter().map(String::as_str)))?;
+        writer.write_record(
+            label
+                .into_iter()
+                .chain(std::iter::once(gene))
+                .chain(fields.iter().map(String::as_str)),
+        )?;
     }
-    writer.flush()?;
     Ok(())
 }
 

@@ -2,6 +2,18 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- Run `rsdeseq2 wald-batch` to test multiple labeled numeric contrasts from
+  one fit and write a single TSV with separate adjustment per comparison.
+- Stored Rust queries and R's `results()` and `resultsList()` now retain
+  Cook's outliers in samples ineligible for replacement. Stored Rust results
+  clear dispersion for rows that became all-zero.
+- Use the original counts when checking whether both sides of a Wald or
+  likelihood-ratio contrast are all zero after outlier replacement.
+- Report a p-value of one and a log p-value of zero for genes made
+  all-zero by replacement, even when no other gene needs refitting.
+
 ## 0.8.0
 
 - Use Compatible by default in the crate, CLI and R package, with

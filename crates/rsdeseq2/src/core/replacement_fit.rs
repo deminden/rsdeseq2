@@ -212,7 +212,7 @@ pub(super) fn merge_replacement_fit(
     // Original refitWithoutOutliers recomputes base metadata for every row
     // after actual replacement, resetting earlier weight-failure skip flags
     // to raw count zeros. Selected refit rows may acquire skip flags again.
-    if plan.has_replaceable_samples() && plan.n_refit > 0 {
+    if plan.resets_all_zero() {
         if plan.replaced_all_zero.len() != fit.all_zero.len() {
             return Err(invalid_options(
                 "replacement all-zero dimensions do not match",

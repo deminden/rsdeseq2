@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const COMMANDS: [&str; 8] = [
+const COMMANDS: [&str; 9] = [
     "",
     "size-factors",
     "base-mean",
@@ -13,6 +13,7 @@ const COMMANDS: [&str; 8] = [
     "vst",
     "rlog",
     "wald",
+    "wald-batch",
     "lrt",
 ];
 

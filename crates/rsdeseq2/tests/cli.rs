@@ -24,6 +24,9 @@ mod filter_options;
 #[path = "cli/statistical_options.rs"]
 mod statistical_options;
 
+#[path = "cli/wald_batch.rs"]
+mod wald_batch;
+
 #[path = "cli/outputs.rs"]
 mod outputs;
 

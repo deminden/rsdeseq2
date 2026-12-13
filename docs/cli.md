@@ -31,7 +31,7 @@ refit ran, a `refit` row. It excludes genes skipped for all-zero counts
 or failed observation weights. `NA` indicates unavailable covariance.
 Rust callers can retrieve the count with `DeseqFit::nonfinite_covariance_rows`.
 
-Wald and LRT use `--precision compatible` by default. Use
+`wald`, `wald-batch` and `lrt` use `--precision compatible` by default. Use
 `--precision converged` for numerical validation and investigating
 unusual fits. [Fitting precision](compatibility.md#fitting-precision)
 
@@ -103,7 +103,7 @@ s3	1	1
 ```
 
 `normalization_factors.tsv` is optional for `base-mean`, `normalized-counts`,
-`vst`, `rlog`, `wald`, and `lrt`. When supplied, it preempts estimated size
+`vst`, `rlog`, `wald`, `wald-batch`, and `lrt`. When supplied, it preempts estimated size
 factors and must have the same gene x sample shape as the count matrix. Rows
 and columns are aligned by gene and sample labels:
 
@@ -114,7 +114,7 @@ gene2	1.2	1.0	0.8
 ```
 
 `size_factors.tsv` is also optional for `base-mean`, `normalized-counts`, `vst`,
-`rlog`, `wald`, and `lrt`. It is a sample-level table with one positive finite
+`rlog`, `wald`, `wald-batch`, and `lrt`. It is a sample-level table with one positive finite
 factor per sample. Rows are aligned by sample label against the count-matrix
 columns:
 
@@ -128,13 +128,13 @@ s3	1.2
 Supply either `--size-factors` or `--normalization-factors`, not both.
 
 `--control-genes` is optional for `size-factors`, `base-mean`,
-`normalized-counts`, `vst`, `rlog`, `wald`, and `lrt`. It accepts comma-delimited
+`normalized-counts`, `vst`, `rlog`, `wald`, `wald-batch`, and `lrt`. It accepts comma-delimited
 zero-based row indices and restricts size-factor estimation to those rows.
-It has no effect when `--size-factors` or `--normalization-factors` supplies
-the normalization directly.
+Use it only when estimating size factors. In `wald-batch`, supplying it with
+`--size-factors` or `--normalization-factors` is an error.
 
 `geometric_means.tsv` is optional for `size-factors`, `base-mean`,
-`normalized-counts`, `vst`, `rlog`, `wald`, and `lrt`. It is a two-column gene/value
+`normalized-counts`, `vst`, `rlog`, `wald`, `wald-batch`, and `lrt`. It is a two-column gene/value
 table used for frozen size-factor estimation. Rows are aligned by gene label
 against the count-matrix rows:
 
@@ -150,7 +150,7 @@ The values must be finite and non-negative. As with `--control-genes`,
 sample size factors or gene/sample normalization factors preempt estimation.
 
 `observation_weights.tsv` is optional for `base-mean`, `vst`, `rlog`, `wald`,
-and `lrt`. It uses the same gene x sample shape as the count matrix and accepts
+`wald-batch`, and `lrt`. It uses the same gene x sample shape as the count matrix and accepts
 non-negative finite weights. Rows and columns are aligned by gene and sample
 labels:
 
@@ -260,3 +260,46 @@ design-aware dispersion workflow. Supplying `--frozen-intercept` with a
 two-column gene/value TSV and `--rlog-prior-variance` runs the frozen-intercept
 rlog transform after fitting the dispersion state, aligning intercept rows by
 gene label.
+
+## Multiple Wald contrasts from one fit
+
+Use `wald-batch` when comparisons share the same samples, design, normalization
+and fitting options. For example, a design with columns `Intercept`,
+`conditionB` and `conditionC` and reference level A can report all three
+pairwise differences in one run.
+
+Save these tab-separated rows as `contrasts.tsv`.
+
+```text
+contrast	Intercept	conditionB	conditionC
+B_vs_A	0	1	0
+C_vs_A	0	0	1
+C_vs_B	0	-1	1
+```
+
+```sh
+rsdeseq2 wald-batch --counts counts.tsv --design design.tsv \
+  --contrasts contrasts.tsv --output comparisons.tsv
+```
+
+The first header is `contrast`. The remaining headers must match the unique
+design coefficient names exactly and in order. Provide at least one row.
+Use distinct, nonempty labels with no surrounding whitespace or control
+characters. Each vector must be finite and contain a nonzero weight.
+
+The CLI validates all contrast rows before fitting. It shares the model and
+any Cook's replacement fit. Each comparison has its own all-zero checks,
+independent filtering and adjusted p-values. The single output TSV lists
+contrasts in input order, then genes in count-table order. Each row starts
+with the contrast label followed by the usual `wald` columns, including
+`gene`. With independent filtering enabled, the batch always includes
+`filtered`. Its values are `NA` for a contrast with only missing p-values.
+The completion record covers the entire table.
+
+Normalization, Wald test, filtering and precision options apply to all rows.
+In a batch, supply normalization directly or specify size-factor estimation
+controls. Combining them produces an error. Filtering alpha and theta require
+independent filtering to be enabled.
+
+Use `wald` for factor-level or named selectors, supplied beta priors,
+log probabilities or diagnostic sidecars.

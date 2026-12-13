@@ -1,0 +1,51 @@
+Fit once and report multiple numeric Wald contrasts in a single TSV
+
+Usage: rsdeseq2 wald-batch [OPTIONS] --counts <COUNTS> --design <DESIGN> --contrasts <CONTRASTS> --output <OUTPUT>
+
+Options:
+      --counts <COUNTS>
+          Tab-delimited count matrix with gene IDs in the first column
+      --design <DESIGN>
+          Numeric design matrix TSV with sample IDs in the first column
+      --contrasts <CONTRASTS>
+          TSV with a contrast label column named "contrast" followed by the design coefficients in order
+      --normalization-factors <NORMALIZATION_FACTORS>
+          Optional gene x sample normalization-factor TSV
+      --size-factors <SIZE_FACTORS>
+          Optional sample-level size-factor TSV
+      --observation-weights <OBSERVATION_WEIGHTS>
+          Optional gene x sample observation-weight TSV
+      --method <METHOD>
+          Size-factor method [default: ratio] [possible values: ratio, poscounts]
+      --geometric-means <GEOMETRIC_MEANS>
+          Optional gene x geometric-mean TSV used for frozen size-factor estimation
+      --control-genes <CONTROL_GENES>
+          Comma-delimited zero-based row indices used to estimate size factors
+      --fit-type <FIT_TYPE>
+          Dispersion trend fit type [default: parametric] [possible values: parametric, local, mean]
+      --lfc-threshold <LFC_THRESHOLD>
+          Non-negative log2 fold-change threshold for Wald p-values [default: 0]
+      --alternative <ALTERNATIVE>
+          Alternative hypothesis for thresholded Wald p-values [default: greater-abs] [possible values: greater-abs, greater-abs-upshot, greater-abs2014, less-abs, greater, less]
+      --use-t
+          Use Student t Wald p-values with residual degrees of freedom
+      --t-degrees-of-freedom <T_DEGREES_OF_FREEDOM>
+          Use Student t Wald p-values with one scalar degrees-of-freedom value
+      --t-degrees-of-freedom-file <T_DEGREES_OF_FREEDOM_FILE>
+          Gene x degrees-of-freedom TSV for Student t Wald p-values
+      --disable-cooks-cutoff
+          Disable Cook's distance p-value filtering and replacement/refit
+      --cooks-cutoff <COOKS_CUTOFF>
+          Explicit Cook's distance cutoff. Conflicts with --disable-cooks-cutoff
+      --disable-independent-filtering
+          Disable independent filtering and use regular BH adjustment
+      --independent-filtering-alpha <INDEPENDENT_FILTERING_ALPHA>
+          Alpha used for independent-filtering threshold selection
+      --independent-filtering-theta <INDEPENDENT_FILTERING_THETA>
+          Comma-delimited theta grid for independent filtering
+      --precision <PRECISION>
+          Fitting precision for the shared model [default: compatible] [possible values: compatible, converged]
+      --output <OUTPUT>
+          Output TSV with one row per contrast and gene
+  -h, --help
+          Print help

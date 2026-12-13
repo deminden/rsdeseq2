@@ -169,3 +169,172 @@ fn ineligible_samples_do_not_refit_or_change_original_fits_and_results() {
         "unnecessary refits: {unexpected_refits:?}"
     );
 }
+
+#[test]
+fn repeated_queries_apply_the_post_refit_cooks_maxima_before_adjustment() {
+    // Three groups of four. The second gene has outliers in both B and C,
+    // the third only in B. The fourth becomes all-zero after replacement.
+    let rows = [
+        [11, 12, 13, 14, 11, 12, 13, 14, 11, 12, 13, 14],
+        [11, 12, 13, 14, 10000, 12, 13, 14, 10000, 12, 13, 14],
+        [11, 12, 13, 14, 10000, 12, 13, 14, 11, 12, 13, 14],
+        [0, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0],
+        [0; 12],
+        [10, 13, 15, 14, 0, 0, 0, 0, 0, 0, 0, 0],
+    ];
+    let counts = CountMatrix::from_row_major_u32(rows.len(), 12, rows.concat()).unwrap();
+    let design = DesignMatrix::from_row_major(
+        12,
+        3,
+        (0..12)
+            .flat_map(|i| [1., f64::from((4..8).contains(&i)), f64::from(i >= 8)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    let reduced = DesignMatrix::intercept_only(12).unwrap();
+    let builder = DeseqBuilder::new()
+        .size_factors(vec![1.; 12])
+        .cooks_cutoff_threshold(1.);
+    let dispersions = [0.1; 6];
+    let contrast = [0., 1., 0.];
+    for all_eligible in [false, true] {
+        let options = CooksReplacementOptions {
+            which_samples: Some(
+                (0..12)
+                    .map(|i| all_eligible || (4..8).contains(&i))
+                    .collect(),
+            ),
+            ..CooksReplacementOptions::new(1.)
+        };
+        for test in [
+            TestRequest::Wald,
+            TestRequest::Lrt {
+                reduced: DesignInput::Matrix(&reduced),
+            },
+        ] {
+            let (fit, fresh, plan) = run_replacement(
+                builder.run(
+                    &Analysis::new(&counts, &design)
+                        .fixed_dispersion(&dispersions)
+                        .test(test)
+                        .result(ResultColumn::Numeric(&contrast))
+                        .cooks_replacement(&options),
+                ),
+            )
+            .unwrap()
+            .into_merged_fit()
+            .unwrap();
+            assert_eq!(plan.refit_rows, [1, 2]);
+            assert_eq!(plan.new_all_zero_rows, [3]);
+            let query = |cutoff| {
+                let request = ResultRequest::new(
+                    ResultsContrast::Numeric(contrast.to_vec()),
+                    WaldTestOptions::default(),
+                    cutoff,
+                    IndependentFilteringOptions::default(),
+                )
+                .unwrap();
+                fit.results_for_request_with_replacement(&counts, &request, None, &plan)
+                    .unwrap()
+            };
+            let repeated = query(CooksCutoff::Threshold(1.));
+            if all_eligible {
+                assert_eq!(repeated.rows[1].max_cooks, None);
+                assert_eq!(repeated.rows[1].cooks_outlier, None);
+            } else {
+                let remaining = plan.post_refit_max_cooks[1].unwrap();
+                assert!(remaining > 1.);
+                assert_eq!(repeated.rows[1].cooks_outlier, Some(true));
+                assert_eq!(repeated.rows[1].pvalue, None);
+                assert_eq!(repeated.rows[1].padj, None);
+                // Later requests use their own strict cutoff, even on refitted rows.
+                assert!(
+                    query(CooksCutoff::Threshold(remaining)).rows[1]
+                        .pvalue
+                        .is_some()
+                );
+                assert!(query(CooksCutoff::Disabled).rows[1].pvalue.is_some());
+            }
+            assert!(repeated.rows[2].pvalue.is_some());
+            assert_eq!(repeated.rows[3].pvalue, Some(1.));
+            assert_eq!(repeated.rows[3].dispersion, None);
+            assert_eq!(repeated.rows, fresh.rows);
+            assert_eq!(repeated.independent_filtering, fresh.independent_filtering);
+        }
+    }
+}
+
+#[test]
+fn zero_only_replacement_keeps_its_cooks_diagnostic_and_unit_probability() {
+    let counts = CountMatrix::from_row_major_u32(
+        2,
+        12,
+        vec![
+            11, 12, 13, 14, 11, 12, 13, 14, 11, 12, 13, 14, //
+            0, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    )
+    .unwrap();
+    let design = DesignMatrix::from_row_major(
+        12,
+        3,
+        (0..12)
+            .flat_map(|i| [1., f64::from((4..8).contains(&i)), f64::from(i >= 8)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    let reduced = DesignMatrix::intercept_only(12).unwrap();
+    let builder = DeseqBuilder::new()
+        .size_factors(vec![1.; 12])
+        .cooks_cutoff_threshold(1.);
+    let options = CooksReplacementOptions {
+        which_samples: Some((0..12).map(|i| (4..8).contains(&i)).collect()),
+        ..CooksReplacementOptions::new(1.)
+    };
+    let contrast = [0., 1., 0.];
+    for test in [
+        TestRequest::Wald,
+        TestRequest::Lrt {
+            reduced: DesignInput::Matrix(&reduced),
+        },
+    ] {
+        let (fit, fresh, plan) = run_replacement(
+            builder.run(
+                &Analysis::new(&counts, &design)
+                    .fixed_dispersion(&[0.1, 0.1])
+                    .test(test)
+                    .result(ResultColumn::Numeric(&contrast))
+                    .cooks_replacement(&options)
+                    .log_probabilities(true),
+            ),
+        )
+        .unwrap()
+        .into_merged_fit()
+        .unwrap();
+        assert!(!plan.requires_refit());
+        assert_eq!(plan.new_all_zero_rows, [1]);
+        // DESeq2 1.54.0 keeps the original maximum when no genes require a
+        // refit and assigns p = 1 to new zeros after applying the cutoff.
+        let row = &fresh.rows[1];
+        assert!(row.max_cooks.unwrap() > 1.);
+        assert_eq!(row.cooks_outlier, Some(false));
+        assert_eq!(row.pvalue, Some(1.));
+        assert_eq!(row.padj, None);
+        let logs = fresh.log_probabilities.as_ref().unwrap();
+        assert_eq!(logs.log_pvalue[1], Some(0.));
+        assert_eq!(logs.log_padj[1], None);
+        let request = ResultRequest::new(
+            ResultsContrast::Numeric(contrast.to_vec()),
+            WaldTestOptions::default(),
+            CooksCutoff::Threshold(1.),
+            IndependentFilteringOptions::default(),
+        )
+        .unwrap();
+        let later = fit
+            .results_for_request_with_replacement(&counts, &request, None, &plan)
+            .unwrap();
+        assert_eq!(later.rows, fresh.rows);
+    }
+}

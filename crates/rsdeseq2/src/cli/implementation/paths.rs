@@ -104,6 +104,12 @@ impl Commands {
                 inputs.extend(args.test.t_degrees_of_freedom_file.iter_mut());
                 (inputs, args.outputs.output_paths_mut())
             }
+            Self::WaldBatch(args) => {
+                let mut inputs = vec![&mut args.counts, &mut args.design, &mut args.contrasts];
+                inputs.extend(args.normalization.input_paths_mut());
+                inputs.extend(args.test.t_degrees_of_freedom_file.iter_mut());
+                (inputs, vec![&mut args.output])
+            }
             Self::Lrt(args) => {
                 let mut inputs = vec![&mut args.counts, &mut args.design, &mut args.reduced_design];
                 inputs.extend(args.normalization.input_paths_mut());

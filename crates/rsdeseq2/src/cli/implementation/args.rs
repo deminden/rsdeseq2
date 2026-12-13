@@ -342,6 +342,35 @@ pub(super) struct WaldArgs {
     pub(super) mode: AnalysisModeArgs,
 }
 
+/// Arguments for multiple numeric Wald contrasts on a common fit.
+#[derive(Debug, clap::Args)]
+#[command(mut_arg("size_factors", |arg| arg.conflicts_with_all(["method", "control_genes", "geometric_means"])))]
+#[command(mut_arg("normalization_factors", |arg| arg.conflicts_with_all(["method", "control_genes", "geometric_means"])))]
+#[command(mut_arg("disable_independent_filtering", |arg| arg.conflicts_with_all(["independent_filtering_alpha", "independent_filtering_theta"])))]
+pub(super) struct WaldBatchArgs {
+    /// Tab-delimited count matrix with gene IDs in the first column.
+    #[arg(long)]
+    pub(super) counts: PathBuf,
+    /// Numeric design matrix TSV with sample IDs in the first column.
+    #[arg(long)]
+    pub(super) design: PathBuf,
+    /// TSV with a contrast label column named "contrast" followed by the design coefficients in order.
+    #[arg(long)]
+    pub(super) contrasts: PathBuf,
+    #[command(flatten)]
+    pub(super) normalization: NormalizationArgs,
+    #[command(flatten)]
+    pub(super) test: WaldTestArgs,
+    #[command(flatten)]
+    pub(super) filtering: ResultFilteringArgs,
+    /// Fitting precision for the shared model.
+    #[arg(long, value_enum, default_value = "compatible")]
+    pub(super) precision: PrecisionArg,
+    /// Output TSV with one row per contrast and gene.
+    #[arg(long)]
+    pub(super) output: PathBuf,
+}
+
 /// Arguments for the LRT command.
 #[derive(Debug, clap::Args)]
 #[command(mut_arg("coefficient", |arg| arg.help("Zero-based full-design coefficient index to report. Defaults to the last column")))]
@@ -554,6 +583,8 @@ pub(super) enum Commands {
     },
     /// Run the implemented GLM-mu Wald workflow and write DESeq2-shaped results.
     Wald(WaldArgs),
+    /// Fit once and report multiple numeric Wald contrasts in a single TSV.
+    WaldBatch(WaldBatchArgs),
     /// Run the implemented GLM-mu LRT workflow and write DESeq2-shaped results.
     Lrt(LrtArgs),
 }

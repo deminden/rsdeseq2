@@ -17,19 +17,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
     let counts = read_count_matrix_tsv(counts)?;
     let design = read_cli_design_matrix(design, &counts)?;
     let prior_normalization = (beta_prior.supplied_count() > 0).then(|| normalization.clone());
-    let mut builder = DeseqBuilder::new()
-        .automatic_dispersion_means()
-        .size_factor_method(normalization.method.into())
-        .fit_type(normalization.fit_type.into())
-        .wald_lfc_threshold(test.lfc_threshold, test.alternative.into());
-    builder = apply_cli_wald_t_options(
-        builder,
-        &counts,
-        test.use_t,
-        test.t_degrees_of_freedom,
-        test.t_degrees_of_freedom_file,
-    )?;
-    builder = configure_cli_results(builder, &counts, normalization, filtering)?;
+    let builder = wald_builder(&counts, normalization, test, filtering)?;
     validate_cli_result_target("Wald", &target, &contrast)?;
     let cutoff = resolve_cooks_cutoff(
         builder.current_cooks_cutoff(),
@@ -58,6 +46,27 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         )?
     };
     write_cli_analysis_outputs(outputs, &counts, &analysis)
+}
+
+pub(super) fn wald_builder(
+    counts: &crate::matrix::CountMatrix,
+    normalization: NormalizationArgs,
+    test: WaldTestArgs,
+    filtering: ResultFilteringArgs,
+) -> Result<DeseqBuilder, DeseqError> {
+    let mut builder = DeseqBuilder::new()
+        .automatic_dispersion_means()
+        .size_factor_method(normalization.method.into())
+        .fit_type(normalization.fit_type.into())
+        .wald_lfc_threshold(test.lfc_threshold, test.alternative.into());
+    builder = apply_cli_wald_t_options(
+        builder,
+        counts,
+        test.use_t,
+        test.t_degrees_of_freedom,
+        test.t_degrees_of_freedom_file,
+    )?;
+    configure_cli_results(builder, counts, normalization, filtering)
 }
 
 fn run_supplied_beta_prior(
