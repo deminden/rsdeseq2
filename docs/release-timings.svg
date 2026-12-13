@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="234" viewBox="0 0 680 166" role="img" aria-labelledby="title">
+  <title id="title">rsdeseq2 0.8.0 on Apple M5. One worker took 34.04 s with 249.59 MiB peak memory. Four workers took 12.12 s with 252.62 MiB peak memory.</title>
+  <rect width="680" height="166" rx="6" fill="#101113"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g fill="#bcbdbf" font-size="21">
+      <text x="22" y="34">Workers</text>
+      <text x="128" y="34">Wall time</text>
+      <text x="658" y="34" text-anchor="end">Peak memory</text>
+    </g>
+    <path d="M22 51H658" stroke="#424348"/>
+    <g fill="#f5f4ed" font-size="24">
+      <text x="22" y="89" font-weight="bold">1</text>
+      <text x="22" y="138" font-weight="bold">4</text>
+      <g text-anchor="end">
+        <text x="465" y="89" font-weight="bold">34.04 s</text>
+        <text x="465" y="138" font-weight="bold">12.12 s</text>
+        <text x="658" y="89">249.59 MiB</text>
+        <text x="658" y="138">252.62 MiB</text>
+      </g>
+    </g>
+  </g>
+  <path d="M128 81H348M128 130H348" stroke-width="20" stroke="#2a2c2f"/>
+  <!-- Both time bars start at zero and use 6 units per second. -->
+  <path d="M128 81h204.24" stroke-width="20" stroke="#f5f4ed"/>
+  <path d="M128 130h72.72" stroke-width="20" stroke="#ff6035"/>
+  <path d="M128 81H348M128 130H348" stroke-width="21" stroke="#101113" stroke-dasharray="0 10 1 0"/>
+</svg>
