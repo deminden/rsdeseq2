@@ -234,3 +234,37 @@ fn run_supplied_beta_prior(
         mode,
     )
 }
+
+// Catch explicitly requested controls before reserving output paths or opening
+// a degrees-of-freedom file. Supplied priors use a separate fixed test.
+pub(super) fn validate_supplied_prior_options(args: &WaldArgs) -> Result<(), DeseqError> {
+    let test = &args.test;
+    let filter = &args.filtering;
+    let outputs = &args.outputs;
+    let flag = if test.lfc_threshold != 0.0 {
+        "--lfc-threshold"
+    } else if !matches!(test.alternative, WaldAlternativeArg::GreaterAbs) {
+        "--alternative"
+    } else if test.use_t {
+        "--use-t"
+    } else if test.t_degrees_of_freedom.is_some() {
+        "--t-degrees-of-freedom"
+    } else if test.t_degrees_of_freedom_file.is_some() {
+        "--t-degrees-of-freedom-file"
+    } else if filter.independent_filtering_alpha.is_some() {
+        "--independent-filtering-alpha"
+    } else if filter.independent_filtering_theta.is_some() {
+        "--independent-filtering-theta"
+    } else if outputs.independent_filter_metadata_output.is_some() {
+        "--independent-filter-metadata-output"
+    } else if outputs.independent_filter_num_rej_output.is_some() {
+        "--independent-filter-num-rej-output"
+    } else if outputs.independent_filter_lowess_output.is_some() {
+        "--independent-filter-lowess-output"
+    } else {
+        return Ok(());
+    };
+    Err(crate::errors::invalid_options(format!(
+        "{flag} is unsupported with supplied beta-prior inputs"
+    )))
+}

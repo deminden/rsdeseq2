@@ -249,6 +249,10 @@ impl<'a> Analysis<'a> {
     }
 
     /// Fit an expanded beta-prior model with caller-supplied dispersions.
+    ///
+    /// This workflow uses the default two-sided normal Wald test and ordinary
+    /// BH adjustment. Nondefault Wald options, a nondefault filtering alpha
+    /// or an explicit filtering theta grid cause an error before fitting.
     pub fn expanded_beta_prior(
         counts: &'a CountMatrix,
         design: ExpandedDesign<'a>,

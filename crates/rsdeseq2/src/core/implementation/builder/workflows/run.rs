@@ -84,14 +84,10 @@ impl DeseqBuilder {
                 builder.run_validated(analysis)
             }?;
             if analysis.log_probabilities {
-                let default_wald;
-                let options = if analysis.supplied_beta_prior.is_some() {
-                    default_wald = crate::glm::WaldTestOptions::default();
-                    &default_wald
-                } else {
-                    &self.wald_test_options
-                };
-                super::log_probabilities::add_log_probabilities(&mut output, options)?;
+                super::log_probabilities::add_log_probabilities(
+                    &mut output,
+                    &self.wald_test_options,
+                )?;
             }
             Ok(output)
         })

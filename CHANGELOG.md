@@ -2,6 +2,11 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- Reject unsupported Wald tests and filtering options on supplied beta-prior
+  fits before running an analysis or replacing output files.
+
 ## 0.8.0
 
 - Use Compatible by default in the crate, CLI and R package, with
