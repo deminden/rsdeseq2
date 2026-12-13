@@ -242,7 +242,10 @@ results <- function(object,
   active <- !is.null(cutoff) && !identical(cutoff, FALSE)
   origin <- .rsdeseq2_result_design_origin(fit)
   factors <- if(active) .rsdeseq2_cooks_factor_metadata(fit$colData,origin) else list()
-  context <- list(refitRows = fit$refitRows, newAllZeroRows = fit$newAllZeroRows,
+  # Schema 2 stores post-refit maxima. A refitted row can still have an
+  # outlier in an ineligible sample. Only legacy maxima need the row mask.
+  refitRows <- if (isTRUE(fit$schemaVersion == 2L)) NULL else fit$refitRows
+  context <- list(refitRows = refitRows, newAllZeroRows = fit$newAllZeroRows,
     maxCooks = if (active) fit$results$maxCooks else NULL,
     counts = if (active) fit$counts else NULL, cooks = if (active) fit$cooks else NULL,
     design = if (active) fit$design else NULL, factors = factors, origin = origin)

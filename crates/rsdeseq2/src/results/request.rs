@@ -86,9 +86,10 @@ impl DeseqFit {
     /// Evaluate a later request on a merged replacement fit with its retained plan.
     ///
     /// Pass the original counts and the plan returned by `into_merged_fit`.
-    /// Replacement zero rows receive effect/SE/stat/p = 0/0/0/1 before the
-    /// shared Cook's policy and this request's filtering/BH step. Original
-    /// Cook's maxima remain diagnostics; refitted rows are not masked again.
+    /// After refitting, apply the requested Cook's cutoff to maxima from
+    /// samples ineligible for replacement. A refitted gene can still contain
+    /// an outlier in those samples. Newly all-zero rows receive effect/SE/stat/p
+    /// = 0/0/0/1 before this request's filtering and adjustment.
     pub fn results_for_request_with_replacement(
         &self,
         counts: &CountMatrix,
@@ -191,10 +192,24 @@ impl DeseqFit {
         } else {
             None
         };
-        let mut policy = CooksPolicy::new(cutoff, heuristic)?;
+        // The plan's post-refit maxima already exclude replaceable samples.
+        // Suppressing every refitted row would hide outliers in other groups.
+        if cutoff.is_some() {
+            mask_cooks_policy_rows(&mut results, CooksPolicy::new(cutoff, heuristic)?)?;
+        }
         if let Some(rows) = replacement {
+            // A zero-only replacement retains the original Cook's maximum.
+            // Normal all-zero row assembly clears it, so restore it here.
+            let original_maxima = plan
+                .filter(|p| !p.requires_refit())
+                .and(self.max_cooks.as_deref());
             for (gene, row) in results.rows.iter_mut().enumerate() {
                 if rows.is_zero(gene) {
+                    if let Some(maxima) = original_maxima {
+                        row.max_cooks = maxima[gene];
+                    }
+                    row.cooks_outlier = cutoff.and(row.max_cooks).map(|_| false);
+                    row.dispersion = None;
                     ReplacementRows::set_zero_values(
                         &mut row.log2_fold_change,
                         &mut row.lfc_se,
@@ -203,10 +218,6 @@ impl DeseqFit {
                     );
                 }
             }
-            policy = policy.with_replacement(rows);
-        }
-        if cutoff.is_some() || replacement.is_some() {
-            mask_cooks_policy_rows(&mut results, policy)?;
         }
         apply_independent_filtering(&mut results, &request.filtering)?;
         Ok(results)

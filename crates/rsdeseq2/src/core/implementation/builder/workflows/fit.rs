@@ -64,20 +64,24 @@ impl<'a> ResolvedTarget<'a> {
         }
     }
 
-    pub(super) fn all_zero_for(
+    // DESeq2 fits on replacement counts but restores the original count
+    // assay before results() checks the samples involved in a contrast.
+    pub(super) fn refit_all_zero(
         &self,
-        counts: &CountMatrix,
-    ) -> Result<Option<Vec<bool>>, DeseqError> {
-        self.factor()
-            .map(|factor| {
-                contrast_all_zero_factor_levels(
-                    counts,
-                    factor.sample_levels,
-                    factor.numerator,
-                    factor.denominator,
-                )
-            })
-            .transpose()
+        original: TestData<'_>,
+    ) -> Result<Option<Cow<'_, [bool]>>, DeseqError> {
+        match self {
+            Self::Coefficient(_) => Ok(None),
+            Self::Contrast {
+                all_zero: Some(flags),
+                ..
+            } => Ok(Some(Cow::Borrowed(flags))),
+            Self::Contrast { values, .. } => Ok(Some(Cow::Owned(contrast_all_zero_numeric(
+                original.counts,
+                original.full,
+                values,
+            )?))),
+        }
     }
 
     pub(super) fn set_metadata(&self, results: &mut DeseqResults) {

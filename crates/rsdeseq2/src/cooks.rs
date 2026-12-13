@@ -153,6 +153,12 @@ impl CooksRefitPlan {
             .any(|&value| value)
     }
 
+    // DESeq2 recomputes base metadata on replacement, including when
+    // every affected row becomes zero and no model needs refitting.
+    pub(crate) fn resets_all_zero(&self) -> bool {
+        self.n_refit > 0 && self.has_replaceable_samples()
+    }
+
     /// Whether a fitting workflow should execute the candidate refit.
     /// The raw planner's `should_refit` and row metadata remain available even
     /// when no sample is eligible; those candidates must not trigger fitting.
