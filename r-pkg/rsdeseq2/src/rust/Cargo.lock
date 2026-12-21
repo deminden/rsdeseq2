@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "rcompat-shrinkage"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libm",
  "rcompat-formula",
@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "csv-core",
  "libm",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2-r"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "rcompat-numeric",
  "rsdeseq2",

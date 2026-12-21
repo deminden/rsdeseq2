@@ -177,7 +177,7 @@ three alternating pairs per contrast.
 
 ## Documentation
 
-- [0.8.0 release notes](docs/releases/0.8.0.md)
+- [0.9.0 release notes](docs/releases/0.9.0.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

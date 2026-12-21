@@ -33,7 +33,14 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - Shrinkage warnings are a typed `ShrinkageWarning` with this project's
   own wording instead of strings that reproduced other packages' messages.
   R raises them with the classes `rsdeseq2_<kind>` and
-  `rsdeseq2_shrinkage_warning`.
+  `rsdeseq2_shrinkage_warning`. `rcompat-shrinkage` moves to 0.4.0
+  because its warning fields change type.
+- CLI: `--warn-outliers-fraction` (default 0.01) prints the many-outliers
+  warning to standard error, and `--help` groups the options by purpose.
+- R: each user-facing function group has its own help page with an example,
+  and [Moving from DESeq2](docs/from-deseq2.md) lists what differs.
+- The crate README examples compile as doctests, docs.rs documents every
+  feature, and `CITATION.cff` gives the software citation.
 
 ## 0.8.0
 

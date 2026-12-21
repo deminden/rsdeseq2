@@ -1,7 +1,7 @@
 # Release preparation
 
 Release workflows check the tagged source and bind artifacts to its
-commit. See the [version notes](releases/0.8.0.md) and
+commit. See the [version notes](releases/0.9.0.md) and
 [validation results](testing-parity.md#ci-status).
 
 ## Local source checks

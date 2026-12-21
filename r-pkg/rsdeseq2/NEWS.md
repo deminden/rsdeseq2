@@ -1,3 +1,22 @@
+# rsdeseq2 0.9.0
+
+* DESeq2 1.54.2 is the reference version. Its results equal 1.54.0's on
+  every reference fixture.
+* `DESeq()` warns, with class `rsdeseq2_many_outliers`, when more than
+  `warnOutliersFraction` (default 0.01) of the genes with non-zero counts
+  have an outlier, and notes designs with more than 50 samples and at most
+  two coefficients. `quiet = TRUE` hides the note.
+* `lfcShrink(useReplaced = FALSE)` chooses between the original and the
+  outlier-replaced counts for normal and apeglm shrinkage. A warning of class
+  `rsdeseq2_replaced_sign_disagreement` lists significant replaced genes whose
+  shrunken fold change changes sign.
+* Shrinkage warnings use this package's own wording and carry the classes
+  `rsdeseq2_<kind>` and `rsdeseq2_shrinkage_warning`.
+* `DESeq()`, `results()`, `lfcShrink()` and the transformations each have a
+  help page with a runnable example and a list of the arguments that differ
+  from DESeq2.
+* Bundle `rsdeseq2` 0.9.0 and `rcompat-shrinkage` 0.4.0.
+
 # rsdeseq2 0.8.0
 
 * DESeq2 1.54.0 is the reference for the default Compatible precision.
