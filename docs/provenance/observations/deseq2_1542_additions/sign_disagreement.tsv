@@ -1,0 +1,22 @@
+type	useReplaced	significant_padj_0.1	flipped_significant	flipped_any	flipped_genes	conditions
+normal	FALSE	8	6	6	g001,g002,g003,g004,g005,g006	warning: 6 row(s) with padj < 0.1 had outlier counts replaced by DESeq()
+  and a shrunken LFC of opposite sign to the MLE: g001, g002, g003, g004, g005, ...
+  For type='normal', lfcShrink() computes effect sizes from the original counts,
+  while the p-values are propagated from the previous fit on the outlier-replaced
+  counts, so these p-values may be misleading. Consider one of:
+  * lfcShrink(..., useReplaced=TRUE) to shrink using the replaced counts
+  * DESeq(..., minReplicatesForReplace=Inf) to avoid outlier replacement,
+    dealing with the outliers yourself
+  See ?lfcShrink
+normal	TRUE	8	0	0		
+apeglm	FALSE	8	6	6	g001,g002,g003,g004,g005,g006	warning: 6 row(s) with padj < 0.1 had outlier counts replaced by DESeq()
+  and a shrunken LFC of opposite sign to the MLE: g001, g002, g003, g004, g005, ...
+  For type='apeglm', lfcShrink() computes effect sizes from the original counts,
+  while the p-values are propagated from the previous fit on the outlier-replaced
+  counts, so these p-values may be misleading. Consider one of:
+  * lfcShrink(..., useReplaced=TRUE) to shrink using the replaced counts
+  * DESeq(..., minReplicatesForReplace=Inf) to avoid outlier replacement,
+    dealing with the outliers yourself
+  * lfcShrink(..., svalue=TRUE) to replace the p-values with s-values from the apeglm fit
+  See ?lfcShrink
+apeglm	TRUE	8	0	0		

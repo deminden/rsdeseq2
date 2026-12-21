@@ -1,0 +1,102 @@
+case	samples	planted_outliers	quiet	replaced_genes	nonzero_genes	genes_cooks_above_qf99	fraction_cooks_above_qf99	conditions
+3v3_outliers_0	6	0	FALSE	0	400	0	0	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing
+3v3_outliers_2	6	2	FALSE	0	400	2	0.005	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing
+3v3_outliers_3	6	3	FALSE	0	400	3	0.0075	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing
+3v3_outliers_4	6	4	FALSE	0	400	4	0.01	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing
+3v3_outliers_5	6	5	FALSE	0	400	5	0.0125	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 5 of 400 non-zero rows (1.2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+3v3_outliers_8	6	8	FALSE	0	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+3v3_outliers_20	6	20	FALSE	0	400	20	0.05	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 20 of 400 non-zero rows (5%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+3v3_outliers_8_quiet	6	8	TRUE	0	400	8	0.02	warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+3v3_outliers_8_fraction_0.5	6	8	FALSE	0	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing
+3v3_outliers_8_fraction_0	6	8	FALSE	0	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+14samples_outliers_1	14	1	FALSE	1	400	1	0.0025	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 1 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing
+14samples_outliers_8	14	8	FALSE	8	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 8 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+20samples_outliers_1	20	1	FALSE	1	400	1	0.0025	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 1 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing
+20samples_outliers_8	20	8	FALSE	8	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 8 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+40samples_outliers_1	40	1	FALSE	1	400	1	0.0025	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 1 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing
+40samples_outliers_8	40	8	FALSE	8	400	8	0.02	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 8 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+80samples_outliers_1	80	1	FALSE	1	400	1	0.0025	message: -- note: this dataset has 80 samples, but the design
+-- has only 2 coefficient(s). From the DESeq2 vignette:
+-- 'Experiments with many samples: in experiments with many samples
+-- (e.g. 50, 100, etc.) it is highly likely that there will be technical
+-- variation affecting the observed counts. Failing to model this
+-- additional technical variation will lead to spurious results. Many
+-- methods exist that can be used to model technical variation, which can
+-- be easily included in the DESeq2 design to control for technical
+-- variation while estimating effects of interest.'
+-- See the section 'Experiments with many samples' in the vignette:
+-- vignette("DESeq2") | message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 1 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing
+80samples_outliers_8	80	8	FALSE	8	400	8	0.02	message: -- note: this dataset has 80 samples, but the design
+-- has only 2 coefficient(s). From the DESeq2 vignette:
+-- 'Experiments with many samples: in experiments with many samples
+-- (e.g. 50, 100, etc.) it is highly likely that there will be technical
+-- variation affecting the observed counts. Failing to model this
+-- additional technical variation will lead to spurious results. Many
+-- methods exist that can be used to model technical variation, which can
+-- be easily included in the DESeq2 design to control for technical
+-- variation while estimating effects of interest.'
+-- See the section 'Experiments with many samples' in the vignette:
+-- vignette("DESeq2") | message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing | message: -- replacing outliers and refitting for 8 genes
+-- DESeq argument 'minReplicatesForReplace' = 7 
+-- original counts are preserved in counts(dds) | message: estimating dispersions | message: fitting model and testing | warning: the software is identifying the data as having many outliers.
+  This dataset has 8 of 400 non-zero rows (2%) with large Cook's distance
+  (more than DESeq argument 'warnOutliersFraction' = 0.01, see vignette for definition).
+  You need to either identify issues with particular samples
+  (see the 'note on many outliers' in the vignette), or switch
+  to a different statistical model that is more robust to outliers.
+14samples_outliers_1_quiet	14	1	TRUE	1	400	1	0.0025	
+14samples_outliers_1_noreplace	14	1	FALSE	0	400	1	0.0025	message: estimating size factors | message: estimating dispersions | message: gene-wise dispersion estimates | message: mean-dispersion relationship | message: final dispersion estimates | message: fitting model and testing

@@ -1,0 +1,3 @@
+type	replaced_genes	genes_changed_by_useReplaced	changed_genes_are_replaced	max_abs_useReplaced_vs_refit_on_replaced_counts	max_abs_default_vs_refit_on_replaced_counts	conditions_default	conditions_useReplaced
+normal	6	6	TRUE	0.00113673161131186	1.60200396246373		
+apeglm	6	6	TRUE	0.00282962013889764	3.04292190240981		

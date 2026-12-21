@@ -1,0 +1,4 @@
+alpha	replaced_flipped_below_0.1	warned	first_line
+0.05	6	TRUE	6 row(s) with padj < 0.05 had outlier counts replaced by DESeq()
+0.1	6	TRUE	6 row(s) with padj < 0.1 had outlier counts replaced by DESeq()
+0.2	6	TRUE	6 row(s) with padj < 0.2 had outlier counts replaced by DESeq()
