@@ -1,12 +1,15 @@
-Run the implemented GLM-mu Wald workflow and write DESeq2-shaped results
+Wald test: estimate size factors and dispersions, fit the model and write a results table
 
 Usage: rsdeseq2 wald [OPTIONS] --counts <COUNTS> --design <DESIGN> --output <OUTPUT>
 
 Options:
-      --counts <COUNTS>
-          Tab-delimited count matrix with gene IDs in the first column
-      --design <DESIGN>
-          Numeric design matrix TSV with sample IDs in the first column
+  -h, --help  Print help
+
+Inputs:
+      --counts <COUNTS>  Tab-delimited count matrix with gene IDs in the first column
+      --design <DESIGN>  Numeric design matrix TSV with sample IDs in the first column
+
+Normalization:
       --normalization-factors <NORMALIZATION_FACTORS>
           Optional gene x sample normalization-factor TSV
       --size-factors <SIZE_FACTORS>
@@ -21,38 +24,14 @@ Options:
           Comma-delimited zero-based row indices used to estimate size factors
       --fit-type <FIT_TYPE>
           Dispersion trend fit type [default: parametric] [possible values: parametric, local, mean]
+
+Test and contrast:
       --coefficient <COEFFICIENT>
           Zero-based coefficient index to report. Defaults to the last column
       --coefficient-name <COEFFICIENT_NAME>
           Design coefficient name to report. Defaults to the last column when no coefficient or contrast is supplied
       --contrast <CONTRAST>
           Numeric Wald contrast vector, comma-delimited in design-column order
-      --beta-prior-expanded-design <BETA_PRIOR_EXPANDED_DESIGN>
-          Expanded design matrix TSV for the supplied-dispersion beta-prior Wald workflow
-      --beta-prior-coefficient-groups <BETA_PRIOR_COEFFICIENT_GROUPS>
-          Collapse groups for beta-prior expanded columns, e.g. `0|1,2|3`
-      --beta-prior-dispersions <BETA_PRIOR_DISPERSIONS>
-          Gene x final-dispersion TSV for the beta-prior fixed-dispersion workflow
-      --beta-prior-base-mean <BETA_PRIOR_BASE_MEAN>
-          Gene x baseMean TSV for beta-prior result rows and prior weights
-      --beta-prior-disp-fit <BETA_PRIOR_DISP_FIT>
-          Gene x fitted-dispersion TSV for beta-prior prior weights
-      --beta-prior-factor <BETA_PRIOR_FACTOR>
-          Factor name for internally building a one-factor expanded beta-prior design
-      --beta-prior-reference <BETA_PRIOR_REFERENCE>
-          Reference level for internally building a one-factor expanded beta-prior design
-      --beta-prior-sample-levels <BETA_PRIOR_SAMPLE_LEVELS>
-          Optional sample x level TSV for internally building a one-factor expanded beta-prior design
-      --beta-prior-additive-factors <BETA_PRIOR_ADDITIVE_FACTORS>
-          Comma-delimited factor names for internally building an additive expanded beta-prior design
-      --beta-prior-additive-references <BETA_PRIOR_ADDITIVE_REFERENCES>
-          Comma-delimited reference levels for additive beta-prior factors
-      --beta-prior-additive-sample-levels <BETA_PRIOR_ADDITIVE_SAMPLE_LEVELS>
-          Comma-delimited sample x level TSV paths for additive beta-prior factors
-      --beta-prior-additive-numeric <BETA_PRIOR_ADDITIVE_NUMERIC>
-          Comma-delimited numeric covariate names for additive beta-prior designs
-      --beta-prior-additive-numeric-values <BETA_PRIOR_ADDITIVE_NUMERIC_VALUES>
-          Comma-delimited sample x value TSV paths for additive beta-prior numeric covariates
       --contrast-name <CONTRAST_NAME>
           Design coefficient name to report as a Wald contrast
       --contrast-positive <CONTRAST_POSITIVE>
@@ -83,18 +62,56 @@ Options:
           Use Student t Wald p-values with one scalar degrees-of-freedom value
       --t-degrees-of-freedom-file <T_DEGREES_OF_FREEDOM_FILE>
           Gene x degrees-of-freedom TSV for Student t Wald p-values
+      --precision <PRECISION>
+          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
+      --log-probabilities
+          Include natural log p-value and adjusted p-value columns
+
+Beta prior:
+      --beta-prior-expanded-design <BETA_PRIOR_EXPANDED_DESIGN>
+          Expanded design matrix TSV for the supplied-dispersion beta-prior Wald workflow
+      --beta-prior-coefficient-groups <BETA_PRIOR_COEFFICIENT_GROUPS>
+          Collapse groups for beta-prior expanded columns, e.g. `0|1,2|3`
+      --beta-prior-dispersions <BETA_PRIOR_DISPERSIONS>
+          Gene x final-dispersion TSV for the beta-prior fixed-dispersion workflow
+      --beta-prior-base-mean <BETA_PRIOR_BASE_MEAN>
+          Gene x baseMean TSV for beta-prior result rows and prior weights
+      --beta-prior-disp-fit <BETA_PRIOR_DISP_FIT>
+          Gene x fitted-dispersion TSV for beta-prior prior weights
+      --beta-prior-factor <BETA_PRIOR_FACTOR>
+          Factor name for internally building a one-factor expanded beta-prior design
+      --beta-prior-reference <BETA_PRIOR_REFERENCE>
+          Reference level for internally building a one-factor expanded beta-prior design
+      --beta-prior-sample-levels <BETA_PRIOR_SAMPLE_LEVELS>
+          Optional sample x level TSV for internally building a one-factor expanded beta-prior design
+      --beta-prior-additive-factors <BETA_PRIOR_ADDITIVE_FACTORS>
+          Comma-delimited factor names for internally building an additive expanded beta-prior design
+      --beta-prior-additive-references <BETA_PRIOR_ADDITIVE_REFERENCES>
+          Comma-delimited reference levels for additive beta-prior factors
+      --beta-prior-additive-sample-levels <BETA_PRIOR_ADDITIVE_SAMPLE_LEVELS>
+          Comma-delimited sample x level TSV paths for additive beta-prior factors
+      --beta-prior-additive-numeric <BETA_PRIOR_ADDITIVE_NUMERIC>
+          Comma-delimited numeric covariate names for additive beta-prior designs
+      --beta-prior-additive-numeric-values <BETA_PRIOR_ADDITIVE_NUMERIC_VALUES>
+          Comma-delimited sample x value TSV paths for additive beta-prior numeric covariates
+
+Filtering and outliers:
       --disable-cooks-cutoff
           Disable Cook's distance p-value masking. Outlier replacement is set separately with --min-replicates-for-replace
       --cooks-cutoff <COOKS_CUTOFF>
           Explicit Cook's distance cutoff for p-value masking. Conflicts with --disable-cooks-cutoff
       --min-replicates-for-replace <MIN_REPLICATES_FOR_REPLACE>
           Smallest number of samples sharing a design row for their outlier counts to be replaced and the gene refitted: an integer of at least 3, or `inf` to fit the counts as given [default: 7]
+      --warn-outliers-fraction <WARN_OUTLIERS_FRACTION>
+          Warn when more than this fraction of genes with counts have a sample whose Cook's distance exceeds the replacement cutoff, as DESeq2 does [default: 0.01]
       --disable-independent-filtering
           Disable independent filtering and use regular BH adjustment
       --independent-filtering-alpha <INDEPENDENT_FILTERING_ALPHA>
           Alpha used for independent-filtering threshold selection
       --independent-filtering-theta <INDEPENDENT_FILTERING_THETA>
           Comma-delimited theta grid for independent filtering
+
+Diagnostic outputs:
       --result-column-metadata-output <RESULT_COLUMN_METADATA_OUTPUT>
           Optional result column metadata TSV output
       --result-table-metadata-output <RESULT_TABLE_METADATA_OUTPUT>
@@ -135,11 +152,6 @@ Options:
           Optional Cook's candidate replacement-count assay TSV output
       --cooks-outlier-cells-output <COOKS_OUTLIER_CELLS_OUTPUT>
           Optional Cook's outlier-cell logical assay TSV output
-      --output <OUTPUT>
-          Output TSV path
-      --precision <PRECISION>
-          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
-      --log-probabilities
-          Include natural log p-value and adjusted p-value columns
-  -h, --help
-          Print help
+
+Output:
+      --output <OUTPUT>  Output TSV path

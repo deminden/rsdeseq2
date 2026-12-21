@@ -1,14 +1,19 @@
-Run the implemented GLM-mu LRT workflow and write DESeq2-shaped results
+Likelihood-ratio test of the full against a reduced design; writes a results table
 
 Usage: rsdeseq2 lrt [OPTIONS] --counts <COUNTS> --design <DESIGN> --reduced-design <REDUCED_DESIGN> --output <OUTPUT>
 
 Options:
+  -h, --help  Print help
+
+Inputs:
       --counts <COUNTS>
           Tab-delimited count matrix with gene IDs in the first column
       --design <DESIGN>
           Full numeric design matrix TSV with sample IDs in the first column
       --reduced-design <REDUCED_DESIGN>
           Reduced numeric design matrix TSV with sample IDs in the first column
+
+Normalization:
       --normalization-factors <NORMALIZATION_FACTORS>
           Optional gene x sample normalization-factor TSV
       --size-factors <SIZE_FACTORS>
@@ -23,6 +28,8 @@ Options:
           Comma-delimited zero-based row indices used to estimate size factors
       --fit-type <FIT_TYPE>
           Dispersion trend fit type [default: parametric] [possible values: parametric, local, mean]
+
+Test and contrast:
       --coefficient <COEFFICIENT>
           Zero-based full-design coefficient index to report. Defaults to the last column
       --coefficient-name <COEFFICIENT_NAME>
@@ -49,18 +56,28 @@ Options:
           Optional reference level for a coefficient-name factor-level contrast
       --contrast-sample-levels <CONTRAST_SAMPLE_LEVELS>
           Sample x level TSV required for DESeq2-style factor-level contrast handling
+      --precision <PRECISION>
+          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
+      --log-probabilities
+          Include natural log p-value and adjusted p-value columns
+
+Filtering and outliers:
       --disable-cooks-cutoff
           Disable Cook's distance p-value masking. Outlier replacement is set separately with --min-replicates-for-replace
       --cooks-cutoff <COOKS_CUTOFF>
           Explicit Cook's distance cutoff for p-value masking. Conflicts with --disable-cooks-cutoff
       --min-replicates-for-replace <MIN_REPLICATES_FOR_REPLACE>
           Smallest number of samples sharing a design row for their outlier counts to be replaced and the gene refitted: an integer of at least 3, or `inf` to fit the counts as given [default: 7]
+      --warn-outliers-fraction <WARN_OUTLIERS_FRACTION>
+          Warn when more than this fraction of genes with counts have a sample whose Cook's distance exceeds the replacement cutoff, as DESeq2 does [default: 0.01]
       --disable-independent-filtering
           Disable independent filtering and use regular BH adjustment
       --independent-filtering-alpha <INDEPENDENT_FILTERING_ALPHA>
           Alpha used for independent-filtering threshold selection
       --independent-filtering-theta <INDEPENDENT_FILTERING_THETA>
           Comma-delimited theta grid for independent filtering
+
+Diagnostic outputs:
       --result-column-metadata-output <RESULT_COLUMN_METADATA_OUTPUT>
           Optional result column metadata TSV output
       --result-table-metadata-output <RESULT_TABLE_METADATA_OUTPUT>
@@ -101,11 +118,6 @@ Options:
           Optional Cook's candidate replacement-count assay TSV output
       --cooks-outlier-cells-output <COOKS_OUTLIER_CELLS_OUTPUT>
           Optional Cook's outlier-cell logical assay TSV output
-      --output <OUTPUT>
-          Output TSV path
-      --precision <PRECISION>
-          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
-      --log-probabilities
-          Include natural log p-value and adjusted p-value columns
-  -h, --help
-          Print help
+
+Output:
+      --output <OUTPUT>  Output TSV path
