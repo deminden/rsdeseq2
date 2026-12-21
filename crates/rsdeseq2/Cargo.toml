@@ -12,7 +12,7 @@ categories = ["science", "command-line-utilities"]
 readme = "README.md"
 autoexamples = false
 autotests = false
-exclude = [".DS_Store", "**/.DS_Store", "/tests/data/pasilla_holdout/"]
+exclude = [".DS_Store", "**/.DS_Store", "/tests/", "/tools/"]
 
 [package.metadata.docs.rs]
 all-features = true

@@ -45,6 +45,9 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   and [Moving from DESeq2](docs/from-deseq2.md) lists what differs.
 - The crate README examples compile as doctests, docs.rs documents every
   feature, and `CITATION.cff` gives the software citation.
+- The published `rsdeseq2` crate leaves out the integration tests, their
+  R reference data and the validation tools, which stay in the repository;
+  the package shrinks from about 6.7 MB to well under 1 MB.
 
 ## 0.8.0
 
