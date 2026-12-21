@@ -131,6 +131,10 @@ def main():
     backend_version = re.search(r'^version\s*=\s*"([^"]+)"', backend_manifest, re.M).group(1)
     if r_version != version or backend_version != version:
         raise ValueError('Rust crate, R package and R backend versions must agree')
+    citation = ROOT/'CITATION.cff'
+    cited = re.search(r'^version:\s*"?([^"\s]+)"?\s*$', citation.read_text(), re.M) if citation.is_file() else None
+    if cited is None or cited.group(1) != version:
+        raise ValueError(f'CITATION.cff must declare version {version}')
     minimum_rust = package['rust_version']
     backend_minimum = re.search(r'^rust-version\s*=\s*"([^"]+)"', backend_manifest, re.M)
     system_requirements = next((line for line in description if line.startswith('SystemRequirements:')), '')

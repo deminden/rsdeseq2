@@ -55,3 +55,21 @@ class VendorIntegrity(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'versions must agree'):
                         vendor.main()
                     copy.assert_not_called()
+
+    def test_citation_version_must_match_the_crates(self):
+        for citation in ['version: 0.3.2\n', 'version: "0.3.2"\n', None]:
+            with self.subTest(citation=citation), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                description = root/'r-pkg/rsdeseq2/DESCRIPTION'
+                description.parent.mkdir(parents=True)
+                description.write_text('Version: 0.3.1\n')
+                backend = root/'r-pkg/rsdeseq2/src/rust/Cargo.toml'
+                backend.parent.mkdir(parents=True)
+                backend.write_text('[package]\nname = "rsdeseq2-r"\nversion = "0.3.1"\n')
+                if citation is not None:
+                    (root/'CITATION.cff').write_text('cff-version: 1.2.0\n'+citation)
+                packages = [[dict(name='rsdeseq2', version='0.3.1')]]
+                with mock.patch.object(vendor, 'ROOT', root), mock.patch.object(vendor, 'metadata', side_effect=packages), mock.patch.object(sys, 'argv', ['sync', '--check']), mock.patch.object(vendor.shutil, 'copytree') as copy:
+                    with self.assertRaisesRegex(ValueError, 'CITATION.cff must declare version 0.3.1'):
+                        vendor.main()
+                    copy.assert_not_called()

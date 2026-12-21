@@ -8,7 +8,7 @@ commit. See the [version notes](releases/0.8.0.md) and
 
 Run the source and package checks before staging a release. The vendor
 check verifies version agreement across the Rust crates, R package,
-R backend and their lockfiles.
+R backend, their lockfiles and `CITATION.cff`.
 
 ```sh
 scripts/release/sync_r_vendor.sh --check
@@ -128,3 +128,12 @@ publishes `rcompat-collate`, `rcompat-numeric`, `rcompat-formula`, then
 and `rcompat-shrinkage` the tag's version; `rcompat-collate` keeps its own
 version, and an unchanged archive already on crates.io is accepted. Update
 the workspace, fuzz and R backend lockfiles before pushing the tag.
+
+## Archive and citation
+
+`CITATION.cff` carries the version and the papers the methods come from;
+GitHub shows it as "Cite this repository". To give each release a DOI, turn on
+the repository in Zenodo's GitHub settings before publishing the release:
+Zenodo then archives every published GitHub release and mints a version DOI and
+a concept DOI covering all versions. After the first archive, add the concept
+DOI to `CITATION.cff` as `doi:` and to the README.
