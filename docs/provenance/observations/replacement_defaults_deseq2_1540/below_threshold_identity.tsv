@@ -1,0 +1,7 @@
+column	identical
+baseMean	TRUE
+log2FoldChange	TRUE
+lfcSE	TRUE
+stat	TRUE
+pvalue	TRUE
+padj	TRUE

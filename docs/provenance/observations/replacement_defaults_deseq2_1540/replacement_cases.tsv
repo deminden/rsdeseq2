@@ -1,0 +1,16 @@
+case	samples	coefficients	smallest_cell	largest_cell	replace_counts_assay	replaceable_samples	genes_flagged	flags_match_qf99_rule	flags_match_qf99_rule_all_samples	planted_gene_flagged	genes_with_changed_counts	planted_gene_counts_changed
+two_groups_3_vs_3	6	2	3	3	FALSE	0	0	NA	NA	FALSE	0	FALSE
+two_groups_4_vs_4	8	2	4	4	FALSE	0	0	NA	NA	FALSE	0	FALSE
+two_groups_5_vs_5	10	2	5	5	FALSE	0	0	NA	NA	FALSE	0	FALSE
+two_groups_6_vs_6	12	2	6	6	FALSE	0	0	NA	NA	FALSE	0	FALSE
+two_groups_7_vs_7	14	2	7	7	TRUE	14	1	TRUE	TRUE	TRUE	1	TRUE
+two_groups_8_vs_8	16	2	8	8	TRUE	16	1	TRUE	TRUE	TRUE	1	TRUE
+two_groups_9_vs_9	18	2	9	9	TRUE	18	1	TRUE	TRUE	TRUE	1	TRUE
+unbalanced_7_vs_3	10	2	3	7	TRUE	7	1	TRUE	TRUE	TRUE	1	TRUE
+unbalanced_7_vs_3_outlier_in_small_cell	10	2	3	7	TRUE	7	1	FALSE	TRUE	TRUE	0	FALSE
+continuous_covariate_16	16	2	1	1	FALSE	0	0	NA	NA	FALSE	0	FALSE
+group_plus_binary_covariate_16	16	3	4	4	FALSE	0	0	NA	NA	FALSE	0	FALSE
+group_plus_continuous_covariate_16	16	3	1	1	FALSE	0	0	NA	NA	FALSE	0	FALSE
+lrt_8_vs_8	16	2	8	8	TRUE	16	1	TRUE	TRUE	TRUE	1	TRUE
+wald_8_vs_8	16	2	8	8	TRUE	16	1	TRUE	TRUE	TRUE	1	TRUE
+wald_8_vs_8_min_replicates_9	16	2	8	8	FALSE	0	0	NA	NA	FALSE	0	FALSE

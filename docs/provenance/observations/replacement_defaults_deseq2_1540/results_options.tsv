@@ -1,0 +1,10 @@
+check	value
+replaced counts unchanged by results options	1
+log2FoldChange identical, default vs cooksCutoff=FALSE	1
+stat identical, default vs cooksCutoff=FALSE	1
+pvalue NA count, default	0
+pvalue NA count, cooksCutoff=FALSE	0
+planted gene pvalue NA, default	0
+planted gene pvalue NA, cooksCutoff=FALSE	0
+planted gene pvalue NA, minReplicatesForReplace=Inf	1
+log2FoldChange identical, default vs minReplicatesForReplace=Inf	0
