@@ -12,6 +12,9 @@ keywords = ["r", "statistics", "numerics", "special-functions", "reproducibility
 categories = ["science", "mathematics"]
 exclude = [".DS_Store", "**/.DS_Store"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true
 
