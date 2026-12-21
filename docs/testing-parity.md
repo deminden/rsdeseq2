@@ -7,6 +7,23 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.9.0 validation
+
+The checks ran on macOS arm64 (Apple M5) with Rust 1.99.0, R 4.6.2 and
+DESeq2 1.54.2. Numerical results equal 0.8.0's apart from the dispersion and
+convergence flag of genes that replacement leaves all zero, so the
+cross-platform replays of 0.8.0 below still describe the arithmetic; the
+hosted workflows repeat them on the tagged commit.
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay, one and four workers | 8,032 Compatible and 458 Converged fields matched their manifests; four Compatible fields changed by design (dispersion and convergence of all-zero rows after replacement) |
+| Rust and CLI | 1,366 workspace tests passed; Clippy, formatting, licence, provenance and documentation gates passed |
+| R source package | R 4.6.2 passed 2,950 test expectations; `R CMD check` reported only the Rust runtime's `_abort` import |
+| Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces, and the 22,470 fields of a default-settings run matched too |
+| Eleven GTEx contrasts, masking, replacement and filtering off | Result and diagnostic tables byte-identical to 0.8.0's |
+| Eleven GTEx contrasts, default settings | Same significant genes and missing values as DESeq2 1.54.2 run at its defaults. [Agreement data](data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv) |
+
 ### 0.8.0 validation
 
 The checks used revision `9001d9b`. The Windows PE replay used Rust
@@ -119,7 +136,7 @@ Use the pinned environment and its restored dependencies. From the repository ro
 mkdir -p results/checks/r
 scripts/release/build_r_source.sh results/checks/r
 (cd results/checks/r && \
-  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.8.0.tar.gz)
+  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.0.tar.gz)
 cargo build --release --locked -p rsdeseq2 --example evaluate_r_interface
 Rscript --vanilla scripts/validation/check_rust_r_identity.R \
   target/release/examples/evaluate_r_interface results/checks/r/rsdeseq2.Rcheck \

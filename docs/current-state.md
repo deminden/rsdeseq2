@@ -1,19 +1,23 @@
 # rsdeseq2 overview
 
-The Rust crate, CLI and R package use the same analysis pipeline.
-[0.8.0 release notes](releases/0.8.0.md)
+The Rust crate, CLI and R package use the same analysis pipeline and the
+same defaults, including Cook's outlier replacement and refitting.
+[0.9.0 release notes](releases/0.9.0.md)
 · [Supported workflows](native-supported-contract.md)
 · [Provenance ledger](provenance/ledger.md)
 
 The Portable profile is the basis for release precision measurements.
-The 0.8.0 comparisons use DESeq2 1.54.0 across eleven GTEx Wald
-contrasts, including a matched 0.7.0 release baseline.
-[DESeq2 1.54.0 comparison](reports/precision-deseq2-1.54.0.md)
+The reference is DESeq2 1.54.2, whose results equal 1.54.0's on every
+reference fixture. The eleven-contrast GTEx comparison was measured for
+0.8.0 against 1.54.0; 0.9.0 gives byte-identical result and diagnostic
+tables for those contrasts.
+[DESeq2 comparison](reports/precision-deseq2-1.54.0.md)
 · [Validation procedure](testing-parity.md)
+· [Benchmarks](benchmarks.md)
 
-Compatible is the 0.8.0 default for routine analyses. Converged is
-an opt-in mode for numerical validation and investigating unusual fits.
-The matched-input reports cover
+Compatible is the default for routine analyses. Converged is an opt-in
+mode for numerical validation and investigating unusual fits; it takes
+about ten times as long. The matched-input reports from 0.8.0 cover
 dispersion, coefficients and trend fitting. [Dispersion](reports/precision-dispersion-0.8.0.md)
 · [Coefficients](reports/precision-glm-0.8.0.md)
 · [Trend](reports/precision-trend-0.8.0.md)

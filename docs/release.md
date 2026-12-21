@@ -72,9 +72,9 @@ To inspect the documentation locally, use a fresh ignored staging directory:
 ```sh
 mkdir -p results/release-docs
 cp LICENSE THIRD_PARTY_NOTICES.md results/release-docs/
-python3 scripts/release/prepare_release_docs.py --tag v0.8.0 binary \
+python3 scripts/release/prepare_release_docs.py --tag v0.9.0 binary \
   --directory results/release-docs --target aarch64-unknown-linux-gnu
-python3 scripts/release/prepare_release_docs.py --tag v0.8.0 notes \
+python3 scripts/release/prepare_release_docs.py --tag v0.9.0 notes \
   --output results/release-docs/release-notes.md
 ```
 
@@ -92,7 +92,7 @@ Only perform these steps after an explicit publication request:
    and its native Windows MSVC job.
 3. If the required numeric, formula or shrinkage crate versions are new,
    publish them first with the matching `rcompat-vX.Y.Z` workflow. The
-   collation dependency retains version 0.1.0 for the 0.8.0 package.
+   collation dependency retains version 0.1.0 for the 0.9.0 package.
 4. Push the matching `vX.Y.Z` tag. The coordinated workflow validates source
    before crate publication and binary packaging/upload.
 5. Confirm checked source artifacts, five target archives, checksums and

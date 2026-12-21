@@ -1,6 +1,6 @@
 # Documentation
 
-These guides describe the workflows and validation of rsdeseq2 0.8.0.
+These guides describe the workflows and validation of rsdeseq2 0.9.0.
 
 | Task | Guide |
 | --- | --- |
