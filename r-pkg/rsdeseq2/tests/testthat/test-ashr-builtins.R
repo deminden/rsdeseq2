@@ -57,11 +57,13 @@ testthat::test_that('recycled likelihood warnings follow the selected summaries'
     seq(.5,2,length.out=6),seq(.7,1.5,length.out=6)))
   prior <- ashr::unimix(c(.2,.3,.5),c(0,-.4,-3),c(0,.4,3))
   capture <- function(expr) {
-    messages <- character()
+    messages <- kinds <- character()
     value <- withCallingHandlers(force(expr),warning=function(w) {
-      messages <<- c(messages,conditionMessage(w));invokeRestart('muffleWarning')
+      messages <<- c(messages,conditionMessage(w))
+      if (inherits(w,'rsdeseq2_shrinkage_warning')) kinds <<- c(kinds,rsdeseq2_warning_kind(w))
+      invokeRestart('muffleWarning')
     })
-    list(value=value,messages=messages)
+    list(value=value,messages=messages,kinds=kinds)
   }
   for (output in list(0,1,2,4,'PosteriorMean',c('svalue','fitted_g'))) {
     arguments <- list(betahat=x,sebetahat=se,mixcompdist='uniform',method='shrink',
@@ -69,7 +71,8 @@ testthat::test_that('recycled likelihood warnings follow the selected summaries'
     original <- capture(do.call(ashr::ash,arguments))
     actual <- capture(.rsdeseq2_native_ash(arguments,x,se,0,TRUE))
     testthat::expect_true(length(original$messages)>0)
-    testthat::expect_identical(actual$messages,original$messages)
+    testthat::expect_identical(actual$kinds,recorded_warning_kind(original$messages))
+    testthat::expect_length(actual$messages,length(actual$kinds))
     for (field in c('PosteriorMean','PosteriorSD','svalue')) {
       testthat::expect_equal(actual$value$result[[field]],original$value$result[[field]],tolerance=2e-6)
     }

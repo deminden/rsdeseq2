@@ -53,6 +53,7 @@ pub fn encode(result: LocationShrinkage) -> Value {
             "svalues",
             "fitted_prior",
             "warnings",
+            "warning_kinds",
         ]
         .contains(&name.as_str())
     });

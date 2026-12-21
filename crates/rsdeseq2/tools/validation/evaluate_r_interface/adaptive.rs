@@ -81,7 +81,7 @@ pub fn run(c: &Case) -> Result<AdaptiveShrinkageResult, Box<dyn Error>> {
 pub fn encode(r: AdaptiveShrinkageResult) -> Value {
     let array = |v: Vec<f64>| v.into_iter().map(bits).collect::<Vec<_>>();
     json!({"posterior_mean":array(r.posterior_mean), "posterior_sd":array(r.posterior_sd),
-        "svalue":r.svalues.map(array), "warnings":r.fit.warnings})
+        "svalue":r.svalues.map(array), "warnings":r.fit.warnings.iter().map(ToString::to_string).collect::<Vec<_>>(),"warning_kinds":r.fit.warnings.iter().map(|w| w.kind()).collect::<Vec<_>>()})
 }
 pub fn evaluate(input: Input) -> Result<Value, Box<dyn Error>> {
     let mut results = Vec::new();

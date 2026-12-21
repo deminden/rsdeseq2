@@ -126,7 +126,7 @@
     rng_state = randomState))
   if (!is.null(apeFit$random_state)) assign(".Random.seed", apeFit$random_state, envir = .GlobalEnv)
   if (!is.null(apeFit$error)) stop(apeFit$error, call. = FALSE)
-  for (message in apeFit$warnings) warning(message, call. = FALSE)
+  .rsdeseq2_raise_warnings(apeFit$warnings, apeFit$warning_kinds)
   if (length(apeFit$posterior_mode) != nrow(counts)) {
     stop("apeglm returned a coefficient matrix with an incompatible row count", call. = FALSE)
   }

@@ -146,6 +146,7 @@ fn encode(r: LocationShrinkage) -> Value {
             "cdf",
             "log_likelihood",
             "warnings",
+            "warning_kinds",
         ],
         vec![
             mixture(r.fitted_grid.components, r.fitted_weights),
@@ -160,7 +161,8 @@ fn encode(r: LocationShrinkage) -> Value {
             Value::numbers(r.qvalues),
             Value::numbers(r.cdf),
             Value::numbers(vec![r.log_likelihood]),
-            characters(r.warnings),
+            super::warning_messages(&r.warnings),
+            super::warning_kinds(&r.warnings),
         ],
     )
 }

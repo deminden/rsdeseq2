@@ -205,6 +205,26 @@ Grid work defaults to ten million likelihood evaluations per batch.
 `max.grid.evaluations` changes the limit; explicit `NULL` removes it. Work limits
 are checked before fitting and do not reduce precision.
 
+### Shrinkage warnings
+
+Shrinkage warnings carry the class `rsdeseq2_<kind>` and the class
+`rsdeseq2_shrinkage_warning`, so a caller can handle one kind without matching
+text, for example with `withCallingHandlers(..., rsdeseq2_grid_range_ignored =
+function(w) invokeRestart("muffleWarning"))`. The message is rsdeseq2's own
+and differs from ashr's and apeglm's wording; the conditions are the same.
+
+| Kind | Raised when |
+| --- | --- |
+| `mixture_solver_iteration_limit` | The prior-weight solver stopped at its iteration limit |
+| `mixture_weights_not_converged` | The prior weights missed the convergence tolerance |
+| `half_uniform_without_null_penalty` | A half-uniform prior was fitted without the null-biased penalty |
+| `grid_range_ignored` | A grid range was given for a normal or half-normal prior |
+| `qvalues_recycled_unevenly` | Q-values were filled by cycling through the available local error rates |
+| `likelihood_not_a_number` | The supplied likelihood returned NaN for finite inputs |
+| `likelihood_lengths_recycled` | The supplied likelihood's parameter lengths are not multiples of one another |
+| `degrees_of_freedom_ignored` | Degrees of freedom were given for a likelihood that does not use them |
+| `posterior_not_converged` | A gene's posterior optimization stopped before converging |
+
 ### Random starts and interruption
 
 MAP-only `nbinomC*`/`betabinC*` import `.Random.seed` and write back the advanced

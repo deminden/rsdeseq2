@@ -306,6 +306,7 @@ pub(super) fn mixture_grid(request: &Value) -> Result<Value, String> {
             "lower",
             "upper",
             "warnings",
+            "warning_kinds",
         ],
         vec![
             Value::new(Data::Text(vec![Some(class.into())])),
@@ -315,7 +316,8 @@ pub(super) fn mixture_grid(request: &Value) -> Result<Value, String> {
             value(sds),
             value(lower),
             value(upper),
-            Value::new(Data::Text(g.warnings.into_iter().map(Some).collect())),
+            super::warning_messages(&g.warnings),
+            super::warning_kinds(&g.warnings),
         ],
     ))
 }

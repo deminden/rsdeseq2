@@ -1,4 +1,5 @@
 //! Source-method argument translation. All statistical operations stay in core.
+use rsdeseq2::shrinkage::ShrinkageWarning;
 use super::location_shrinkage::{mixture, restricted_likelihood, supplied_with_policy};
 use super::posterior::{numbers, scalar};
 use super::{Data, Value, fields, get, named, text};
@@ -249,7 +250,7 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
             "t" => LocationLikelihood::StudentT(scalar(get(lik, "df")?)?),
             "normalmix" | "logF" | "pois" | "binom" => {
                 if df.is_some() {
-                    input_warnings.push("Input df is ignored for this likelihood function".into());
+                    input_warnings.push(ShrinkageWarning::DegreesOfFreedomIgnored);
                 }
                 LocationLikelihood::Builtin(super::location_shrinkage::builtin_likelihood(lik)?)
             }
@@ -259,8 +260,7 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
                     return Err("normal mixtures require a normal likelihood".into());
                 }
                 if df.is_some() && !matches!(f.name(), "normal" | "t") {
-                    input_warnings
-                        .push("Input df is ignored for this likelihood function".to_string());
+                    input_warnings.push(ShrinkageWarning::DegreesOfFreedomIgnored);
                 }
                 LocationLikelihood::Restricted(std::sync::Arc::new(f))
             }
@@ -344,13 +344,15 @@ pub(super) fn evaluate(request: &Value) -> Result<Value, String> {
             "svalue",
             "fitted_prior",
             "warnings",
+            "warning_kinds",
         ],
         vec![
             optional(result.posterior_mean),
             optional(result.posterior_sd),
             optional(result.svalues),
             fitted,
-            Value::new(Data::Text(input_warnings.into_iter().map(Some).collect())),
+            super::warning_messages(&input_warnings),
+            super::warning_kinds(&input_warnings),
         ],
     ))
 }

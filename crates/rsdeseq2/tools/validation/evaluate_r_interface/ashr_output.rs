@@ -63,7 +63,7 @@ pub fn run(c: &Case) -> Result<SelectedAdaptiveShrinkageResult, Box<dyn Error>> 
 pub fn encode(r: SelectedAdaptiveShrinkageResult) -> Value {
     let optional = |v: Option<Vec<f64>>| v.map(|v| v.into_iter().map(bits).collect::<Vec<_>>());
     json!({"posterior_mean":optional(r.posterior_mean),"posterior_sd":optional(r.posterior_sd),
-        "svalue":optional(r.svalues),"warnings":r.fit.warnings,
+        "svalue":optional(r.svalues),"warnings":r.fit.warnings.iter().map(ToString::to_string).collect::<Vec<_>>(),"warning_kinds":r.fit.warnings.iter().map(|w| w.kind()).collect::<Vec<_>>(),
         "fitted_prior":r.fitted_prior.then(||super::location_shrinkage::mixture(r.fit.fitted_grid.components,r.fit.fitted_weights))})
 }
 pub fn evaluate(input: Input) -> Value {

@@ -72,7 +72,7 @@ pub fn evaluate(input: Input) -> Result<Value, Box<dyn Error>> {
         };
         let encode =
             |v: Option<Vec<f64>>| v.map(|v| v.into_iter().map(super::bits).collect::<Vec<_>>());
-        result.push(json!({"name":c.name,"component_class":class,"initial_weights":encode(Some(g.initial_weights)),"dirichlet":encode(Some(g.dirichlet)),"means":encode(means),"sds":encode(sds),"lower":encode(lower),"upper":encode(upper),"warnings":g.warnings}));
+        result.push(json!({"name":c.name,"component_class":class,"initial_weights":encode(Some(g.initial_weights)),"dirichlet":encode(Some(g.dirichlet)),"means":encode(means),"sds":encode(sds),"lower":encode(lower),"upper":encode(upper),"warnings":g.warnings.iter().map(ToString::to_string).collect::<Vec<_>>(),"warning_kinds":g.warnings.iter().map(|w| w.kind()).collect::<Vec<_>>()}));
     }
     Ok(json!({"cases":result}))
 }

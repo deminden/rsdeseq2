@@ -70,7 +70,7 @@
   native <- .rsdeseq2_formula_request(list(operation = "ashr_shrinkage", arguments = arguments,
     query_estimates = original_estimates, query_standard_errors = original_se,
     lfc_threshold = lfcThreshold, svalue = svalue))
-  for (message in native$warnings) warning(message, call. = FALSE)
+  .rsdeseq2_raise_warnings(native$warnings, native$warning_kinds)
   prior <- native$fitted_prior
   fitted <- if (is.null(prior)) NULL else switch(prior$component_class,
     normalmix = data.frame(pi = prior$weights, mean = prior$means, sd = prior$sds),
@@ -79,4 +79,16 @@
   if (!is.null(prior)) class(fitted) <- prior$component_class
   list(result = list(PosteriorMean = native$posterior_mean, PosteriorSD = native$posterior_sd,
       svalue = native$svalue), fitted_g = fitted)
+}
+
+# Raise each Rust warning with the classes rsdeseq2_<kind> and
+# rsdeseq2_shrinkage_warning, so callers can handle a kind without matching
+# message text.
+.rsdeseq2_raise_warnings <- function(messages, kinds) {
+  for (i in seq_along(messages)) {
+    condition <- structure(
+      class = c(paste0("rsdeseq2_", kinds[[i]]), "rsdeseq2_shrinkage_warning", "warning", "condition"),
+      list(message = messages[[i]], call = NULL))
+    warning(condition)
+  }
 }

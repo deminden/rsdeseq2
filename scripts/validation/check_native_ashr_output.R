@@ -8,6 +8,7 @@ requireNamespace('ashr'); requireNamespace('apeglm')
 script <- sub('^--file=', '', grep('^--file=', commandArgs(FALSE), value=TRUE)[[1L]])
 root <- normalizePath(file.path(dirname(gsub('~+~',' ',script,fixed=TRUE)), '..', '..'))
 source(file.path(root, 'r-pkg/rsdeseq2/tests/testthat/helper-formula.R'))
+source(file.path(root, 'r-pkg/rsdeseq2/tests/testthat/helper-warning-kinds.R'))
 source(file.path(root, 'scripts/validation/native_posterior_check_helpers.R'))
 out <- args[[3L]]; if (dir.exists(out)) stop('Use a fresh output directory'); dir.create(out, recursive=TRUE)
 reference <- jsonlite::fromJSON(if(length(args)==5L)args[[5L]]else file.path(root,'crates/rsdeseq2/tests/data/ashr_output_r462.json'),simplifyVector=FALSE)
@@ -91,8 +92,8 @@ warning_errors <- if(length(args)==5L && !fixed_control_reference) lapply(c(1,2,
   original <- withCallingHandlers(do.call(ashr::ash,c(list(betahat=raw$log2FoldChange,sebetahat=raw$lfcSE,method='shrink'),options)),
     warning=function(w){original_warnings <<- c(original_warnings,conditionMessage(w));invokeRestart('muffleWarning')})
   actual <- withCallingHandlers(blocked(do.call(rsdeseq2::lfcShrink,c(list(dds=dds,coef='conditionB',type='ashr',svalue=TRUE,quiet=TRUE),options))),
-    warning=function(w){actual_warnings <<- c(actual_warnings,conditionMessage(w));invokeRestart('muffleWarning')})
-  stopifnot(identical(actual_warnings,original_warnings))
+    warning=function(w){actual_warnings <<- c(actual_warnings,rsdeseq2_warning_kind(w));invokeRestart('muffleWarning')})
+  stopifnot(identical(actual_warnings,recorded_warning_kind(original_warnings)))
   list(outputlevel=level,warnings=length(actual_warnings),
     mean=compare(actual$log2FoldChange,original$result$PosteriorMean,1e-3),
     sd=compare(actual$lfcSE,original$result$PosteriorSD,1e-3),svalue=compare(actual$svalue,original$result$svalue,.02))

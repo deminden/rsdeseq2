@@ -77,6 +77,16 @@ fn indices(v: Vec<usize>) -> Value {
         integer: true,
     })
 }
+/// Rust warning messages, raised by R as the condition messages.
+fn warning_messages(warnings: &[rsdeseq2::shrinkage::ShrinkageWarning]) -> Value {
+    Value::new(Data::Text(warnings.iter().map(|w| Some(w.to_string())).collect()))
+}
+
+/// Warning kinds, which R adds as the condition class `rsdeseq2_<kind>`.
+fn warning_kinds(warnings: &[rsdeseq2::shrinkage::ShrinkageWarning]) -> Value {
+    Value::new(Data::Text(warnings.iter().map(|w| Some(w.kind().to_owned())).collect()))
+}
+
 fn named(names: &[&str], values: Vec<Value>) -> Value {
     let mut v = Value::new(Data::List(values));
     v.names = Some(names.iter().map(|n| (*n).into()).collect());
