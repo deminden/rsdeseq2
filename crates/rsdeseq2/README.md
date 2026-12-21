@@ -4,7 +4,7 @@ Run DESeq2-compatible RNA-seq differential expression in Rust. Use the crate
 in your application or run the standalone command-line tool. Both run without
 R or DESeq2.
 
-The default analysis uses DESeq2 1.54.0 as its reference.
+The default analysis uses DESeq2 1.54.2 as its reference; 1.54.0 gives the same results.
 [Validation and performance][benchmark]
 
 ## Install

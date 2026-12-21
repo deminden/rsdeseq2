@@ -47,7 +47,7 @@ interruption and C ASan/UBSan plus Rust ASan checks.
 
 When publication is explicitly requested, the matching version tag triggers
 `.github/workflows/release.yml`. Through `validate-release.yml` it requires
-Rust/Python, pinned R with DESeq2 1.54.0, full GTEx and the minimum compiler
+Rust/Python, pinned R with DESeq2 1.54.2, full GTEx and the minimum compiler
 check. The R job records its reference version and package check results.
 Each binary target also runs its release-profile numerical and CLI panel.
 

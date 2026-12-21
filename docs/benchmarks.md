@@ -48,7 +48,7 @@ as described in [reproducibility](reproducibility.md). It includes biological
 contrasts and fixed-seed blocked/unblocked random splits, retaining all genes.
 
 The matched runner is `scripts/benchmarks/benchmark_gtex_native_wald.py`.
-Accepted mode verifies the DESeq2 1.54.0 manifest and requires reviewed
+Accepted mode verifies the DESeq2 1.54.2 manifest and requires reviewed
 native results and diagnostics through `--validated-results-root` and
 `--validated-output-hashes`. A separate untimed native fit verifies the
 outputs before result-only timing. Exploration mode records measurements

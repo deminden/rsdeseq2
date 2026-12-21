@@ -1,6 +1,6 @@
 # DESeq2 compatibility quirks
 
-Compatible targets DESeq2 1.54.0. These behaviours are recorded through
+Compatible targets DESeq2 1.54.2, whose results equal 1.54.0. These behaviours are recorded through
 reference runs, with the Rust implementation and its regression checks listed
 below. [Compatibility measurements](reports/precision-deseq2-1.54.0.md)
 

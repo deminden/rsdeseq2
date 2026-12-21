@@ -88,7 +88,7 @@ def main():
     parser.add_argument('--validated-results-root',type=Path,help='Frozen native results directory; require exact hashes for the current Rust binary')
     parser.add_argument('--validated-output-hashes', type=Path, help='Reviewed native output manifest with release_sha256 entries')
     parser.add_argument('--exploration', action='store_true', help='Report-only measurements, never accepted optimization/release evidence')
-    parser.add_argument('--reference-hashes', type=Path, default=ROOT/'docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv')
+    parser.add_argument('--reference-hashes', type=Path, default=ROOT/'docs/data/gtex_deseq2_1.54.2_reference_sha256.tsv')
     parser.add_argument('--repeats',type=int,default=1)
     parser.add_argument('--rust-threads',type=int,default=1)
     parser.add_argument('--blas-threads',type=int,default=1)

@@ -8,7 +8,10 @@ condition labels and permutation blocks are retained.
 The current full reference was generated with R 4.6.2 and DESeq2 1.54.0,
 with parametric dispersions, no beta prior, no count replacement, Cook's
 cutoff disabled and independent filtering disabled. `source.json` records
-versions, source URLs, the upstream matrix hash and dimensions.
+versions, source URLs, the upstream matrix hash and dimensions. It came
+from a DESeq2 1.54.0 source build; Bioconductor's 1.54.0 and 1.54.2 binaries
+both differ from it by at most 4 × 10⁻⁸ relative on knife-edge genes, and
+the archive is kept so the compact panel and its analyses stay fixed.
 
 ## Routine checks
 

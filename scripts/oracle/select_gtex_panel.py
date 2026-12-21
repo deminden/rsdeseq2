@@ -23,7 +23,7 @@ BLOCKED = "condition_blocked"
 SEED = b"rsdeseq2 0.8.0 precision panel\0"
 COMPACT = ROOT / "crates/rsdeseq2/tests/data/gtex_v8_real_wald/compact/counts.tsv"
 WORST = ROOT / "docs/data/precision_oracle_extreme_genes.tsv"
-FROZEN = ROOT / "docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv"
+FROZEN = ROOT / "docs/data/gtex_deseq2_1.54.2_reference_sha256.tsv"
 
 
 def fixture_directories(fixture_root, reference_hashes=FROZEN):

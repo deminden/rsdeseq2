@@ -1,5 +1,9 @@
 # DESeq2 1.54.0 compatibility measurements
 
+These measurements also hold for DESeq2 1.54.2: under its Bioconductor
+binary the eleven reference captures are byte-identical to the 1.54.0
+captures listed in the manifest.
+
 The Compatible reference is DESeq2 1.54.0 in Bioconductor 3.24.
 Its documented GLM fix converts the fallback starting coefficients
 to log2 when the IRLS coefficients are unusable. The Rust shared
@@ -15,7 +19,7 @@ Portable on the same counts, designs and R results. Count and design
 hashes agree with the frozen fixture. All result columns match
 the R missingness pattern. There were zero significance flips at
 adjusted p-value cutoffs of 0.05 and 0.1.
-[Frozen input and reference hashes](../data/gtex_deseq2_1.54.0_reference_sha256.tsv)
+[Frozen input and reference hashes](../data/gtex_deseq2_1.54.2_reference_sha256.tsv)
 · [Per-contrast errors](../data/precision_1.54.0_compatible.tsv)
 · [Significance checks](../data/precision_1.54.0_significance.tsv)
 
@@ -211,7 +215,7 @@ mkdir -p "$reference"
 tar -xzf docs/data/precision_reference_stages_1.54.0.tar.gz -C "$reference"
 python3 scripts/validation/precision_three_way.py \
   --fixture-root "$fixture" --reference-stages "$reference" --portable-stages "$native" \
-  --reference-hashes docs/data/gtex_deseq2_1.54.0_reference_sha256.tsv \
+  --reference-hashes docs/data/gtex_deseq2_1.54.2_reference_sha256.tsv \
   --oracle docs/data/precision_oracle_1.54.0.jsonl.gz \
   --scoreboard results/local/precision_1.54.0_three_way.tsv \
   --routes results/local/precision_1.54.0_routes.tsv

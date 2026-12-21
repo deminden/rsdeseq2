@@ -6,7 +6,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
 suppressPackageStartupMessages(library(DESeq2))
-stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
+stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.2")
 hex <- function(x) sprintf("%a", as.double(x))
 cases <- list()
 add <- function(name, x) {

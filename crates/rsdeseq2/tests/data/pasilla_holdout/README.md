@@ -21,7 +21,7 @@ The archive SHA-256, expression strata and fixed selection rule are recorded in
 The model adjusts for single-read/paired-end library type and tests treatment.
 The LRT removes treatment while retaining library type.
 
-Generate the Wald and LRT references with DESeq2 1.54.0 in the pinned
+Generate the Wald and LRT references with DESeq2 1.54.2 in the pinned
 `deseq2-r462-native` environment described in `R-session.txt`:
 
 ```sh

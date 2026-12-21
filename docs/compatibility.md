@@ -83,7 +83,7 @@ differently from R
 ### Fitting precision
 
 Compatible is the default in Rust, the CLI and R. It follows DESeq2
-1.54.0 fitting and stopping rules and is the mode to use for routine
+1.54.2 fitting and stopping rules, which are those of 1.54.0, and is the mode to use for routine
 analyses and DESeq2 comparisons.
 
 Converged is an opt-in mode for numerical validation and investigating

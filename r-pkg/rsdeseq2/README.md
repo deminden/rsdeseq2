@@ -15,7 +15,7 @@ the dataset also gets `replaceCounts` and `replaceCooks` assays.
 `results()` metadata includes the replacement threshold, eligible samples, and
 refit rows.
 
-The R package uses R 4.6.2 and DESeq2 1.54.0 as its compatibility
+The R package uses R 4.6.2 and DESeq2 1.54.2 as its compatibility
 reference. Each fixture records its reference versions.
 
 ## Install and Run an Analysis
