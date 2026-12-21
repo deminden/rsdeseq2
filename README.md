@@ -34,7 +34,8 @@ R CMD INSTALL r-pkg/rsdeseq2
 ```
 
 The R package accepts matrices, lists, formulas, and supported `DESeqDataSet`
-inputs. [R usage guide](docs/r-wrapper.md)
+inputs. [R usage guide](docs/r-wrapper.md) ·
+[Moving from DESeq2](docs/from-deseq2.md)
 
 ### Command line
 

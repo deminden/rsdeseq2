@@ -18,13 +18,37 @@ refit rows.
 The R package uses R 4.6.2 and DESeq2 1.54.2 as its compatibility
 reference. Each fixture records its reference versions.
 
-## Install and Run an Analysis
+## Installation
+
+The package is installed from source and compiles its Rust core during
+installation, so it needs:
+
+- R 4.6 or later with the usual tools for building packages from source
+  (Xcode Command Line Tools on macOS, Rtools on Windows, a C compiler on Linux);
+- Rust 1.96 or later with Cargo, from <https://rustup.rs>;
+- the Bioconductor packages `DESeq2` and `SummarizedExperiment` for
+  `DESeqDataSet` input, `lfcShrink()` and the transformations. Matrix and list
+  input needs neither.
 
 From a repository checkout:
 
 ```bash
 R CMD INSTALL r-pkg/rsdeseq2
 ```
+
+or directly from GitHub:
+
+```r
+remotes::install_github("deminden/rsdeseq2", subdir = "r-pkg/rsdeseq2")
+```
+
+The package carries the rsdeseq2 crates; Cargo downloads the other locked
+crates from crates.io on the first build, so installation needs network access
+unless they are already in Cargo's cache. A clean install with the crates
+already downloaded took 23 seconds on the release machine (Apple M5, 10 cores),
+20 of them compiling Rust; expect longer on machines with fewer cores. Coming from DESeq2? See [Moving from DESeq2](../../docs/from-deseq2.md).
+
+## Run an Analysis
 
 ```r
 library(rsdeseq2)
