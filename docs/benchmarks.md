@@ -1,44 +1,90 @@
 # Benchmark procedure
 
-## 0.8.0 release-build comparison
+## 0.9.0 comparison with DESeq2
 
-The two Rust binaries used Rust 1.99.0 and Cargo's release profile on
-the same Apple M5. Revision `b40fab1` ran in its default Compatible
-mode. The baseline was tag `v0.7.0` at `98c8ac95`. Three alternating
-pairs per contrast used the same eleven GTEx inputs under Portable.
-The benchmark covers process startup, input parsing, Wald fitting and
-TSV output. Cook's replacement, masking and independent filtering were
-disabled.
+rsdeseq2 0.9.0 at revision `b7e250c`, built with Cargo's release
+profile by Rust 1.99.0, against DESeq2 1.54.2 (the Bioconductor 3.24 macOS
+arm64 binary) in R 4.6.2 with single-threaded OpenBLAS. Machine: Apple M5,
+10 cores, macOS Golden Gate 27.2.1. Inputs: the eleven GTEx v8 kidney cortex
+Wald contrasts, 56,200 genes and 52 to 61 samples each.
 
-| Workers | 0.7.0 wall time | 0.8.0 wall time | 0.7.0 peak RSS | 0.8.0 peak RSS |
-| --- | ---: | ---: | ---: | ---: |
-| 1 worker | 41.60 s | 34.04 s | 256.27 MiB | 249.59 MiB |
-| 4 workers | 14.52 s | 12.12 s | 259.16 MiB | 252.62 MiB |
+The matched runner ran three alternating pairs per contrast, one process at a
+time, with one fitting worker and one BLAS thread for both tools. Each time
+covers the whole process: start-up, reading the inputs, the fit and writing
+the result table. Totals sum the per-contrast medians; peak memory is the
+largest per-process resident set. Before timing, each rsdeseq2 build was
+checked against reviewed output hashes, and every timed rsdeseq2 table
+matched them.
 
-Wall times sum the per-contrast medians. Peak RSS is the largest
-measurement per binary and worker setting. The summed times fell by
-18.2% with one worker and 16.6% with four. Resampling pairs within each
-contrast gave 95% intervals of 0.8175–0.8195 and 0.8321–0.8375 for the
-summed-time ratios. All 66 candidate output files matched
-the hashes from the verified DESeq2 1.54.0 comparison.
-[Paired release timings](data/precision_0.8.0_release_timings.tsv)
-· [Numerical comparison](reports/precision-deseq2-1.54.0.md)
+| Settings | rsdeseq2 time | DESeq2 time | DESeq2 / rsdeseq2 | rsdeseq2 peak memory | DESeq2 peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 67.6 s | 189.6 s | 2.8× | 416 MiB | 1,851 MiB |
+| Masking, replacement and filtering off | 34.2 s | 175.5 s | 5.1× | 226 MiB | 1,781 MiB |
+
+With four workers, rsdeseq2 took 23.7 s at default settings (peak 420 MiB)
+and 12.1 s with masking, replacement and filtering off (peak 229 MiB). DESeq2
+was not run with more workers.
+
+At default settings both tools replace outlier counts and refit those genes,
+which is why both take longer and rsdeseq2 needs more memory than with
+replacement off. The default-setting tables had the same missing values and
+the same significant genes in every contrast.
+[Raw timings](data/benchmark_0.9.0_deseq2_1.54.2_timings.tsv)
+· [Agreement at default settings](data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv)
+· [Reviewed output hashes](data/gtex_native_0.9.0_output_sha256.tsv)
+
+With masking, replacement and filtering off, 0.9.0 writes the same result and
+diagnostic tables as 0.8.0 for every contrast, byte for byte.
 
 ### Both precision modes
 
-A release build of `9001d9b` ran both modes on the same eleven contrasts
-and Apple M5, using one alternating pair per contrast at each worker
-count. Wall time is the sum across contrasts. Peak RSS is the largest
-per-process measurement. [Fitting precision](compatibility.md#fitting-precision)
+The same build ran Converged against Compatible, one alternating pair per
+contrast at each worker count, with masking, replacement and filtering off.
 
-| Workers | Compatible wall time | Converged wall time | Compatible peak RSS | Converged peak RSS |
+| Workers | Compatible time | Converged time | Compatible peak memory | Converged peak memory |
 | --- | ---: | ---: | ---: | ---: |
-| 1 worker | 33.99 s | 327.68 s | 225.64 MiB | 229.61 MiB |
-| 4 workers | 12.03 s | 121.48 s | 228.42 MiB | 230.00 MiB |
+| 1 | 34.0 s | 325.8 s | 226 MiB | 226 MiB |
+| 4 | 12.2 s | 122.1 s | 229 MiB | 230 MiB |
 
-Within each mode, all eleven result files matched bit for bit at both
-worker counts. The Compatible files also matched the release comparison
-above. [Paired precision-mode timings](data/precision_0.8.0_release_mode_timings.tsv)
+Converged took 9.6 times as long as Compatible with one worker and
+10.0 times with four.
+[Paired precision-mode timings](data/benchmark_0.9.0_precision_modes_timings.tsv)
+
+### Reproducing
+
+```sh
+scripts/release/sync_r_vendor.sh --check
+cargo build --release --locked -p rsdeseq2 --bin rsdeseq2
+for settings in validated defaults; do
+  python3 scripts/benchmarks/benchmark_gtex_native_wald.py --settings "$settings" \
+    --binary target/release/rsdeseq2 --rscript "$(which Rscript)" \
+    --validated-results-root "$reviewed" --validated-output-hashes docs/data/gtex_native_0.9.0_output_sha256.tsv \
+    --repeats 3 --rust-threads 1 --blas-threads 1 --output-dir "results/benchmarks/${settings}_1w"
+  python3 scripts/benchmarks/benchmark_gtex_native_wald.py --settings "$settings" --rust-only \
+    --binary target/release/rsdeseq2 --rscript "$(which Rscript)" \
+    --validated-results-root "$reviewed" --validated-output-hashes docs/data/gtex_native_0.9.0_output_sha256.tsv \
+    --repeats 3 --rust-threads 4 --blas-threads 1 --output-dir "results/benchmarks/${settings}_4w"
+done
+for workers in 1 4; do
+  python3 scripts/benchmarks/paired_gtex_rust_timing.py --binary target/release/rsdeseq2 \
+    --baseline-binary target/release/rsdeseq2 --precision converged --baseline-precision compatible \
+    --allow-output-change --repeats 1 --threads "$workers" --output-dir "results/benchmarks/modes_${workers}w"
+done
+python3 scripts/benchmarks/collect_release_benchmark.py results/benchmarks --prefix docs/data/benchmark_0.9.0
+```
+
+`$reviewed` is a directory with one subdirectory per contrast holding the
+reviewed `results.tsv`, `diagnostics.tsv` and `defaults_results.tsv`; their
+hashes are the manifest's. `scripts/validation/compare_default_agreement.py`
+writes the agreement table from the default-settings run.
+
+## Earlier releases
+
+0.8.0 against 0.7.0, three alternating pairs per contrast on the same machine:
+summed medians of 34.04 s against 41.60 s with one worker and 12.12 s
+against 14.52 s with four.
+[0.8.0 paired release timings](data/precision_0.8.0_release_timings.tsv)
+· [0.8.0 precision-mode timings](data/precision_0.8.0_release_mode_timings.tsv)
 
 ## Full quantification
 
