@@ -37,8 +37,8 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - Shrinkage warnings are a typed `ShrinkageWarning` with this project's
   own wording instead of strings that reproduced other packages' messages.
   R raises them with the classes `rsdeseq2_<kind>` and
-  `rsdeseq2_shrinkage_warning`. `rcompat-shrinkage` moves to 0.4.0
-  because its warning fields change type.
+  `rsdeseq2_shrinkage_warning`. The numeric, formula and shrinkage crates
+  move to 0.4.0 together because the shrinkage warning fields change type.
 - CLI: `--warn-outliers-fraction` (default 0.01) prints the many-outliers
   warning to standard error, and `--help` groups the options by purpose.
 - R: each user-facing function group has its own help page with an example,

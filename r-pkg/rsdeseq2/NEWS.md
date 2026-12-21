@@ -15,7 +15,8 @@
 * `DESeq()`, `results()`, `lfcShrink()` and the transformations each have a
   help page with a runnable example and a list of the arguments that differ
   from DESeq2.
-* Bundle `rsdeseq2` 0.9.0 and `rcompat-shrinkage` 0.4.0.
+* Bundle `rsdeseq2` 0.9.0 and version 0.4.0 of the Rust numerical, formula and
+  shrinkage crates.
 
 # rsdeseq2 0.8.0
 

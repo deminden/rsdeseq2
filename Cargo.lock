@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "rcompat-formula"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rcompat-collate",
  "rcompat-numeric",
@@ -757,7 +757,7 @@ checksum = "242a0ea0fc186cafd47b36676c3f6393a81683463174decd0163a9ceefa4d94b"
 
 [[package]]
 name = "rcompat-numeric"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "approx",
  "libm",
