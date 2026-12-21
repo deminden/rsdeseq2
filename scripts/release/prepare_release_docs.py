@@ -50,7 +50,7 @@ You can place the executable in a directory on your PATH for use elsewhere.
 ## Documentation
 
 - [Supported workflows and limits]({base}/docs/compatibility.md)
-- [Precision, speed and memory]({base}/README.md#validation-and-performance)
+- [Precision, speed and memory]({base}/README.md#validation)
 - [R interface]({base}/docs/r-wrapper.md)
 - [Release notes]({base}/docs/releases/{tag.removeprefix('v')}.md)
 

@@ -1,48 +1,87 @@
 # rsdeseq2
 
-[![Project license MIT](https://img.shields.io/badge/project%20license-MIT-blue.svg)](LICENSE)
+[![crates.io](https://img.shields.io/crates/v/rsdeseq2.svg)](https://crates.io/crates/rsdeseq2)
+[![docs.rs](https://img.shields.io/docsrs/rsdeseq2)](https://docs.rs/rsdeseq2)
+[![Rust](https://github.com/deminden/rsdeseq2/actions/workflows/rust.yml/badge.svg)](https://github.com/deminden/rsdeseq2/actions/workflows/rust.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`rsdeseq2` runs DESeq2-compatible RNA-seq differential expression analyses in
-Rust. Use it from the command line, as a Rust library, or as an R package.
-The CLI and Rust library run without R or DESeq2.
+`rsdeseq2` runs DESeq2's RNA-seq differential expression analysis in Rust,
+with DESeq2's defaults and results. Use it from the command line, as a Rust
+library, or as an R package; the command line and library need neither R nor
+DESeq2.
+
+On eleven GTEx v8 kidney cortex contrasts of 56,200 genes each, run one after
+another with one worker on an Apple M5:
+
+| | rsdeseq2 0.9.0 | DESeq2 1.54.2 |
+| --- | ---: | ---: |
+| Total time, default settings | 67.6 s | 189.6 s |
+| Peak memory, default settings | 416 MiB | 1,851 MiB |
+| Total time, masking, replacement and filtering off | 34.2 s | 175.5 s |
+
+At default settings rsdeseq2 was 2.8× faster; with 4 workers it took 23.7 s.
+In all eleven contrasts both tools called the same genes significant at
+adjusted p-values below 0.05 and 0.1, with no difference in which values were
+missing; the largest adjusted p-value difference was 2.06e-4.
+[Benchmarks](docs/benchmarks.md#090-comparison-with-deseq2)
+· [Agreement data](docs/data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv)
+
+### Known limitations
+
+- No plotting functions.
+- No custom functions in design formulas; precompute a numeric model matrix.
+- No `glmGamPoi` fitting.
+- Bioconductor objects: `DESeqDataSet` input and the result and transform
+  objects DESeq2 returns; other object operations are not covered.
+- DESeq2 1.54.2 is the reference version.
+
+[Compatibility guide](docs/compatibility.md) ·
+[Moving from DESeq2](docs/from-deseq2.md)
 
 ## Installation
 
-Build rsdeseq2 from this checkout with **Rust 1.96.0 or newer** and Cargo.
-Packages and binary archives are available through
-[crates.io](https://crates.io/crates/rsdeseq2) and
-[GitHub Releases](https://github.com/deminden/rsdeseq2/releases).
+### Command line
+
+```sh
+cargo install rsdeseq2 --locked
+```
+
+This needs Rust 1.96 or newer. Prebuilt binaries for Linux, macOS and
+Windows are attached to each [GitHub release](https://github.com/deminden/rsdeseq2/releases),
+with a `SHA256SUMS` file to check them against. [CLI guide](docs/cli.md)
 
 ### Rust library
 
-From your application, add the library using the path to your local copy.
-
 ```sh
-cargo add rsdeseq2 --path /path/to/rsdeseq2/crates/rsdeseq2
+cargo add rsdeseq2
 ```
 
 Use `DeseqBuilder::run(&Analysis)` to run a full analysis or stop after a
 specific stage. [Rust example](crates/rsdeseq2/README.md#rust-usage) ·
-[Analysis API](docs/design/run-entry-point.md)
+[API reference](https://docs.rs/rsdeseq2)
 
 ### R package
 
-With R and its native build tools installed, run this from the repository root.
+The R package is installed from source and compiles its Rust core, so it
+needs Rust 1.96 or newer and a C toolchain (Xcode Command Line Tools on macOS,
+Rtools on Windows). Install the source package attached to the release:
 
-```sh
-R CMD INSTALL r-pkg/rsdeseq2
+```r
+install.packages(
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.0/rsdeseq2_0.9.0.tar.gz",
+  repos = NULL, type = "source"
+)
 ```
 
-The R package accepts matrices, lists, formulas, and supported `DESeqDataSet`
-inputs. [R usage guide](docs/r-wrapper.md) ·
+[R package guide](r-pkg/rsdeseq2/README.md) ·
 [Moving from DESeq2](docs/from-deseq2.md)
 
-### Command line
-
-From the repository root, install the `rsdeseq2` command.
+### Building from a checkout
 
 ```sh
-cargo install --path crates/rsdeseq2 --locked
+cargo install --path crates/rsdeseq2 --locked   # command line
+scripts/release/build_r_source.sh .             # R source package
+R CMD INSTALL rsdeseq2_0.9.0.tar.gz
 ```
 
 ## Compare treated and control samples
@@ -147,33 +186,35 @@ workflows.
 [Compatibility guide](docs/compatibility.md) ·
 [Supported methods by interface](docs/native-supported-contract.md)
 
-## Validation and Performance
+## Validation
 
-The default analysis in 0.8.0 targets DESeq2 1.54.0 in Bioconductor 3.24.
-[DESeq2 release](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
-· [0.8.0 compatibility measurements](docs/reports/precision-deseq2-1.54.0.md)
-
-Portable Compatible fits were compared with an independent DESeq2 1.54.0
-reference across eleven GTEx v8 Kidney Cortex Wald contrasts. The fits
-estimated normalization and dispersions with Cook’s masking, count
-replacement and independent filtering disabled. The result fields matched
-the reference missingness pattern. There were zero significance changes
-at adjusted p-value cutoffs of 0.05 and 0.1. These are the maximum
-absolute differences across the eleven contrasts.
+The table gives the largest absolute differences from an independent DESeq2
+reference across the same eleven contrasts, with Cook's masking, outlier
+replacement and independent filtering switched off. Those three steps set
+p-values to missing or change the counts that are fitted, so switching them
+off compares the fit of every gene. The result fields had the reference's
+missing-value pattern, and no adjusted p-value crossed 0.05 or 0.1.
 
 | Log2 fold change | Standard error | p-value | Adjusted p-value |
 | ---: | ---: | ---: | ---: |
-| `4.97e-6` | `2.83e-5` | `2.16e-5` | `4.15e-4` |
+| 4.97e-6 | 2.83e-5 | 2.16e-5 | 4.15e-4 |
 
-[Per-contrast precision measurements](docs/data/precision_1.54.0_compatible.tsv)
+The largest adjusted p-value difference is one gene,
+`ENSG00000198786.2` in `condition_blocked`.
+DESeq2 stopped its search for that gene's dispersion one step earlier than
+rsdeseq2, because the last improvement fell just under the stopping tolerance
+in DESeq2's arithmetic and just over it in rsdeseq2's; the resulting
+dispersion difference of 1.19e-4
+carries through to the p-value.
+[Precision report](docs/reports/precision-deseq2-1.54.0.md)
+· [Per-contrast measurements](docs/data/precision_1.54.0_compatible.tsv)
 
-### Release-build benchmark
-
-On the eleven full GTEx contrasts, Compatible took 35.05 seconds with
-one worker and 12.43 seconds with four. Peak memory was 249.50 MiB and
-253.02 MiB, respectively. Timing totals sum the per-contrast medians from
-three alternating pairs per contrast.
-[Release-build benchmark](docs/benchmarks.md#080-release-build-comparison)
+At default settings, on a 3,745-gene GTEx panel with 61 samples whose DESeq2
+1.54.2 reference replaced outliers in 50 genes, rsdeseq2 called the same
+8 genes significant at 0.1, with
+0 differing, and the largest adjusted
+p-value difference was 4.21e-14.
+[Agreement data](docs/data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv)
 
 ## Documentation
 
@@ -188,8 +229,9 @@ When reporting a bug or a difference from DESeq2, include the rsdeseq2 version,
 the command or API call, the input dimensions, and the comparison versions of
 R and DESeq2. [GitHub Issues](https://github.com/deminden/rsdeseq2/issues)
 
-Cite the exact rsdeseq2 release you used. For the statistical method, cite
-Love, Huber, and Anders (2014).
+Cite the exact rsdeseq2 release you used; `CITATION.cff` gives the citation
+(GitHub's "Cite this repository"). For the statistical method, cite Love,
+Huber, and Anders (2014).
 [Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2](https://doi.org/10.1186/s13059-014-0550-8)
 
 ## License
@@ -204,3 +246,4 @@ available under MIT, the Unlicense or Zlib
 ([dependency report](docs/provenance/dependencies.md)); locale collation
 comes from the project's own `rcompat-collate` crate.
 External validation datasets retain their own terms.
+

@@ -30,23 +30,25 @@ installation, so it needs:
   `DESeqDataSet` input, `lfcShrink()` and the transformations. Matrix and list
   input needs neither.
 
-From a repository checkout:
-
-```bash
-R CMD INSTALL r-pkg/rsdeseq2
-```
-
-or directly from GitHub:
+Each [GitHub release](https://github.com/deminden/rsdeseq2/releases) carries
+the checked source package, `rsdeseq2_<version>.tar.gz`, listed in its
+`SHA256SUMS`:
 
 ```r
-remotes::install_github("deminden/rsdeseq2", subdir = "r-pkg/rsdeseq2")
+install.packages(
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.0/rsdeseq2_0.9.0.tar.gz",
+  repos = NULL, type = "source"
+)
 ```
 
-The package carries the rsdeseq2 crates; Cargo downloads the other locked
-crates from crates.io on the first build, so installation needs network access
-unless they are already in Cargo's cache. A clean install with the crates
-already downloaded took 23 seconds on the release machine (Apple M5, 10 cores),
-20 of them compiling Rust; expect longer on machines with fewer cores. Coming from DESeq2? See [Moving from DESeq2](../../docs/from-deseq2.md).
+The source package contains every Rust crate it needs, so the build runs
+offline. From a repository checkout, run `scripts/release/build_r_source.sh .`
+and install the archive it writes; the package directory alone lacks those
+crates.
+
+A clean install took 23 seconds on the release machine (Apple M5, 10 cores),
+20 of them compiling Rust; expect longer on machines with fewer cores.
+Coming from DESeq2? See [Moving from DESeq2](../../docs/from-deseq2.md).
 
 ## Run an Analysis
 
@@ -123,7 +125,7 @@ implementation. Full DESeq2 diagnostic assays and every DESeq2 fitting option
 remain outside this package's implemented scope.
 
 The Rust core validation summary and benchmark scope are documented in the
-[repository README](../../README.md#validation-and-performance) and
+[repository README](../../README.md#validation) and
 [benchmark report](../../docs/benchmarks.md).
 
 Native ashr likelihoods/optimizers, apeglm grid and uncertainty analysis,

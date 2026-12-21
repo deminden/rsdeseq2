@@ -120,6 +120,12 @@ def check_repository(root):
             (output / 'THIRD_PARTY_NOTICES.md').write_bytes((root / 'THIRD_PARTY_NOTICES.md').read_bytes())
             write_binary_readme(root, output, tag, target)
         write_release_notes(root, output / 'release-notes.md', tag)
+    if root == ROOT:
+        # Every figure in the README must come from a committed data file.
+        check = subprocess.run([sys.executable, str(root / 'scripts/validation/check_readme_numbers.py')],
+                               capture_output=True, text=True)
+        if check.returncode:
+            errors.append('README.md figures:\n' + check.stderr.strip())
     return paths, errors
 
 
