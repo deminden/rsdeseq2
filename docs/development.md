@@ -81,9 +81,12 @@ bridge. Run `python3 scripts/validation/check_r_wrapper.py` with R and
 Clang available on the path. Use `--rscript` to select the pinned
 reference environment's R executable.
 
-The frontend check compares the Rust, CLI and R outputs for Compatible,
-Converged and the default on the 512-gene GTEx panel. It also checks the
-optional log probability columns. Converged is an opt-in mode for numerical
+The frontend check has two passes. The defaults pass runs each frontend with
+no optional arguments on the 3,745-gene end-to-end GTEx panel, where outlier
+replacement refits genes, and requires identical result bits. The validated
+pass switches replacement, Cook's masking and independent filtering off and
+compares Compatible, Converged and the default precision on the 512-gene
+GTEx panel, including the optional log probability columns. Converged is an opt-in mode for numerical
 validation and investigating unusual fits. [Frontend check](../scripts/validation/check_frontend_precision.py)
 · [Fitting precision](compatibility.md#fitting-precision)
 

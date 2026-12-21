@@ -84,7 +84,7 @@ jobs:
         env:
           RSDESEQ2_R_SOURCE: ${{ steps.r-source.outputs.archive }}
         run: R CMD check --no-manual --no-build-vignettes "$RSDESEQ2_R_SOURCE"
-      - name: Check Portable precision across the crate, CLI and R
+      - name: Check Portable precision and defaults across the crate, CLI and R
         run: |
           cargo build --locked --profile local -p rsdeseq2 --bin rsdeseq2 --example probe_frontend_precision
           python3 scripts/validation/check_frontend_precision.py \
