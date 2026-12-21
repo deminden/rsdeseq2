@@ -21,6 +21,7 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         .size_factor_method(normalization.method.into())
         .fit_type(normalization.fit_type.into());
     let min_replicates = filtering.min_replicates_for_replace.0;
+    let warn_outliers_fraction = filtering.warn_outliers_fraction;
     let builder = configure_cli_results(builder, &counts, normalization, filtering)?;
     validate_cli_result_target("LRT", &target, &contrast)?;
     let analysis = run_cli_model(
@@ -29,7 +30,7 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         &design,
         Some(&reduced_design),
         (target, contrast),
-        min_replicates,
+        (min_replicates, warn_outliers_fraction),
         mode,
     )?;
     write_cli_analysis_outputs(outputs, &counts, &analysis)

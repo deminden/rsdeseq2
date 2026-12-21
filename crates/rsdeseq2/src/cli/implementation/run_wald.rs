@@ -30,6 +30,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         test.t_degrees_of_freedom_file,
     )?;
     let min_replicates = filtering.min_replicates_for_replace.0;
+    let warn_outliers_fraction = filtering.warn_outliers_fraction;
     builder = configure_cli_results(builder, &counts, normalization, filtering)?;
     validate_cli_result_target("Wald", &target, &contrast)?;
     let analysis = if let Some(normalization) = prior_normalization {
@@ -49,7 +50,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
             &design,
             None,
             (target, contrast),
-            min_replicates,
+            (min_replicates, warn_outliers_fraction),
             mode,
         )?
     };

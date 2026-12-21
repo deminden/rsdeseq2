@@ -66,7 +66,7 @@ pub(super) fn run_cli_model(
     design: &crate::design::DesignMatrix,
     reduced_design: Option<&crate::design::DesignMatrix>,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
-    min_replicates: Option<usize>,
+    (min_replicates, warn_outliers_fraction): (Option<usize>, f64),
     mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let factor_contrast = contrast.has_factor();
@@ -171,7 +171,9 @@ pub(super) fn run_cli_model(
     if let Some(options) = &replacement {
         request = request.cooks_replacement(options);
     }
-    match (builder.run(&request)?, reduced_design.is_some()) {
+    let output = builder.run(&request)?;
+    report_fit_diagnostics(counts, design, &output, warn_outliers_fraction)?;
+    match (output, reduced_design.is_some()) {
         (RunOutput::Results { fit, results }, _) => Ok(cli_fit_output((fit, results))),
         (RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)), false) => {
             Ok(cli_wald_replacement_output(output))
@@ -560,4 +562,40 @@ pub(super) fn cli_replacement_options(
             },
         ),
     )
+}
+
+/// Print the diagnostics DESeq2 1.54.2 reports after fitting
+/// (`docs/provenance/specs/deseq2_1542_additions.md`) to standard error.
+fn report_fit_diagnostics(
+    counts: &crate::matrix::CountMatrix,
+    design: &crate::design::DesignMatrix,
+    output: &RunOutput,
+    fraction: f64,
+) -> Result<(), DeseqError> {
+    if let Some(cooks) = &output.original_fit().cooks {
+        let rows = crate::cooks::outlier_rows(
+            counts,
+            cooks,
+            crate::results::default_cooks_cutoff(design.n_samples(), design.n_coefficients())?,
+        )?;
+        if rows.exceeds(fraction) {
+            eprintln!(
+                "warning: {} of {} genes with non-zero counts have a sample with a large Cook's \
+                 distance, more than --warn-outliers-fraction {fraction}. Check for problem samples, \
+                 or model the extra variation; replacement only covers design groups of at least \
+                 seven samples.",
+                rows.outlier, rows.nonzero
+            );
+        }
+    }
+    if design.n_samples() > 50 && design.n_coefficients() <= 2 {
+        eprintln!(
+            "note: the design has {} samples but only {} coefficient(s). With many samples, \
+             technical variation such as batch or sequencing depth is usually worth adding to \
+             the design.",
+            design.n_samples(),
+            design.n_coefficients()
+        );
+    }
+    Ok(())
 }

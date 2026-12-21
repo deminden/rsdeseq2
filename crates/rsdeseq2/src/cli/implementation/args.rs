@@ -55,6 +55,7 @@ pub struct Cli {
 
 /// Size-factor, normalization-factor, weight and dispersion-trend inputs.
 #[derive(Clone, Debug, clap::Args)]
+#[command(next_help_heading = "Normalization")]
 pub(super) struct NormalizationArgs {
     /// Optional gene x sample normalization-factor TSV.
     #[arg(long)]
@@ -81,6 +82,7 @@ pub(super) struct NormalizationArgs {
 
 /// Cook's cutoff and independent-filtering controls.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Filtering and outliers")]
 pub(super) struct ResultFilteringArgs {
     /// Disable Cook's distance p-value masking. Outlier replacement is set
     /// separately with --min-replicates-for-replace.
@@ -94,6 +96,10 @@ pub(super) struct ResultFilteringArgs {
     /// 3, or `inf` to fit the counts as given.
     #[arg(long, default_value = "7", value_parser = parse_min_replicates)]
     pub(super) min_replicates_for_replace: MinReplicates,
+    /// Warn when more than this fraction of genes with counts have a sample
+    /// whose Cook's distance exceeds the replacement cutoff, as DESeq2 does.
+    #[arg(long, default_value_t = 0.01, value_parser = parse_fraction)]
+    pub(super) warn_outliers_fraction: f64,
     /// Disable independent filtering and use regular BH adjustment.
     #[arg(long, action = ArgAction::SetTrue)]
     pub(super) disable_independent_filtering: bool,
@@ -107,6 +113,7 @@ pub(super) struct ResultFilteringArgs {
 
 /// Result table path and optional metadata and diagnostic sidecars.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Diagnostic outputs")]
 pub(super) struct DiagnosticOutputArgs {
     /// Optional result column metadata TSV output.
     #[arg(long)]
@@ -169,12 +176,13 @@ pub(super) struct DiagnosticOutputArgs {
     #[arg(long)]
     pub(super) cooks_outlier_cells_output: Option<PathBuf>,
     /// Output TSV path.
-    #[arg(long)]
+    #[arg(long, help_heading = "Output")]
     pub(super) output: PathBuf,
 }
 
 /// Coefficient and numeric contrast selectors.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Test and contrast")]
 pub(super) struct ResultTargetArgs {
     /// Zero-based coefficient index to report. Defaults to the last column.
     #[arg(long)]
@@ -189,6 +197,7 @@ pub(super) struct ResultTargetArgs {
 
 /// Named, list and factor-level contrast selectors.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Test and contrast")]
 pub(super) struct ContrastArgs {
     /// Design coefficient name to report as a contrast.
     #[arg(long)]
@@ -234,6 +243,7 @@ impl ContrastArgs {
 
 /// Supplied-dispersion and expanded-design inputs for Wald beta priors.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Beta prior")]
 pub(super) struct BetaPriorArgs {
     /// Expanded design matrix TSV for the supplied-dispersion beta-prior Wald workflow.
     #[arg(long)]
@@ -301,6 +311,7 @@ impl BetaPriorArgs {
 
 /// Wald effect-size threshold and sampling-distribution options.
 #[derive(Debug, clap::Args)]
+#[command(next_help_heading = "Test and contrast")]
 pub(super) struct WaldTestArgs {
     /// Non-negative log2 fold-change threshold for Wald p-values.
     #[arg(long, default_value_t = 0.0)]
@@ -325,10 +336,10 @@ pub(super) struct WaldTestArgs {
 #[command(mut_arg("contrast_name", |arg| arg.help("Design coefficient name to report as a Wald contrast")))]
 pub(super) struct WaldArgs {
     /// Tab-delimited count matrix with gene IDs in the first column.
-    #[arg(long)]
+    #[arg(long, help_heading = "Inputs")]
     pub(super) counts: PathBuf,
     /// Numeric design matrix TSV with sample IDs in the first column.
-    #[arg(long)]
+    #[arg(long, help_heading = "Inputs")]
     pub(super) design: PathBuf,
     #[command(flatten)]
     pub(super) normalization: NormalizationArgs,
@@ -358,13 +369,13 @@ pub(super) struct WaldArgs {
 #[command(mut_arg("contrast_negative", |arg| arg.help("Comma-delimited negative full-design coefficient names for a list contrast")))]
 pub(super) struct LrtArgs {
     /// Tab-delimited count matrix with gene IDs in the first column.
-    #[arg(long)]
+    #[arg(long, help_heading = "Inputs")]
     pub(super) counts: PathBuf,
     /// Full numeric design matrix TSV with sample IDs in the first column.
-    #[arg(long)]
+    #[arg(long, help_heading = "Inputs")]
     pub(super) design: PathBuf,
     /// Reduced numeric design matrix TSV with sample IDs in the first column.
-    #[arg(long)]
+    #[arg(long, help_heading = "Inputs")]
     pub(super) reduced_design: PathBuf,
     #[command(flatten)]
     pub(super) normalization: NormalizationArgs,
@@ -381,6 +392,7 @@ pub(super) struct LrtArgs {
 }
 
 #[derive(Clone, Copy, Debug, clap::Args)]
+#[command(next_help_heading = "Test and contrast")]
 pub(super) struct AnalysisModeArgs {
     /// Fitting precision. Use converged for numerical validation and investigating unusual fits.
     #[arg(long, value_enum, default_value = "compatible")]
@@ -558,9 +570,9 @@ pub(super) enum Commands {
         #[arg(long)]
         output: PathBuf,
     },
-    /// Run the implemented GLM-mu Wald workflow and write DESeq2-shaped results.
+    /// Wald test: estimate size factors and dispersions, fit the model and write a results table.
     Wald(WaldArgs),
-    /// Run the implemented GLM-mu LRT workflow and write DESeq2-shaped results.
+    /// Likelihood-ratio test of the full against a reduced design; writes a results table.
     Lrt(LrtArgs),
 }
 
@@ -663,5 +675,12 @@ fn parse_min_replicates(value: &str) -> Result<MinReplicates, String> {
     match value.parse::<usize>() {
         Ok(n) if n >= 3 => Ok(MinReplicates(Some(n))),
         _ => Err("expected an integer of at least 3, or inf".to_string()),
+    }
+}
+
+fn parse_fraction(value: &str) -> Result<f64, String> {
+    match value.parse::<f64>() {
+        Ok(fraction) if (0.0..=1.0).contains(&fraction) => Ok(fraction),
+        _ => Err("expected a number between 0 and 1".to_string()),
     }
 }

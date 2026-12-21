@@ -154,7 +154,8 @@ metadata or high-level fitting.}
 \item{precision}{The default \code{"compatible"} targets DESeq2 1.54.2
 stopping rules. Use \code{"converged"} for numerical validation and
 investigating unusual fits. It uses tighter numerical convergence and
-can give different standard errors and significance calls.}
+can give different standard errors and significance calls. It takes about ten
+times as long as \code{"compatible"} on the GTEx benchmark.}
 \item{minReplicatesForReplace}{Minimum replicates per design cell required for
 Cook's count replacement and refitting. Must be at least 3; set to \code{Inf}
 to disable replacement. The default is 7.}

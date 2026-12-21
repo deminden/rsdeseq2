@@ -1,28 +1,51 @@
 # CLI
 
-The CLI exposes validated file-based entry points for implemented Rust stages.
-It accepts primitive TSV inputs and does not parse formulas.
+The `rsdeseq2` command runs DESeq2-compatible analyses on TSV files, with no
+R installation. It takes a numeric design matrix rather than a formula.
 
-Outputs are staged in their destination directories. Before fitting, the CLI
-checks all input, output and sidecar paths for collisions, including symlinks,
-hard links and the destination filesystem's case/name behavior. Missing or
-unwritable destination directories fail before the analysis starts.
+## Quickstart
 
-After every requested file has been written successfully, the CLI publishes the
-files and writes `OUTPUT.complete.json` last, next to the resolved primary output.
-The record includes a generation ID, absolute file paths, byte lengths and
-SHA-256 hashes. From a checkout, verify a generation with:
+Put raw counts in `counts.tsv`: a `gene` column, then one column per sample.
 
-```sh
-python scripts/validation/check_cli_completion.py results.tsv.complete.json
+```text
+gene	s1	s2	s3	s4	s5	s6
+gene1	10	12	20	24	22	30
+gene2	0	3	5	7	1	4
 ```
 
-A failure during staging preserves previous outputs. A failure during publication
-can leave some new files present; the previous completion record is removed before
-publication begins, so that partial generation has no valid completion record.
-Separate file renames are not an atomic transaction. Consumers requiring a coherent
-generation must verify the record, and concurrent writers must use different output
-paths. Existing readers that ignore the record retain ordinary file-read semantics.
+Put the design matrix in `design.tsv`: a `sample` column, then one numeric
+column per coefficient. Rows are matched to count columns by sample name.
+
+```text
+sample	Intercept	treated
+s1	1	0
+s2	1	0
+```
+
+Run the Wald test for the `treated` coefficient:
+
+```sh
+rsdeseq2 wald --counts counts.tsv --design design.tsv --coefficient-name treated --output results.tsv
+```
+
+`results.tsv` has one row per gene with `baseMean`, `log2FoldChange`,
+`lfcSE`, `stat`, `pvalue`, `padj`, `dispersion`, `converged` and `filtered`.
+As in DESeq2, `NA` marks a value that was not computed. A gene with no
+counts has `baseMean` 0 and `NA` elsewhere; a gene with an outlier that
+could not be replaced has `NA` for `pvalue` and `padj`; and a gene removed by
+independent filtering (`filtered` is `TRUE`) has `NA` for `padj`. The run uses the defaults of
+`DESeq()` and `results()`, including outlier replacement for groups of
+seven or more samples.
+
+The command uses every core. Set `RAYON_NUM_THREADS=N` to use `N` workers;
+the results are bit-identical for any worker count. `--precision compatible`
+is the default and follows DESeq2's stopping rules. `--precision converged`
+solves the fitting equations to tighter tolerances for numerical validation
+and unusual fits, at about ten times the run time
+([benchmark](benchmarks.md#both-precision-modes)).
+[Fitting precision](compatibility.md#fitting-precision)
+
+## Commands
 
 Native Wald and LRT runs can write `--fit-diagnostics-summary-output` with
 the number of fitted genes whose coefficient covariance contains a
@@ -30,10 +53,6 @@ non-finite value. The TSV has an `original` row and, when a replacement
 refit ran, a `refit` row. It excludes genes skipped for all-zero counts
 or failed observation weights. `NA` indicates unavailable covariance.
 Rust callers can retrieve the count with `DeseqFit::nonfinite_covariance_rows`.
-
-Wald and LRT use `--precision compatible` by default. Use
-`--precision converged` for numerical validation and investigating
-unusual fits. [Fitting precision](compatibility.md#fitting-precision)
 
 ```bash
 rsdeseq2 size-factors \
@@ -238,7 +257,11 @@ Both commands accept `--cooks-cutoff`, `--disable-cooks-cutoff`,
 The two Cook's flags set p-value masking only. Outlier replacement follows
 `--min-replicates-for-replace` (default 7, as in `DESeq()`): counts in design
 rows with at least that many samples are replaced and the gene refitted. Pass
-`inf` to fit the counts as given.
+`inf` to fit the counts as given. As in DESeq2 1.54.2, a warning on standard error reports
+when more than `--warn-outliers-fraction` (default 0.01) of the genes with
+counts have a sample with a large Cook's distance, and a note suggests
+modelling technical variation for designs with more than 50 samples and at
+most two coefficients.
 Result metadata sidecars are available with `--result-column-metadata-output`
 and `--result-table-metadata-output`. Independent-filtering sidecars are
 available with `--independent-filter-metadata-output`,
@@ -251,8 +274,8 @@ replacement/refit scalar metadata, `--cooks-replacement-row-metadata-output`
 for row-level replacement/refit metadata, `--cooks-replaced-counts-output` for
 replacement counts, `--cooks-candidate-replacement-counts-output` for
 candidate replacement counts, and `--cooks-outlier-cells-output` for the
-logical outlier-cell assay. Replacement sidecars require Cook's cutoff to be
-enabled so the replacement/refit branch runs.
+logical outlier-cell assay. Replacement sidecars require replacement to be
+enabled, which it is unless `--min-replicates-for-replace inf` is given.
 Formula construction, wrapper metadata preservation, and unsupported fit types
 are not exposed by the CLI. The `lrt` command compares the full design
 against the supplied reduced numeric design matrix.
@@ -265,3 +288,26 @@ design-aware dispersion workflow. Supplying `--frozen-intercept` with a
 two-column gene/value TSV and `--rlog-prior-variance` runs the frozen-intercept
 rlog transform after fitting the dispersion state, aligning intercept rows by
 gene label.
+
+## Output safety
+
+Outputs are staged in their destination directories. Before fitting, the CLI
+checks all input, output and sidecar paths for collisions, including symlinks,
+hard links and the destination filesystem's case/name behavior. Missing or
+unwritable destination directories fail before the analysis starts.
+
+After every requested file has been written successfully, the CLI publishes the
+files and writes `OUTPUT.complete.json` last, next to the resolved primary output.
+The record includes a generation ID, absolute file paths, byte lengths and
+SHA-256 hashes. From a checkout, verify a generation with:
+
+```sh
+python scripts/validation/check_cli_completion.py results.tsv.complete.json
+```
+
+A failure during staging preserves previous outputs. A failure during publication
+can leave some new files present; the previous completion record is removed before
+publication begins, so that partial generation has no valid completion record.
+Separate file renames are not an atomic transaction. Consumers requiring a coherent
+generation must verify the record, and concurrent writers must use different output
+paths. Existing readers that ignore the record retain ordinary file-read semantics.
