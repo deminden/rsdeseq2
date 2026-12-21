@@ -141,7 +141,17 @@ At that checkpoint, count a full-panel speed improvement at 2% higher
 summed throughput with passing precision gates and acceptable peak memory.
 Record attempts in ignored `results/local/OPTIMISATION_LOG.md`. Keep every
 observation and report result-only timing and diagnostic export separately.
-See [repository instructions](../AGENTS.md) and [benchmarks](benchmarks.md).
+See [benchmarks](benchmarks.md).
+
+### Performance checks
+
+- Use the compact GTEx fixture for routine speed checks. For a change that
+  the compact fixture does not exercise, use the smallest representative
+  workload. Alternate baseline and candidate runs with matching build and
+  worker settings.
+- Run the full GTEx cohort only at the end of a major development phase or
+  during release validation. Benchmark the combined changes at that
+  checkpoint and record wall time, peak RSS and numerical results.
 
 Run the large synthetic Wald benchmarks with
 `RSDESEQ2_NUMERIC_PROFILE=portable cargo bench --locked -p rsdeseq2 --bench deseq_pipeline_bench -- large_wald_mean`.

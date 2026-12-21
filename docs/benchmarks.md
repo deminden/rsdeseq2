@@ -72,7 +72,7 @@ or during release validation. Count a full-panel speed improvement at 2%
 higher summed throughput with passing numerical gates and acceptable peak
 memory. Record attempts in the ignored local optimisation journal. Report
 diagnostic-export timing separately from result-only timing.
-[Repository instructions](../AGENTS.md)
+[Performance checks](development.md#performance-checks)
 
 For Rust-only candidate/baseline pairs, `scripts/benchmarks/paired_gtex_rust_timing.py`
 runs the same result-only command for both binaries in alternating order, records
