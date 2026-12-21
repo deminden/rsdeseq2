@@ -35,14 +35,16 @@ DESeq(object, fitType = c("parametric", "local", "mean"),
   test = c("Wald", "LRT"), engine = "rust",
   nproc = 1L, design = NULL, reduced = NULL, sizeFactors = NULL,
   normalizationFactors = NULL, weights = NULL,
-  minReplicatesForReplace = 7L, ...,
+  minReplicatesForReplace = 7L, quiet = FALSE,
+  warnOutliersFraction = 0.01, ...,
   precision = c("compatible", "converged"))
 
 fitRust(object, fitType = c("parametric", "local", "mean"),
   test = c("Wald", "LRT"), engine = "rust",
   nproc = 1L, design = NULL, reduced = NULL, sizeFactors = NULL,
   normalizationFactors = NULL, weights = NULL,
-  minReplicatesForReplace = 7L, ...,
+  minReplicatesForReplace = 7L, quiet = FALSE,
+  warnOutliersFraction = 0.01, ...,
   precision = c("compatible", "converged"))
 
 estimateSizeFactorsRust(counts, method = c("ratio", "poscounts"),
@@ -96,7 +98,8 @@ DESeq(object, fitType = c("parametric", "local", "mean"),
   test = c("Wald", "LRT"), engine = "rust",
   nproc = 1, design = NULL, reduced = NULL,
   sizeFactors = NULL, normalizationFactors = NULL, weights = NULL,
-  minReplicatesForReplace = 7L, ...,
+  minReplicatesForReplace = 7L, quiet = FALSE,
+  warnOutliersFraction = 0.01, ...,
   precision = c("compatible", "converged"))
 
 results(object, contrast = NULL, name = NULL, listValues = c(1, -1),
@@ -133,7 +136,7 @@ rlog(object, blind = TRUE, intercept, betaPriorVar,
 lfcShrink(dds, coef = NULL, type = "normal", res = NULL, contrast = NULL,
   lfcThreshold = 0, svalue = FALSE, independentFiltering = TRUE,
   alpha = 0.1, apeAdapt = TRUE, apeMethod = "nbinomCR",
-  quiet = FALSE, ...)
+  useReplaced = FALSE, quiet = FALSE, ...)
 }
 \arguments{
 \item{counts}{Numeric or integer matrix with genes in rows and samples in columns.}
@@ -148,13 +151,16 @@ fitting, these are used when normalization factors are absent.}
 \code{counts}; these preempt size factors in high-level fitting.}
 \item{weights}{Optional finite non-negative observation-weight matrix for base
 metadata or high-level fitting.}
-\item{precision}{The default \code{"compatible"} targets DESeq2 1.54.0
+\item{precision}{The default \code{"compatible"} targets DESeq2 1.54.2
 stopping rules. Use \code{"converged"} for numerical validation and
 investigating unusual fits. It uses tighter numerical convergence and
 can give different standard errors and significance calls.}
 \item{minReplicatesForReplace}{Minimum replicates per design cell required for
 Cook's count replacement and refitting. Must be at least 3; set to \code{Inf}
 to disable replacement. The default is 7.}
+\item{warnOutliersFraction}{Warn, with class \code{rsdeseq2_many_outliers}, when
+more than this fraction of genes with non-zero counts have a sample whose Cook's
+distance exceeds the replacement cutoff. The default is 0.01, as in DESeq2 1.54.2.}
 \item{pvalue}{Numeric p-value vector with values in \code{[0, 1]} or \code{NA}.}
 \item{maxCooks}{Numeric vector of maximum Cook's distances, one per p-value.}
 \item{cooksCutoff}{For fitted objects, TRUE uses the automatic Cook's cutoff, FALSE or NULL disables masking, and a non-negative finite number sets the cutoff. Explicit masking requires retained fitted Cook's context.}
@@ -249,6 +255,11 @@ optional \code{"ashr"} or \code{"apeglm"} methods.}
 estimate and standard error.}
 \item{apeMethod}{Apeglm optimization method, such as \code{"nbinomCR"},
 \code{"nbinomR"}, or \code{"general"}.}
+\item{useReplaced}{For \code{type = "normal"} and \code{"apeglm"}, shrink the
+outlier-replaced counts from \code{DESeq()} instead of the original counts. With
+the default \code{FALSE}, a warning of class
+\code{rsdeseq2_replaced_sign_disagreement} lists significant replaced genes whose
+shrunken fold change has the opposite sign to the unshrunken one.}
 \item{quiet}{Whether to suppress method messages.}
 \item{design, reduced}{Full and reduced numeric model matrices, or formulas for
 \code{DESeqDataSet} input. Formula calls must use supported built-in transforms;

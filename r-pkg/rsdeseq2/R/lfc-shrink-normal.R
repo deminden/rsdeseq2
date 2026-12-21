@@ -1,5 +1,5 @@
 .rsdeseq2_lfc_shrink_dataset <- function(dds, coef, contrast, res, lfcThreshold,
-                                         independentFiltering, alpha) {
+                                         independentFiltering, alpha, useReplaced = FALSE) {
   if (!inherits(dds, "DESeqDataSet")) {
     stop("object must be a DESeqDataSet", call. = FALSE)
   }
@@ -60,7 +60,7 @@
     }
     coefficient <- NA_integer_
   }
-  counts <- SummarizedExperiment::assay(dds, "counts")
+  counts <- .rsdeseq2_shrinkage_counts(dds, useReplaced)
   counts <- .rsdeseq2_validate_counts(counts)
   design <- fit$design
   if (!is.matrix(design) || nrow(design) != ncol(counts)) {
@@ -72,10 +72,12 @@
   }
   interceptMatches <- which(colnames(design) %in% c("(Intercept)", "Intercept"))
   interceptIndex <- if (length(interceptMatches)) interceptMatches[[1L]] else NA_integer_
+  resultAlpha <- alpha
   if (!is.null(res)) {
     if (!is.data.frame(res) && !methods::is(res, "DataFrame")) {
       stop("res must be a DESeqResults or data-frame-like result table", call. = FALSE)
     }
+    resultAlpha <- .rsdeseq2_result_alpha(res, alpha)
     res <- as.data.frame(res)
   } else if (is.null(contrast)) {
     res <- as.data.frame(results(
@@ -162,6 +164,10 @@
   names(shrunk$betaSE) <- rownames(shrinkCounts)
   posteriorBeta[names(shrunk$beta)] <- shrunk$beta
   posteriorSE[names(shrunk$betaSE)] <- shrunk$betaSE
+  if (!useReplaced) {
+    .rsdeseq2_replaced_sign_warning("Normal", rownames(res), res$log2FoldChange, posteriorBeta,
+      res$padj, resultAlpha, S4Vectors::mcols(dds)$replace[match(rownames(res), rownames(dds))])
+  }
   res$log2FoldChange <- posteriorBeta
   res$lfcSE <- posteriorSE
   independentFilteringInfo <- attr(res, "independentFiltering")

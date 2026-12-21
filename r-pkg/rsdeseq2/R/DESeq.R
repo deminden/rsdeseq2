@@ -43,6 +43,8 @@ DESeq <- function(object,
                   normalizationFactors = NULL,
                   weights = NULL,
                   minReplicatesForReplace = 7L,
+                  quiet = FALSE,
+                  warnOutliersFraction = 0.01,
                   ...,
                   precision = c("compatible", "converged")) {
   explicitSize <- !missing(sizeFactors)
@@ -70,6 +72,13 @@ DESeq <- function(object,
     minReplicatesForReplace == floor(minReplicatesForReplace)
   if (!disableReplacement && !validReplacementMinimum) {
     stop("minReplicatesForReplace must be an integer of at least 3 or Inf", call. = FALSE)
+  }
+  if (!is.logical(quiet) || length(quiet) != 1L || is.na(quiet)) {
+    stop("quiet must be TRUE or FALSE", call. = FALSE)
+  }
+  if (!is.numeric(warnOutliersFraction) || length(warnOutliersFraction) != 1L ||
+      is.na(warnOutliersFraction) || warnOutliersFraction < 0 || warnOutliersFraction > 1) {
+    stop("warnOutliersFraction must be a number between 0 and 1", call. = FALSE)
   }
   colData <- NULL
   designOrigin <- list(kind="matrix",variables=character())
@@ -194,8 +203,10 @@ DESeq <- function(object,
     .rsdeseq2_default_cooks_cutoff(design) %||% NA_real_,
     as.integer(nproc),
     precision == "converged",
+    as.double(warnOutliersFraction),
     PACKAGE = "rsdeseq2"
   )
+  .rsdeseq2_fit_diagnostics(results, ncol(counts), ncol(design), warnOutliersFraction, quiet)
   fitType <- .rsdeseq2_note_fit_type_used(fitType, results$fitTypeUsed)
   rawPvalue <- results$results$rawPvalue
   rawStat <- results$results$rawStat
@@ -326,3 +337,24 @@ DESeq <- function(object,
 }
 
 fitRust <- DESeq
+
+# Diagnostics that DESeq2 1.54.2 reports after fitting
+# (docs/provenance/specs/deseq2_1542_additions.md). Rust counts the rows.
+.rsdeseq2_fit_diagnostics <- function(results, samples, coefficients, fraction, quiet) {
+  if (isTRUE(results$manyOutliers)) {
+    message <- sprintf(paste0(
+      "%d of %d genes with non-zero counts have a sample with a large Cook's distance, ",
+      "more than warnOutliersFraction = %s of them. Check for problem samples, or model ",
+      "the extra variation; replacement only covers design groups of at least seven samples."),
+      as.integer(results$outlierRows), as.integer(results$nonzeroRows), format(fraction))
+    warning(structure(class = c("rsdeseq2_many_outliers", "warning", "condition"),
+                      list(message = message, call = NULL)))
+  }
+  if (!quiet && samples > 50L && coefficients <= 2L) {
+    message(sprintf(paste0(
+      "note: the design has %d samples but only %d coefficient(s). With many samples, ",
+      "technical variation such as batch or sequencing depth is usually worth adding to the design."),
+      samples, coefficients))
+  }
+  invisible(NULL)
+}

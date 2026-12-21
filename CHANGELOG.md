@@ -19,6 +19,21 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   The 0.8.0 behaviour of `--disable-cooks-cutoff` is
   `--disable-cooks-cutoff --min-replicates-for-replace inf`. `--cooks-cutoff`
   no longer changes the replacement cutoff.
+- The reference version is DESeq2 1.54.2. Its results equal 1.54.0's on
+  every reference, so no numerical result changes.
+- R: `DESeq(warnOutliersFraction = 0.01)` warns, with class
+  `rsdeseq2_many_outliers`, when more than that fraction of genes have a
+  large Cook's distance, and `DESeq(quiet = FALSE)` notes designs with more
+  than 50 samples and at most two coefficients, as DESeq2 1.54.2 does.
+  `cooks::outlier_rows` counts the rows in Rust.
+- R: `lfcShrink(useReplaced = FALSE)` selects the counts for normal and
+  apeglm shrinkage, and a warning of class
+  `rsdeseq2_replaced_sign_disagreement` lists significant replaced genes
+  whose shrunken fold change changes sign, as DESeq2 1.54.1 does.
+- Shrinkage warnings are a typed `ShrinkageWarning` with this project's
+  own wording instead of strings that reproduced other packages' messages.
+  R raises them with the classes `rsdeseq2_<kind>` and
+  `rsdeseq2_shrinkage_warning`.
 
 ## 0.8.0
 

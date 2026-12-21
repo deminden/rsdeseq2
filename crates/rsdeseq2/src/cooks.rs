@@ -92,6 +92,63 @@ impl CooksReplacementOptions {
     }
 }
 
+/// Rows with a large Cook's distance, among rows with a non-zero count.
+///
+/// DESeq2 1.54.2 warns when outlier rows are more than a fraction (by default
+/// 0.01) of the non-zero rows; see
+/// `docs/provenance/specs/deseq2_1542_additions.md`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OutlierRows {
+    /// Non-zero rows with at least one Cook's distance above the cutoff.
+    pub outlier: usize,
+    /// Rows with at least one non-zero count.
+    pub nonzero: usize,
+}
+
+impl OutlierRows {
+    /// Whether outlier rows are strictly more than `fraction` of the non-zero rows.
+    ///
+    /// ```
+    /// use rsdeseq2::cooks::OutlierRows;
+    /// assert!(!OutlierRows { outlier: 4, nonzero: 400 }.exceeds(0.01));
+    /// assert!(OutlierRows { outlier: 5, nonzero: 400 }.exceeds(0.01));
+    /// ```
+    pub fn exceeds(self, fraction: f64) -> bool {
+        self.nonzero > 0 && self.outlier as f64 / self.nonzero as f64 > fraction
+    }
+}
+
+/// Count outlier rows: rows with a non-zero count and a Cook's distance
+/// above `cutoff`. With no cutoff (no residual degrees of freedom) no row is
+/// an outlier. Missing distances never count.
+pub fn outlier_rows(
+    counts: &CountMatrix,
+    cooks: &RowMajorMatrix<f64>,
+    cutoff: Option<f64>,
+) -> Result<OutlierRows, DeseqError> {
+    if cooks.n_rows() != counts.n_genes() || cooks.n_cols() != counts.n_samples() {
+        return Err(invalid_dimensions(
+            "Cook's distances for outlier rows",
+            counts.n_genes(),
+            cooks.n_rows(),
+        ));
+    }
+    let mut rows = OutlierRows::default();
+    for gene in 0..counts.n_genes() {
+        let nonzero = counts.row(gene)?.iter().any(|&count| count > 0);
+        if !nonzero {
+            continue;
+        }
+        rows.nonzero += 1;
+        let large = match cutoff {
+            Some(cutoff) => cooks.row(gene)?.iter().any(|&value| value > cutoff),
+            None => false,
+        };
+        rows.outlier += usize::from(large);
+    }
+    Ok(rows)
+}
+
 /// Output from DESeq2-style Cook's outlier count replacement.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CooksReplacementOutput {

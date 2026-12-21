@@ -165,7 +165,7 @@ SEXP rsdeseq2_base_metadata(SEXP counts, SEXP size_factors, SEXP normalization_f
     UNPROTECT(6); return out;
 }
 
-SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_factors_input, SEXP normalization_factors, SEXP observation_weights, SEXP fit_type, SEXP test_type, SEXP min_replicates_for_replace, SEXP cooks_replacement_cutoff, SEXP threads, SEXP converged_precision) {
+SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_factors_input, SEXP normalization_factors, SEXP observation_weights, SEXP fit_type, SEXP test_type, SEXP min_replicates_for_replace, SEXP cooks_replacement_cutoff, SEXP threads, SEXP converged_precision, SEXP warn_outliers_fraction) {
     validate_matrix(counts, "counts");
     validate_design(design, matrix_cols(counts), "design");
     if (reduced_design != R_NilValue) validate_design(reduced_design, matrix_cols(counts), "reduced design");
@@ -176,6 +176,7 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     validate_real_scalar(cooks_replacement_cutoff, "cooks_replacement_cutoff");
     validate_integer_scalar(threads, 1, INT_MAX, "threads");
     validate_boolean(converged_precision, "converged_precision");
+    validate_real_scalar(warn_outliers_fraction, "warn_outliers_fraction");
     checked_product(matrix_rows(counts), 13);
     checked_product(checked_product(matrix_rows(counts), matrix_cols(design)), matrix_cols(design));
 
@@ -229,6 +230,8 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     size_t n_refit_value = 0;
     int lrt_df_value = 0;
     int fit_type_used_value = Rf_asInteger(fit_type);
+    size_t outlier_rows_value = 0, nonzero_rows_value = 0;
+    uint8_t many_outliers_value = 0;
     check_rust_backend(rsdeseq2_r_fit(n_genes, n_samples, REAL(counts),
         size_factors_input == R_NilValue ? NULL : REAL(size_factors_input),
         normalization_factors == R_NilValue ? NULL : REAL(normalization_factors),
@@ -241,7 +244,8 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
         &replacement_owner,
         replace_values, replaceable_values, refit_rows_values, new_all_zero_values, &n_refit_value, REAL(size_factors_out),
         REAL(dispersions_out), REAL(disp_fit_out), REAL(base_var_out), LOGICAL(all_zero_out), &lrt_df_value,
-        &fit_type_used_value));
+        &fit_type_used_value, Rf_asReal(warn_outliers_fraction), &outlier_rows_value,
+        &nonzero_rows_value, &many_outliers_value));
     SEXP replace_counts_out = PROTECT(rsdeseq2_finish_replacement(
         &replacement_owner, n_genes, n_samples, replacement_continuation));
     INTEGER(n_refit_out)[0] = (int)n_refit_value;
@@ -317,7 +321,7 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
         if (replace_counts_out != R_NilValue)
             Rf_setAttrib(replace_counts_out, R_DimNamesSymbol, count_dimnames);
     }
-    SEXP fit = PROTECT(Rf_allocVector(VECSXP, 19));
+    SEXP fit = PROTECT(Rf_allocVector(VECSXP, 22));
     SET_VECTOR_ELT(fit, 0, out);
     SET_VECTOR_ELT(fit, 1, beta);
     SET_VECTOR_ELT(fit, 2, beta_se);
@@ -337,7 +341,10 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     SET_VECTOR_ELT(fit, 16, new_all_zero_out);
     SET_VECTOR_ELT(fit, 17, Rf_asInteger(test_type) == 1 ? Rf_ScalarInteger(lrt_df_value) : R_NilValue);
     SET_VECTOR_ELT(fit, 18, Rf_ScalarInteger(fit_type_used_value));
-    SEXP fit_names = PROTECT(Rf_allocVector(STRSXP, 19));
+    SET_VECTOR_ELT(fit, 19, Rf_ScalarReal((double)outlier_rows_value));
+    SET_VECTOR_ELT(fit, 20, Rf_ScalarReal((double)nonzero_rows_value));
+    SET_VECTOR_ELT(fit, 21, Rf_ScalarLogical(many_outliers_value ? TRUE : FALSE));
+    SEXP fit_names = PROTECT(Rf_allocVector(STRSXP, 22));
     SET_STRING_ELT(fit_names, 0, Rf_mkChar("results"));
     SET_STRING_ELT(fit_names, 1, Rf_mkChar("beta"));
     SET_STRING_ELT(fit_names, 2, Rf_mkChar("betaSE"));
@@ -357,6 +364,9 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     SET_STRING_ELT(fit_names, 16, Rf_mkChar("newAllZeroRows"));
     SET_STRING_ELT(fit_names, 17, Rf_mkChar("lrtDf"));
     SET_STRING_ELT(fit_names, 18, Rf_mkChar("fitTypeUsed"));
+    SET_STRING_ELT(fit_names, 19, Rf_mkChar("outlierRows"));
+    SET_STRING_ELT(fit_names, 20, Rf_mkChar("nonzeroRows"));
+    SET_STRING_ELT(fit_names, 21, Rf_mkChar("manyOutliers"));
     Rf_setAttrib(fit, R_NamesSymbol, fit_names);
     UNPROTECT(27);
     return fit;
@@ -669,7 +679,7 @@ static const R_CallMethodDef call_methods[] = {
     {"rsdeseq2_normalized_counts", (DL_FUNC)&rsdeseq2_normalized_counts, 3},
     {"rsdeseq2_base_mean", (DL_FUNC)&rsdeseq2_base_mean, 3},
     {"rsdeseq2_base_metadata", (DL_FUNC)&rsdeseq2_base_metadata, 4},
-    {"rsdeseq2_fit", (DL_FUNC)&rsdeseq2_fit, 12},
+    {"rsdeseq2_fit", (DL_FUNC)&rsdeseq2_fit, 13},
     {"rsdeseq2_transform", (DL_FUNC)&rsdeseq2_transform, 16},
     {"rsdeseq2_lfc_shrink_normal", (DL_FUNC)&rsdeseq2_lfc_shrink_normal, 11},
     {"rsdeseq2_lfc_shrink_normal_contrast", (DL_FUNC)&rsdeseq2_lfc_shrink_normal_contrast, 16},

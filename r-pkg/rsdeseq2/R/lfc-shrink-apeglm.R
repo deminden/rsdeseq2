@@ -1,7 +1,8 @@
 .rsdeseq2_lfc_shrink_apeglm <- function(dds, coef, contrast, res,
                                         lfcThreshold, svalue,
                                         independentFiltering, alpha,
-                                        apeAdapt, apeMethod, quiet, dots) {
+                                        apeAdapt, apeMethod, quiet, dots,
+                                        useReplaced = FALSE) {
   if (!is.null(contrast)) {
     stop("type='apeglm' shrinkage supports coefficients only", call. = FALSE)
   }
@@ -52,7 +53,7 @@
   if (!all(c("log2FoldChange", "lfcSE") %in% names(res))) {
     stop("res must contain log2FoldChange and lfcSE columns", call. = FALSE)
   }
-  counts <- .rsdeseq2_validate_counts(SummarizedExperiment::assay(dds, "counts"))
+  counts <- .rsdeseq2_validate_counts(.rsdeseq2_shrinkage_counts(dds, useReplaced))
   if (is.null(rownames(res)) || anyDuplicated(rownames(res)) ||
       !setequal(rownames(res), rownames(counts))) {
     stop("res row names must uniquely match count rows", call. = FALSE)
@@ -132,6 +133,11 @@
   }
   if (!quiet && any(apeFit$convergence[!is.na(apeFit$convergence)] != 0)) {
     message("some rows did not converge in finding the MAP")
+  }
+  if (!useReplaced) {
+    .rsdeseq2_replaced_sign_warning("Apeglm", rownames(res), res$log2FoldChange, apeFit$posterior_mode,
+      res$padj, .rsdeseq2_result_alpha(resObject, alpha),
+      S4Vectors::mcols(dds)$replace[match(rownames(res), rownames(dds))])
   }
   res$log2FoldChange <- apeFit$posterior_mode
   names(res$log2FoldChange) <- rownames(res)

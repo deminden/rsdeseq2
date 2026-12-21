@@ -46,6 +46,10 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
     all_zero_output: *mut i32,
     lrt_df_output: *mut i32,
     fit_type_used_output: *mut i32,
+    warn_outliers_fraction: f64,
+    outlier_rows_output: *mut usize,
+    nonzero_rows_output: *mut usize,
+    many_outliers_output: *mut u8,
 ) -> i32 {
     let mut pending = None;
     let status = run_backend(|| {
@@ -137,7 +141,27 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
         } else {
             request.replacement(Replacement::Off)
         };
-        let (fit, results, replacement) = match builder.run(&request).map_err(|error| error.to_string())? {
+        let output = builder.run(&request).map_err(|error| error.to_string())?;
+        // DESeq2 1.54.2 counts outlier rows on the fit to the original counts.
+        let outliers = rsdeseq2::cooks::outlier_rows(
+            &counts,
+            output
+                .original_fit()
+                .cooks
+                .as_ref()
+                .ok_or("the fit returned no Cook's distances")?,
+            rsdeseq2::results::default_cooks_cutoff(n_samples, n_coefficients)
+                .map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        // SAFETY: the C caller passes writable buffers of length one, uniquely borrowed for this call (see the export's safety contract).
+        unsafe {
+            output_slice(outlier_rows_output, 1, "outlier rows")?[0].write(outliers.outlier);
+            output_slice(nonzero_rows_output, 1, "non-zero rows")?[0].write(outliers.nonzero);
+            output_slice(many_outliers_output, 1, "many outliers")?[0]
+                .write(u8::from(outliers.exceeds(warn_outliers_fraction)));
+        }
+        let (fit, results, replacement) = match output {
             RunOutput::Results { fit, results } => (fit, results, None),
             RunOutput::Replacement(output) => {
                 let (merged_fit, results, plan) = output.into_merged_fit()
