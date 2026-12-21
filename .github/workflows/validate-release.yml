@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 scripts/release/stage_release_crate.py
           python3 scripts/validation/check_instruction_files.py --package
+          python3 scripts/validation/check_package_size.py --limit-mb 8
           cargo package --locked --allow-dirty --all-features -p rsdeseq2
           archive="target/package/rsdeseq2-${RELEASE_TAG#v}.crate"
           directory=$(mktemp -d "$RUNNER_TEMP/rsdeseq2-crate.XXXXXX")

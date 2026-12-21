@@ -30,7 +30,9 @@ jobs:
       - name: API documentation
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked -p rcompat-collate -p rcompat-numeric -p rcompat-formula -p rcompat-shrinkage -p rsdeseq2 --no-deps
+        run: cargo doc --locked -p rcompat-collate -p rcompat-numeric -p rcompat-formula -p rcompat-shrinkage -p rsdeseq2 --no-deps --all-features
+      - name: Root README Rust examples build
+        run: python3 scripts/validation/check_readme_examples.py
       - name: Test
         run: cargo test --locked --workspace
       - name: Tests with all features
