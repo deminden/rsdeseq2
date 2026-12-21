@@ -35,7 +35,7 @@ design matrix.
 Save this as `src/main.rs` and run `cargo run` with both files in the project
 directory.
 
-```rust
+```rust,no_run
 use rsdeseq2::io::{
     align_design_matrix_to_samples, read_count_matrix_tsv, read_labeled_design_matrix_tsv,
     write_deseq_results_tsv,

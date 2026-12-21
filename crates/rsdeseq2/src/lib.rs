@@ -15,6 +15,11 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![deny(unsafe_code, clippy::undocumented_unsafe_blocks)]
 
+// Compile the README example as a doctest.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub(crate) mod all_zero;
 #[cfg(feature = "cli")]
 pub mod cli;
