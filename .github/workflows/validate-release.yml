@@ -38,6 +38,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python3 scripts/release/stage_release_crate.py
+          python3 scripts/validation/check_instruction_files.py --package
           cargo package --locked --allow-dirty --all-features -p rsdeseq2
           archive="target/package/rsdeseq2-${RELEASE_TAG#v}.crate"
           directory=$(mktemp -d "$RUNNER_TEMP/rsdeseq2-crate.XXXXXX")

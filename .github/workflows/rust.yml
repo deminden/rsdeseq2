@@ -63,6 +63,10 @@ jobs:
         run: python scripts/validation/check_docs.py
       - name: Provenance ledger
         run: python scripts/validation/check_provenance.py
+      - name: No tracked or packaged assistant instruction files
+        run: |
+          python scripts/validation/check_instruction_files.py
+          python scripts/validation/check_instruction_files.py --package
       - name: Module dependency cycles
         run: python scripts/validation/check_module_cycles.py
       - name: Parity and benchmark integrity checks
