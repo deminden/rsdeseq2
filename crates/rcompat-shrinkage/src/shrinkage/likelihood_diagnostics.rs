@@ -2,7 +2,7 @@
 //! Cached warning sequences follow the original full-summary operation graph.
 use super::{
     AdaptiveOutputSelection, BuiltinLocationLikelihood, LocationLikelihood, MixtureComponents,
-    RestrictedLikelihood,
+    RestrictedLikelihood, ShrinkageWarning,
 };
 #[derive(Clone, Copy)]
 pub(super) enum WarningLikelihood<'a> {
@@ -17,19 +17,19 @@ impl<'a> WarningLikelihood<'a> {
             _ => None,
         }
     }
-    fn cdf_warnings(self, x: &[f64]) -> Vec<String> {
+    fn cdf_warnings(self, x: &[f64]) -> Vec<ShrinkageWarning> {
         match self {
             Self::Restricted(f) => f.cdf_warnings(x),
             Self::Recycled(b) => b.capture_warnings(),
         }
     }
-    fn density_warnings(self, x: &[f64]) -> Vec<String> {
+    fn density_warnings(self, x: &[f64]) -> Vec<ShrinkageWarning> {
         match self {
             Self::Restricted(f) => f.density_warnings(x),
             Self::Recycled(b) => b.capture_warnings(),
         }
     }
-    fn moment_warnings(self, a: &[f64], b: &[f64], order: u8) -> Vec<String> {
+    fn moment_warnings(self, a: &[f64], b: &[f64], order: u8) -> Vec<ShrinkageWarning> {
         match self {
             Self::Restricted(f) => f.moment_warnings(a, b, order),
             Self::Recycled(f) => f.capture_warnings(),
@@ -38,11 +38,11 @@ impl<'a> WarningLikelihood<'a> {
 }
 #[derive(Default)]
 pub(super) struct Diagnostics {
-    pub likelihood: Vec<String>,
-    pub mean: Vec<String>,
-    pub second: Vec<String>,
-    pub cdf: Vec<String>,
-    pub null: Vec<String>,
+    pub likelihood: Vec<ShrinkageWarning>,
+    pub mean: Vec<ShrinkageWarning>,
+    pub second: Vec<ShrinkageWarning>,
+    pub cdf: Vec<ShrinkageWarning>,
+    pub null: Vec<ShrinkageWarning>,
 }
 fn coordinates(x: &[f64], s: &[f64], ends: &[f64], reverse: bool) -> Vec<f64> {
     ends.iter()
@@ -58,7 +58,7 @@ pub(super) fn likelihood(
     components: &MixtureComponents,
     x: &[f64],
     s: &[f64],
-) -> Vec<String> {
+) -> Vec<ShrinkageWarning> {
     let MixtureComponents::Uniform { lower, upper } = components else {
         return vec![];
     };
@@ -73,7 +73,7 @@ pub(super) fn cdf(
     x: &[f64],
     s: &[f64],
     cutoff: f64,
-) -> Vec<String> {
+) -> Vec<ShrinkageWarning> {
     let MixtureComponents::Uniform { lower, upper } = components else {
         return vec![];
     };
@@ -121,10 +121,10 @@ impl Diagnostics {
     }
     pub(super) fn append_selected_summary(
         &self,
-        out: &mut Vec<String>,
+        out: &mut Vec<ShrinkageWarning>,
         outputs: AdaptiveOutputSelection,
-        svalue: &[String],
-        qvalue: &[String],
+        svalue: &[ShrinkageWarning],
+        qvalue: &[ShrinkageWarning],
     ) {
         let mut probability = self.likelihood.clone();
         probability.extend_from_slice(&self.cdf);

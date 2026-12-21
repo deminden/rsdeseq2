@@ -46,7 +46,8 @@ fn sqp_control_profiles_match_original_numerical_outputs() {
         };
         let target = c;
         if let Some(expected) = target.get("warnings")
-            && serde_json::to_value(&f.warnings).unwrap() != *expected
+            && crate::support::warning_kinds::kinds(&f.warnings)
+                != crate::support::warning_kinds::recorded_json_kinds(expected)
         {
             failures.push(format!(
                 "{} warnings: {:?} vs {expected}",

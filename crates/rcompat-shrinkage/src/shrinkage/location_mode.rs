@@ -28,7 +28,7 @@ pub struct LocationModeEstimate {
     /// The search interval used.
     pub bounds: (f64, f64),
     /// Warnings in evaluation order.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<super::ShrinkageWarning>,
 }
 
 // Golden-section fallback and inverse parabolic interpolation of three finite

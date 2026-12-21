@@ -5,6 +5,7 @@ mod formula_reference;
 pub(crate) mod posterior;
 pub(crate) mod regression_checks;
 pub(crate) mod run;
+pub(crate) mod warning_kinds;
 
 pub(crate) use formula_reference::formula_reference;
 

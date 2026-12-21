@@ -63,8 +63,8 @@ fn check_reference(source: &str) {
             input.name
         );
         assert_eq!(
-            serde_json::json!(r.fit.warnings),
-            c["warnings"],
+            crate::support::warning_kinds::kinds(&r.fit.warnings),
+            crate::support::warning_kinds::recorded_json_kinds(&c["warnings"]),
             "{}",
             input.name
         );

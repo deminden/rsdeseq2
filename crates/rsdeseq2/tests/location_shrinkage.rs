@@ -252,10 +252,12 @@ fn complete_location_batches_match_original_fit_and_summary_contract() {
             &format!("{} loglik", c.name),
             &mut failures,
         );
-        if r.warnings != c.warnings {
+        let expected =
+            crate::support::warning_kinds::recorded_kinds(c.warnings.iter().map(String::as_str));
+        if crate::support::warning_kinds::kinds(&r.warnings) != expected {
             failures.push(format!(
-                "{} warnings {:?} != {:?}",
-                c.name, r.warnings, c.warnings
+                "{} warnings {:?} != {expected:?}",
+                c.name, r.warnings
             ));
         }
     }

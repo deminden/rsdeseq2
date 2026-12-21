@@ -41,9 +41,9 @@ impl BuiltinLocationLikelihood {
     pub(super) fn has_recycling_warning(&self) -> bool {
         self.capture_recycling_warning
     }
-    pub(super) fn capture_warnings(&self) -> Vec<String> {
+    pub(super) fn capture_warnings(&self) -> Vec<super::ShrinkageWarning> {
         if self.capture_recycling_warning {
-            vec!["longer argument not a multiple of length of shorter".into()]
+            vec![super::ShrinkageWarning::LikelihoodLengthsRecycled]
         } else {
             vec![]
         }

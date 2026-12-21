@@ -152,10 +152,15 @@ fn alternative_optimizers_keep_complete_posterior_and_warning_coverage() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| v.as_str().unwrap().to_owned())
-            .filter(|v| v != "subscript out of bounds (index 0 >= vector size 0)")
+            .map(|v| v.as_str().unwrap())
+            .filter(|v| *v != "subscript out of bounds (index 0 >= vector size 0)")
             .collect::<Vec<_>>();
-        assert_eq!(f.warnings, expected, "{} warnings", input.name);
+        assert_eq!(
+            crate::support::warning_kinds::kinds(&f.warnings),
+            crate::support::warning_kinds::recorded_kinds(expected),
+            "{} warnings",
+            input.name
+        );
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

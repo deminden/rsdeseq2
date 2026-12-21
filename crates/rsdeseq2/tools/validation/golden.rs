@@ -656,7 +656,7 @@ fn put_ashr(out: &mut Fields, result: &AdaptiveShrinkageResult) {
     out.put("fit.qvalues", qvalues);
     out.put("fit.cdf", cdf);
     out.put("fit.log_likelihood", log_likelihood);
-    out.put("fit.warnings", warnings);
+    out.put("fit.warnings", &warning_kinds(warnings));
     out.put("posterior_mean", posterior_mean);
     out.put("posterior_sd", posterior_sd);
     out.put("svalues", svalues);
@@ -707,7 +707,7 @@ fn put_apeglm(out: &mut Fields, posterior: &NegativeBinomialPosterior) {
     out.put("diagnostics.function_evaluations", &evaluations);
     out.put("diagnostics.opposite_start_disagrees", &opposite);
     out.put("diagnostics.laplace_valid", &laplace);
-    out.put("warnings", warnings);
+    out.put("warnings", &warning_kinds(warnings));
     out.put("random_state", random_state);
     let PosteriorAnalysis {
         intervals,
@@ -1366,4 +1366,9 @@ fn results_pair(output: RunOutput) -> Result<(DeseqFit, DeseqResults), DeseqErro
         RunOutput::Results { fit, results } => Ok((fit, results)),
         _ => Err(shape_error()),
     }
+}
+
+/// Warning kinds, so the manifest does not depend on message wording.
+fn warning_kinds(warnings: &[rsdeseq2::shrinkage::ShrinkageWarning]) -> Vec<String> {
+    warnings.iter().map(|w| w.kind().to_owned()).collect()
 }

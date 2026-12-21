@@ -153,7 +153,7 @@ pub struct NegativeBinomialPosterior {
     /// Per-row optimizer diagnostics.
     pub diagnostics: Vec<PosteriorMapDiagnostic>,
     /// Native fitting warnings in batch/phase order, for frontend presentation.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<crate::shrinkage::ShrinkageWarning>,
     /// Advanced random-start state, absent on deterministic fitting routes.
     pub random_state: Option<Vec<i32>>,
     /// Additional posterior summaries.
@@ -625,12 +625,12 @@ impl<'a> RowLikelihood<'a> {
                 let initial = compiled_start();
                 let mut optimization = optimize(row, initial.clone())?;
                 if optimization.convergence < 0 {
-                    warnings.primary.push(optimization.message.clone());
+                    warnings.primary.push(not_converged(&optimization.message));
                 }
                 let second = if options.check_opposite_start {
                     let second = optimize(row, initial.into_iter().map(|v| -v).collect())?;
                     if second.convergence < 0 {
-                        warnings.opposite.push(second.message.clone());
+                        warnings.opposite.push(not_converged(&second.message));
                     }
                     Some(second)
                 } else {
@@ -681,7 +681,7 @@ impl<'a> RowLikelihood<'a> {
                     row.prefit(compiled_start())?
                 };
                 if optimization.convergence < 0 {
-                    warnings.primary.push(optimization.message.clone());
+                    warnings.primary.push(not_converged(&optimization.message));
                 }
                 optimization
             }
@@ -723,8 +723,8 @@ impl<'a> RowLikelihood<'a> {
 
 #[derive(Default)]
 struct PosteriorWarnings {
-    primary: Vec<String>,
-    opposite: Vec<String>,
+    primary: Vec<crate::shrinkage::ShrinkageWarning>,
+    opposite: Vec<crate::shrinkage::ShrinkageWarning>,
 }
 
 struct MapFit {
@@ -1023,4 +1023,10 @@ pub(super) fn fit_batch(
         warnings: warnings.primary,
         random_state: random.as_ref().map(|rng| rng.r_seed()),
     })
+}
+
+fn not_converged(message: &str) -> crate::shrinkage::ShrinkageWarning {
+    crate::shrinkage::ShrinkageWarning::PosteriorNotConverged {
+        stop: crate::shrinkage::PosteriorStop::from_message(message),
+    }
 }

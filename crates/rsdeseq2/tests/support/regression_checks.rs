@@ -97,8 +97,12 @@ pub fn compare_posteriors(reference: serde_json::Value, compare_warning_events: 
         // deterministic-profile event gates intact.
         if compare_warning_events {
             assert_eq!(
-                warning_events(&r.warnings),
-                warning_events(&expected_warnings),
+                crate::support::warning_kinds::kinds(&r.warnings),
+                crate::support::warning_kinds::recorded_kinds(
+                    warning_events(&expected_warnings)
+                        .iter()
+                        .map(String::as_str)
+                ),
                 "{} warning events",
                 input.name
             );

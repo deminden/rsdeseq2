@@ -93,7 +93,7 @@ pub struct LocationShrinkage {
     /// Log likelihood of the fitted prior.
     pub log_likelihood: f64,
     /// Warnings to show the user.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<super::ShrinkageWarning>,
 }
 
 fn zero_clip(value: f64) -> f64 {
@@ -103,7 +103,7 @@ fn zero_clip(value: f64) -> f64 {
 /// Ordered cumulative local-error averages, including the original ashr
 /// missing-entry replacement recycling. This compatibility operation is kept
 /// separate from `svalues`, whose missing values remain missing by contract.
-fn legacy_qvalues(rates: &[f64], warnings: &mut Vec<String>) -> Vec<f64> {
+fn legacy_qvalues(rates: &[f64], warnings: &mut Vec<super::ShrinkageWarning>) -> Vec<f64> {
     let mut order = (0..rates.len()).collect::<Vec<_>>();
     order.sort_by(|&i, &j| match (rates[i].is_nan(), rates[j].is_nan()) {
         (true, true) => std::cmp::Ordering::Equal,
@@ -127,7 +127,10 @@ fn legacy_qvalues(rates: &[f64], warnings: &mut Vec<String>) -> Vec<f64> {
         })
         .collect::<Vec<_>>();
     if !rates.len().is_multiple_of(count) {
-        warnings.push("number of items to replace is not a multiple of replacement length".into());
+        warnings.push(super::ShrinkageWarning::QvaluesRecycledUnevenly {
+            estimates: rates.len(),
+            available: count,
+        });
     }
     let mut result = vec![0.0; rates.len()];
     for (rank, &i) in order.iter().enumerate() {
@@ -352,9 +355,9 @@ fn append_likelihood_warnings(
     input: LikelihoodWarningInput<'_>,
     options: &LocationShrinkageOptions,
     outputs: AdaptiveOutputSelection,
-    warnings: &mut Vec<String>,
-    sign_warnings: Vec<String>,
-    null_warnings: Vec<String>,
+    warnings: &mut Vec<super::ShrinkageWarning>,
+    sign_warnings: Vec<super::ShrinkageWarning>,
+    null_warnings: Vec<super::ShrinkageWarning>,
 ) {
     if let Some(f) = super::likelihood_diagnostics::WarningLikelihood::new(&options.likelihood) {
         let raw = super::likelihood_diagnostics::Diagnostics::new(

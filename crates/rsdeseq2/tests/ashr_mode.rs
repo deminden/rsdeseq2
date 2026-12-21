@@ -68,8 +68,10 @@ fn check_reference(cases: &serde_json::Value) {
                 .flat_map(|_| trial_warnings.iter().cloned())
                 .collect();
             assert_eq!(
-                serde_json::json!(mode.warnings),
-                serde_json::json!(expected)
+                crate::support::warning_kinds::kinds(&mode.warnings),
+                crate::support::warning_kinds::recorded_json_kinds(&serde_json::Value::Array(
+                    expected
+                ))
             );
         } else {
             assert_eq!(
@@ -115,8 +117,8 @@ fn check_reference(cases: &serde_json::Value) {
             &result.warnings
         };
         assert_eq!(
-            serde_json::json!(summary_warnings),
-            serde_json::json!(warnings),
+            crate::support::warning_kinds::kinds(summary_warnings),
+            crate::support::warning_kinds::recorded_json_kinds(&serde_json::Value::Array(warnings)),
             "{}",
             input.data.name
         );

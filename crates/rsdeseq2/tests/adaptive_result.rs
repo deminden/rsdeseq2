@@ -87,11 +87,12 @@ fn original_result_queries_and_recycling_match_original_wrapper() {
                 }
             }
         }
-        let warnings: Vec<String> = serde_json::from_value(c["warnings"].clone()).unwrap();
-        if r.fit.warnings != warnings {
+        let expected = crate::support::warning_kinds::recorded_json_kinds(&c["warnings"]);
+        let actual = crate::support::warning_kinds::kinds(&r.fit.warnings);
+        if actual != expected {
             failures.push(format!(
-                "{} warnings: {:?} != {warnings:?}",
-                input.name, r.fit.warnings
+                "{} warnings: {actual:?} != {expected:?}",
+                input.name
             ));
         }
     }

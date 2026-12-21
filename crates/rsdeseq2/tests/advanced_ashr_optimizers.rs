@@ -81,10 +81,15 @@ fn cycling_and_interior_point_queries_match_independent_references() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| v.as_str().unwrap().to_owned())
-            .filter(|v| v != "subscript out of bounds (index 0 >= vector size 0)")
+            .map(|v| v.as_str().unwrap())
+            .filter(|v| *v != "subscript out of bounds (index 0 >= vector size 0)")
             .collect::<Vec<_>>();
-        assert_eq!(f.warnings, expected_warnings, "{} warnings", input.name);
+        assert_eq!(
+            crate::support::warning_kinds::kinds(&f.warnings),
+            crate::support::warning_kinds::recorded_kinds(expected_warnings),
+            "{} warnings",
+            input.name
+        );
         assert_eq!(
             f.fit.as_ref().unwrap().converged,
             c["converged"].as_bool().unwrap(),

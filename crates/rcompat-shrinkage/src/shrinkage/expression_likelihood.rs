@@ -295,7 +295,7 @@ fn numeric_values(value: &Value) -> Vec<f64> {
 fn expression_warnings(
     expression: &Expression,
     bindings: &[(String, Value)],
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<super::ShrinkageWarning>,
 ) {
     let Expression::Call {
         function,
@@ -362,11 +362,11 @@ fn expression_warnings(
                 .iter()
                 .all(|a| !a.is_empty() && !a[i % a.len()].is_nan())
     }) {
-        warnings.push("NaNs produced".into());
+        warnings.push(super::ShrinkageWarning::LikelihoodNotANumber);
     }
 }
 impl RestrictedFunction {
-    fn warnings(&self, arguments: &[&[f64]]) -> Vec<String> {
+    fn warnings(&self, arguments: &[&[f64]]) -> Vec<super::ShrinkageWarning> {
         let mut bindings = self.constants.clone();
         bindings.extend(
             self.arguments
@@ -380,13 +380,18 @@ impl RestrictedFunction {
     }
 }
 impl RestrictedLikelihood {
-    pub(super) fn cdf_warnings(&self, x: &[f64]) -> Vec<String> {
+    pub(super) fn cdf_warnings(&self, x: &[f64]) -> Vec<super::ShrinkageWarning> {
         self.log_cdf.warnings(&[x])
     }
-    pub(super) fn density_warnings(&self, x: &[f64]) -> Vec<String> {
+    pub(super) fn density_warnings(&self, x: &[f64]) -> Vec<super::ShrinkageWarning> {
         self.log_density.warnings(&[x])
     }
-    pub(super) fn moment_warnings(&self, a: &[f64], b: &[f64], order: u8) -> Vec<String> {
+    pub(super) fn moment_warnings(
+        &self,
+        a: &[f64],
+        b: &[f64],
+        order: u8,
+    ) -> Vec<super::ShrinkageWarning> {
         let f = if order == 1 {
             self.first.as_ref()
         } else {

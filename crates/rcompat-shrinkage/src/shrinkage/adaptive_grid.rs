@@ -124,7 +124,7 @@ pub struct MixtureGrid {
     /// Dirichlet penalty parameters.
     pub dirichlet: Vec<f64>,
     /// Warnings to show the user.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<super::ShrinkageWarning>,
 }
 
 /// Construct a supplied-scale or geometric automatic grid. Missing observations
@@ -177,7 +177,7 @@ pub fn prepare_mixture_grid(
     if options.family == MixtureFamily::HalfUniform
         && !matches!(options.penalty, MixturePriorPenalty::NullBiased(_))
     {
-        warnings.push("Use of halfuniform without nullbiased prior can lead to misleading local false sign rates, and so is not recommended".into());
+        warnings.push(super::ShrinkageWarning::HalfUniformWithoutNullPenalty);
     }
     let mode = options.mode;
     let components = match family {
@@ -285,8 +285,10 @@ pub fn prepare_mixture_grid(
         MixtureComponents::Uniform { lower: a, upper: b }
     } else {
         if options.range != (f64::NEG_INFINITY, f64::INFINITY) {
-            warnings
-                .push("Can't constrain grange for normal/halfnormal mixture prior case.".into());
+            warnings.push(super::ShrinkageWarning::GridRangeIgnored {
+                lower: options.range.0,
+                upper: options.range.1,
+            });
         }
         components
     };

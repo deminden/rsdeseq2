@@ -38,6 +38,7 @@ mod truncated_normal_mixture;
 mod truncated_standard;
 mod uniform_interval;
 mod uniform_mixture;
+mod warning;
 
 pub use mixture_controls::ashr_mixture_fit_options;
 
@@ -47,6 +48,7 @@ pub use mixture_fit::{
 };
 pub use normal_mixture::{NormalMixture, NormalMixturePosterior};
 pub use svalue::svalues;
+pub use warning::{PosteriorStop, ShrinkageWarning};
 
 pub use uniform_mixture::{UniformMixture, UniformMixturePosterior};
 

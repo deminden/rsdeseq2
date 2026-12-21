@@ -64,7 +64,12 @@ fn all_six_normal_likelihood_grids_match_original_preparation() {
             &format!("{} weights", c.name),
         );
         close(&g.dirichlet, &c.dirichlet, &format!("{} penalty", c.name));
-        assert_eq!(g.warnings, c.warnings, "{} warnings", c.name);
+        assert_eq!(
+            crate::support::warning_kinds::kinds(&g.warnings),
+            crate::support::warning_kinds::recorded_kinds(c.warnings.iter().map(String::as_str)),
+            "{} warnings",
+            c.name
+        );
         match g.components {
             MixtureComponents::Normal { means, sds } => {
                 assert_eq!(c.component_class, "normalmix");
