@@ -191,14 +191,15 @@ pub(crate) fn merge_replacement_refit_results(
     Ok(merged)
 }
 
+/// A row that replacement leaves all zero keeps the dispersion and convergence
+/// flag of its original fit, as DESeq2 1.54.2 reports them
+/// (`specs/replacement_defaults.md`); only the test columns are reset.
 fn clear_replacement_all_zero_result(row: &mut DeseqResultRow, kind: ReplacementResultKind) {
     row.log2_fold_change = None;
     row.lfc_se = None;
     row.stat = None;
     row.pvalue = None;
     row.padj = None;
-    row.dispersion = None;
-    row.converged = None;
     row.cooks_outlier = None;
     row.filtered = None;
     if matches!(kind, ReplacementResultKind::Standard) {

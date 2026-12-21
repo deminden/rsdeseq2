@@ -19,6 +19,10 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   The 0.8.0 behaviour of `--disable-cooks-cutoff` is
   `--disable-cooks-cutoff --min-replicates-for-replace inf`. `--cooks-cutoff`
   no longer changes the replacement cutoff.
+- A gene whose counts become all zero after outlier replacement keeps the
+  dispersion and convergence flag of its original fit in result tables, as
+  DESeq2 reports them; 0.8.0 reported them as missing. No test statistic or
+  p-value changes.
 - The reference version is DESeq2 1.54.2. Its results equal 1.54.0's on
   every reference, so no numerical result changes.
 - R: `DESeq(warnOutliersFraction = 0.01)` warns, with class

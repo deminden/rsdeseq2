@@ -26,6 +26,15 @@ planted outlier per design:
 4. Replacement happens in the model-fitting step, before any result
    table. It applies equally to the Wald test and the likelihood-ratio
    test (`lrt_8_vs_8`).
+5. A gene whose counts are all zero after replacement is not refitted.
+   Its result row has base mean 0, fold change 0, standard error 0,
+   statistic 0, p-value 1 and a missing adjusted p-value, while its
+   dispersion and convergence flag stay those of the original fit: the
+   dispersion is the same with replacement on and off. Observed with
+   DESeq2 1.54.2 on five genes with a single nonzero count in a 7 versus 7
+   design
+   ([probe script](../../../scripts/provenance/probe_replacement_all_zero_rows.R),
+   [observations](../observations/replacement_all_zero_rows_deseq2_1542/)).
 
 ## Designs where it does not apply
 

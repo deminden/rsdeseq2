@@ -1,0 +1,6 @@
+gene	single_count	replace_flag	row_sum_after_replacement	all_zero_after	dispersion_replacement_on	dispersion_replacement_off	same_dispersion	beta_converged_on	base_mean	log2_fold_change	lfc_se	stat	pvalue	padj
+g001	5	FALSE	5	FALSE	10.9110382128372	10.9110382128372	TRUE	TRUE	0.356587810760737	-1.96960726301562	2.73798626296251	-0.719363456880349	0.471917006560113	0.978955056499784
+g002	20	TRUE	0	TRUE	14	14	TRUE	TRUE	0	0	0	0	1	NA
+g003	100	TRUE	0	TRUE	14	14	TRUE	TRUE	0	0	0	0	1	NA
+g004	500	TRUE	0	TRUE	14	14	TRUE	TRUE	0	0	0	0	1	NA
+g005	5000	TRUE	0	TRUE	14	14	TRUE	TRUE	0	0	0	0	1	NA

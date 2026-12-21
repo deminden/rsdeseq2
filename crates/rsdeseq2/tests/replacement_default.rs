@@ -11,6 +11,10 @@ use proptest::test_runner::FileFailurePersistence;
 
 /// Deterministic counts with one planted outlier in gene 0, sample 0.
 fn counts(genes: usize, samples: usize, seed: u64) -> CountMatrix {
+    CountMatrix::from_row_major_u32(genes, samples, count_values(genes, samples, seed)).unwrap()
+}
+
+fn count_values(genes: usize, samples: usize, seed: u64) -> Vec<u32> {
     let mut state = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
     let mut values = Vec::with_capacity(genes * samples);
     for gene in 0..genes {
@@ -24,7 +28,7 @@ fn counts(genes: usize, samples: usize, seed: u64) -> CountMatrix {
         }
     }
     values[0] *= 60;
-    CountMatrix::from_row_major_u32(genes, samples, values).unwrap()
+    values
 }
 
 fn groups(sizes: &[usize]) -> DesignMatrix {
@@ -95,6 +99,38 @@ fn seven_per_group_replaces_the_planted_outlier() {
     let (_, _, plan) = output.into_merged_fit().unwrap();
     assert_eq!(plan.replacement.replace[0], Some(true));
     assert!(plan.replacement.replaceable_samples.iter().all(|&s| s));
+}
+
+#[test]
+fn rows_left_all_zero_keep_their_original_dispersion() {
+    // Gene 1 has one nonzero count; replacing it leaves the row all zero.
+    let mut values = count_values(60, 14, 7);
+    values[14..28].fill(0);
+    values[14] = 500;
+    let counts = CountMatrix::from_row_major_u32(60, 14, values).unwrap();
+    let design = groups(&[7, 7]);
+    let builder = DeseqBuilder::new();
+    let default = builder.run(&Analysis::new(&counts, &design)).unwrap();
+    let off = builder
+        .run(&Analysis::new(&counts, &design).replacement(Replacement::Off))
+        .unwrap();
+    let RunOutput::Replacement(replaced) = &default else {
+        panic!("seven per group should replace");
+    };
+    assert!(replaced.refit_plan().new_all_zero_rows.contains(&1));
+    let (row, original) = (
+        &default.results().unwrap().rows[1],
+        &off.results().unwrap().rows[1],
+    );
+    assert_eq!(row.base_mean, 0.0);
+    assert_eq!((row.log2_fold_change, row.pvalue), (Some(0.0), Some(1.0)));
+    assert_eq!(row.padj, None);
+    assert!(original.dispersion.is_some());
+    assert_eq!(
+        row.dispersion.map(f64::to_bits),
+        original.dispersion.map(f64::to_bits)
+    );
+    assert_eq!(row.converged, original.converged);
 }
 
 #[test]
