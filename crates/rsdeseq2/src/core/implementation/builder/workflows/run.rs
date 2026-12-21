@@ -249,9 +249,14 @@ impl DeseqBuilder {
         }
         let mut levels = Vec::new();
         let column = self.resolve_column(analysis.result, design, &mut levels)?;
+        let default_options;
         let replacement = match analysis.replacement {
             Replacement::Off => None,
             Replacement::Cooks(options) => Some(options),
+            Replacement::Default => {
+                default_options = default_replacement(analysis, design)?;
+                default_options.as_ref()
+            }
         };
         let data = TestData {
             counts,
@@ -421,12 +426,12 @@ fn validate_analysis(analysis: &Analysis<'_>) -> Result<(), DeseqError> {
         if early {
             return Err(invalid_run(RunConflict::BetaPriorEarlyStop));
         }
-        if !expanded && !matches!(analysis.replacement, Replacement::Off) {
+        if !expanded && matches!(analysis.replacement, Replacement::Cooks(_)) {
             return Err(unsupported("Cook's replacement with the beta prior"));
         }
     }
     if early {
-        if !matches!(analysis.replacement, Replacement::Off) {
+        if matches!(analysis.replacement, Replacement::Cooks(_)) {
             return Err(invalid_run(RunConflict::ReplacementEarlyStop));
         }
         if !matches!(analysis.result, ResultColumn::Default) {
@@ -457,8 +462,22 @@ fn validate_analysis(analysis: &Analysis<'_>) -> Result<(), DeseqError> {
     ) {
         return Err(invalid_run(RunConflict::DuplicateContrastMetadata));
     }
-    if analysis.means == MeanModel::LinearMu && !matches!(analysis.replacement, Replacement::Off) {
+    if analysis.means == MeanModel::LinearMu
+        && matches!(analysis.replacement, Replacement::Cooks(_))
+    {
         return Err(unsupported("Cook's replacement with linear-mu dispersions"));
     }
     Ok(())
+}
+
+/// Resolve [`Replacement::Default`] for a run that reaches result rows. See
+/// `docs/provenance/specs/replacement_defaults.md`.
+fn default_replacement(
+    analysis: &Analysis<'_>,
+    design: &DesignMatrix,
+) -> Result<Option<crate::cooks::CooksReplacementOptions>, DeseqError> {
+    if analysis.means == MeanModel::LinearMu {
+        return Ok(None);
+    }
+    crate::cooks::CooksReplacementOptions::for_design(design, 7)
 }

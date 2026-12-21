@@ -56,6 +56,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+The request uses the defaults of `DESeq()` and `results()`, including outlier
+replacement for groups of seven or more samples; add
+`.replacement(Replacement::Off)` to fit the counts as given.
+
 The output contains per-gene log2 fold changes and adjusted p-values. A positive
 log2 fold change means higher expression in the treated group.
 [Analysis API][analysis] · [API reference][api]

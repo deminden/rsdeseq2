@@ -154,15 +154,25 @@ fn top_level_workflows_select_deseq2_automatic_means() {
         .fit_type(FitType::Mean)
         .disable_cooks_cutoff()
         .disable_independent_filtering();
-    let (fit, _) = run_results(builder.run(&Analysis::new(&counts, &design))).unwrap();
+    let (fit, _) =
+        run_results(builder.run(&Analysis::new(&counts, &design).replacement(Replacement::Off)))
+            .unwrap();
     check_reference(&fit, "auto", false);
     let (named, _) = run_results(
-        builder.run(&Analysis::new(&counts, &design).result(ResultColumn::Name("sexmale"))),
+        builder.run(
+            &Analysis::new(&counts, &design)
+                .replacement(Replacement::Off)
+                .result(ResultColumn::Name("sexmale")),
+        ),
     )
     .unwrap();
     check_reference(&named, "auto", false);
     let (contrast, _) = run_results(
-        builder.run(&Analysis::new(&counts, &design).result(ResultColumn::Numeric(&[0.0, 1.0]))),
+        builder.run(
+            &Analysis::new(&counts, &design)
+                .replacement(Replacement::Off)
+                .result(ResultColumn::Numeric(&[0.0, 1.0])),
+        ),
     )
     .unwrap();
     check_reference(&contrast, "auto", false);

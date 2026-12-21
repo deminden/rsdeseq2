@@ -66,7 +66,7 @@ pub(super) fn run_cli_model(
     design: &crate::design::DesignMatrix,
     reduced_design: Option<&crate::design::DesignMatrix>,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
-    cutoff: Option<f64>,
+    min_replicates: Option<usize>,
     mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let factor_contrast = contrast.has_factor();
@@ -158,8 +158,9 @@ pub(super) fn run_cli_model(
             (Some(_), Some(_)) => return Err(invariant("checked above")),
         })
     };
-    let replacement = cutoff.map(CooksReplacementOptions::new);
+    let replacement = cli_replacement_options(design, min_replicates)?;
     let mut request = Analysis::new(counts, design)
+        .replacement(Replacement::Off)
         .means(MeanModel::GlmMu)
         .precision(mode.precision.into())
         .log_probabilities(mode.log_probabilities)
@@ -248,7 +249,7 @@ pub(super) fn cli_supplied_beta_prior(
     files: PriorFiles,
     normalization: NormalizationArgs,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
-    cutoff: Option<f64>,
+    replacement: Option<CooksReplacementOptions>,
     mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     use crate::core::{ExpandedDesign, SuppliedBetaPrior};
@@ -324,7 +325,6 @@ pub(super) fn cli_supplied_beta_prior(
     .result(target)
     .precision(mode.precision.into())
     .log_probabilities(mode.log_probabilities);
-    let replacement = cutoff.map(CooksReplacementOptions::new);
     if let Some(options) = &replacement {
         analysis = analysis.cooks_replacement(options);
     }
@@ -537,4 +537,27 @@ pub(super) fn parse_cli_coefficient_groups(
         });
     }
     Ok(groups)
+}
+
+/// Replacement options for a CLI run: DESeq2's default cutoff for `design`
+/// with the requested minimum, or `None` for `--min-replicates-for-replace inf`.
+///
+/// The replacement path runs even when no design row reaches the minimum, so
+/// the replacement sidecars are always written; the results then equal a run
+/// without replacement.
+pub(super) fn cli_replacement_options(
+    design: &crate::design::DesignMatrix,
+    min_replicates: Option<usize>,
+) -> Result<Option<CooksReplacementOptions>, DeseqError> {
+    let Some(n) = min_replicates else {
+        return Ok(None);
+    };
+    Ok(
+        CooksReplacementOptions::deseq2_default(design.n_samples(), design.n_coefficients())?.map(
+            |mut options| {
+                options.min_replicates = n;
+                options
+            },
+        ),
+    )
 }

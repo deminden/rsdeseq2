@@ -178,7 +178,7 @@ fn capture(
         .disable_independent_filtering();
     let request = Analysis::new(&counts, &labeled.design).precision(precision);
     let map = builder.run(&request.stop_after(Stage::Map))?;
-    let fit = map.fit();
+    let fit = map.original_fit();
     write_root_routes(&output.join("dispersion_roots.tsv"), genes, fit)?;
     if precision == Precision::Converged {
         write_trend_diagnostics(output, genes, fit)?;
@@ -212,7 +212,7 @@ fn capture(
     )?;
 
     let full = builder.run(&request)?;
-    let fit = full.fit();
+    let fit = full.original_fit();
     write_deseq_results_tsv(
         output.join("results.tsv"),
         full.results().ok_or("missing results")?,

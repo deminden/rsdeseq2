@@ -1,5 +1,10 @@
 //! Export the library analysis used by the cross-frontend precision check.
+//!
+//! MODE `compatible` or `converged` runs the validated settings: no outlier
+//! replacement, Cook's masking or independent filtering. MODE `defaults`
+//! runs a bare `Analysis::new` on a default builder, as a first user would.
 
+use rsdeseq2::core::Replacement;
 use rsdeseq2::io::read_design_matrix_tsv;
 use rsdeseq2::io::{read_count_matrix_tsv, write_deseq_results_tsv};
 use rsdeseq2::options::Precision;
@@ -22,6 +27,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Some(read_design_matrix_tsv(reduced)?)
     };
+    if mode == "defaults" {
+        let fitted = DeseqBuilder::new()
+            .threads(1)
+            .run(&Analysis::new(&counts, &design))?;
+        write_deseq_results_tsv(output, fitted.results().ok_or("missing results")?)?;
+        return Ok(());
+    }
     let precision = match mode.to_str() {
         Some("compatible") => Precision::Compatible,
         Some("converged") => Precision::Converged,
@@ -33,6 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .disable_independent_filtering()
         .threads(1);
     let request = Analysis::new(&counts, &design)
+        .replacement(Replacement::Off)
         .precision(precision)
         .log_probabilities(log_probabilities);
     let request = match reduced.as_ref() {

@@ -50,9 +50,11 @@ Options:
       --contrast-sample-levels <CONTRAST_SAMPLE_LEVELS>
           Sample x level TSV required for DESeq2-style factor-level contrast handling
       --disable-cooks-cutoff
-          Disable Cook's distance p-value filtering and replacement/refit
+          Disable Cook's distance p-value masking. Outlier replacement is set separately with --min-replicates-for-replace
       --cooks-cutoff <COOKS_CUTOFF>
-          Explicit Cook's distance cutoff. Conflicts with --disable-cooks-cutoff
+          Explicit Cook's distance cutoff for p-value masking. Conflicts with --disable-cooks-cutoff
+      --min-replicates-for-replace <MIN_REPLICATES_FOR_REPLACE>
+          Smallest number of samples sharing a design row for their outlier counts to be replaced and the gene refitted: an integer of at least 3, or `inf` to fit the counts as given [default: 7]
       --disable-independent-filtering
           Disable independent filtering and use regular BH adjustment
       --independent-filtering-alpha <INDEPENDENT_FILTERING_ALPHA>

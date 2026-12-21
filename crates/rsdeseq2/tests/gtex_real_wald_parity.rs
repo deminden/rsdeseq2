@@ -160,6 +160,7 @@ fn check_wald(compact: bool) {
             .disable_independent_filtering()
             .run(
                 &Analysis::new(&counts, &design)
+                    .replacement(Replacement::Off)
                     .fixed_dispersion(&dispersions)
                     .result(ResultColumn::Coefficient(result_coefficient)),
             ),

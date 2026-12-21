@@ -172,13 +172,27 @@ pub enum ResultColumn<'a> {
 }
 
 /// Cook's distance outlier replacement.
+///
+/// Replacement changes the counts that are fitted; it is separate from the
+/// builder's [`CooksCutoff`](crate::options::CooksCutoff), which only decides
+/// which p-values are set to missing in the result table.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
 pub enum Replacement<'a> {
-    /// No replacement refit.
+    /// DESeq2's default rule (`DESeq(minReplicatesForReplace = 7)`).
+    ///
+    /// Samples in a model-matrix cell with at least seven samples are
+    /// replaceable. Outliers are counts whose Cook's distance exceeds
+    /// `qf(.99, p, m - p)`; their counts are replaced by a trimmed mean and
+    /// the affected genes are refitted. When no sample is replaceable the
+    /// run is identical, bit for bit, to [`Replacement::Off`]. Runs that
+    /// stop before result rows, linear-model means and the beta prior do
+    /// not replace.
     #[default]
+    Default,
+    /// No replacement refit (`minReplicatesForReplace = Inf`).
     Off,
-    /// Replace outlier counts and refit affected genes (`minReplicatesForReplace`).
+    /// Replace outlier counts with caller-chosen options and refit affected genes.
     Cooks(&'a CooksReplacementOptions),
 }
 
@@ -202,7 +216,9 @@ pub enum Stage {
 /// One analysis request for [`DeseqBuilder::run`](super::DeseqBuilder::run).
 ///
 /// [`Analysis::new`] defaults to Wald with estimated dispersions, automatic
-/// means, the last coefficient and no replacement.
+/// means, the last coefficient and DESeq2's default outlier replacement
+/// ([`Replacement::Default`]). Use [`Analysis::replacement`] with
+/// [`Replacement::Off`] to fit the counts as given.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct Analysis<'a> {
@@ -238,7 +254,18 @@ pub struct Analysis<'a> {
 }
 
 impl<'a> Analysis<'a> {
-    /// A default analysis of `counts` against a design matrix.
+    /// A default analysis of `counts` against a design matrix, with the
+    /// same defaults as DESeq2's `DESeq()` and `results()`.
+    ///
+    /// To fit the counts without outlier replacement:
+    ///
+    /// ```
+    /// # use rsdeseq2::core::{Analysis, CountMatrix, Replacement};
+    /// # use rsdeseq2::design::DesignMatrix;
+    /// # fn request<'a>(counts: &'a CountMatrix, design: &'a DesignMatrix) -> Analysis<'a> {
+    /// Analysis::new(counts, design).replacement(Replacement::Off)
+    /// # }
+    /// ```
     pub fn new(counts: &'a CountMatrix, design: &'a DesignMatrix) -> Self {
         Self::with_design(counts, DesignInput::Matrix(design))
     }
@@ -276,7 +303,7 @@ impl<'a> Analysis<'a> {
             log_probabilities: false,
             means: MeanModel::Auto,
             result: ResultColumn::Default,
-            replacement: Replacement::Off,
+            replacement: Replacement::Default,
             stop_after: Stage::Results,
             fit_type: None,
             beta_prior: false,
@@ -336,7 +363,13 @@ impl<'a> Analysis<'a> {
         self
     }
 
-    /// Replace Cook's outliers and refit.
+    /// Select the outlier replacement rule.
+    pub fn replacement(mut self, replacement: Replacement<'a>) -> Self {
+        self.replacement = replacement;
+        self
+    }
+
+    /// Replace Cook's outliers with custom options and refit.
     pub fn cooks_replacement(mut self, options: &'a CooksReplacementOptions) -> Self {
         self.replacement = Replacement::Cooks(options);
         self
@@ -426,9 +459,40 @@ impl RunOutput {
         }
     }
 
-    /// The fit state of an early stage or of a run without replacement.
-    /// With replacement this is the original (pre-replacement) fit.
-    pub fn fit(&self) -> &DeseqFit {
+    /// The final fit state. After a replacement refit this merges the refitted
+    /// genes into the original fit, as DESeq2's `refitWithoutOutliers` does;
+    /// otherwise it borrows the fit.
+    pub fn fit(&self) -> Result<std::borrow::Cow<'_, DeseqFit>, DeseqError> {
+        use std::borrow::Cow;
+        match self {
+            Self::Fit(fit) | Self::Results { fit, .. } => Ok(Cow::Borrowed(fit)),
+            Self::Replacement(output) => {
+                let (original, refit, plan) = match output {
+                    CooksReplacementTestOutput::Wald(o) => {
+                        (&o.original_fit, o.refit_fit.as_ref(), &o.refit_plan)
+                    }
+                    CooksReplacementTestOutput::Lrt(o) => {
+                        (&o.original_fit, o.refit_fit.as_ref(), &o.refit_plan)
+                    }
+                };
+                crate::core::replacement_fit::merge_replacement_fit(original.clone(), refit, plan)
+                    .map(Cow::Owned)
+            }
+            Self::BetaPrior(output) => match &output.refit_plan {
+                Some(plan) => crate::core::replacement_fit::merge_replacement_fit(
+                    output.fit.clone(),
+                    output.refit_fit.as_deref(),
+                    plan,
+                )
+                .map(Cow::Owned),
+                None => Ok(Cow::Borrowed(&output.fit)),
+            },
+        }
+    }
+
+    /// The fit before any replacement refit: for runs without replacement
+    /// this is the final fit.
+    pub fn original_fit(&self) -> &DeseqFit {
         match self {
             Self::Fit(fit) | Self::Results { fit, .. } => fit,
             Self::Replacement(output) => match output {

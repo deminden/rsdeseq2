@@ -65,7 +65,7 @@ def verify_native_outputs(binary, contrast, output_dir, expected, env):
                         '--design', str(contrast/'design_matrix.tsv'),
                         '--output', str(output_dir/'results.tsv'),
                         '--fit-diagnostics-output', str(output_dir/'diagnostics.tsv'),
-                        '--disable-cooks-cutoff', '--disable-independent-filtering'],
+                        '--disable-cooks-cutoff', '--min-replicates-for-replace', 'inf', '--disable-independent-filtering'],
                        env=env, check=True, stdout=log, stderr=subprocess.STDOUT)
     for name in ('results.tsv', 'diagnostics.tsv'):
         require_hash(output_dir/name, expected[name], 'validated native '+name)
@@ -163,7 +163,7 @@ def main():
                     binary=args.binary if tool=='rsdeseq2' else args.baseline_binary
                     cmd=[str(binary.resolve()),'wald','--counts',str(d/'counts.tsv'),
                          '--design',str(d/'design_matrix.tsv'),'--output',str(output),
-                         '--disable-cooks-cutoff','--disable-independent-filtering']
+                         '--disable-cooks-cutoff','--min-replicates-for-replace','inf','--disable-independent-filtering']
                 else:
                     cmd=[args.rscript,'--vanilla',str(ROOT/'scripts/benchmarks/benchmark_gtex_native_wald.R'),
                          str(d/'counts.tsv'),str(d/'design_matrix.tsv'),str(output)]

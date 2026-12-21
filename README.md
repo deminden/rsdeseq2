@@ -99,6 +99,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+This request uses the defaults of `DESeq()` and `results()`, including outlier
+replacement for groups of seven or more samples. Add
+`.replacement(Replacement::Off)` to fit the counts as given.
+
 ### R
 
 The R package runs the same comparison.

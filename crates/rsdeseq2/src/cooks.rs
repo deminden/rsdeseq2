@@ -48,6 +48,48 @@ impl CooksReplacementOptions {
             which_samples: None,
         }
     }
+
+    /// DESeq2's default replacement options for a design with `n_samples`
+    /// samples and `n_coefficients` columns: cutoff `qf(.99, p, m - p)`,
+    /// trim 0.2 and a minimum of seven replicates per model-matrix cell.
+    ///
+    /// Returns `None` when there are no residual degrees of freedom, where no
+    /// count can be replaced.
+    ///
+    /// ```
+    /// use rsdeseq2::cooks::CooksReplacementOptions;
+    /// let options = CooksReplacementOptions::deseq2_default(14, 2)?.unwrap();
+    /// assert_eq!(options.min_replicates, 7);
+    /// assert!(options.cooks_cutoff > 1.0);
+    /// assert!(CooksReplacementOptions::deseq2_default(2, 2)?.is_none());
+    /// # Ok::<(), rsdeseq2::DeseqError>(())
+    /// ```
+    pub fn deseq2_default(
+        n_samples: usize,
+        n_coefficients: usize,
+    ) -> Result<Option<Self>, DeseqError> {
+        Ok(crate::results::default_cooks_cutoff(n_samples, n_coefficients)?.map(Self::new))
+    }
+
+    /// DESeq2's default replacement options for `design` with a minimum of
+    /// `min_replicates` samples per model-matrix cell, or `None` when no
+    /// sample is replaceable.
+    ///
+    /// `None` means a run takes exactly the path of no replacement. This is
+    /// the rule behind [`Replacement::Default`](crate::core::Replacement::Default)
+    /// with `min_replicates = 7`.
+    pub fn for_design(
+        design: &DesignMatrix,
+        min_replicates: usize,
+    ) -> Result<Option<Self>, DeseqError> {
+        let Some(mut options) = Self::deseq2_default(design.n_samples(), design.n_coefficients())?
+        else {
+            return Ok(None);
+        };
+        options.min_replicates = min_replicates;
+        let eligible = samples_for_cooks(design, min_replicates)?;
+        Ok(eligible.contains(&true).then_some(options))
+    }
 }
 
 /// Output from DESeq2-style Cook's outlier count replacement.

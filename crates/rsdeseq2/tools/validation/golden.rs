@@ -44,7 +44,7 @@
 use rsdeseq2::cooks::{CooksRefitPlan, CooksReplacementOptions, CooksReplacementOutput};
 use rsdeseq2::core::{
     Analysis, CooksReplacementTestOutput, CooksReplacementWaldOutput, CountMatrix, CountsSummary,
-    DeseqBuilder, DeseqFit, RunOutput,
+    DeseqBuilder, DeseqFit, Replacement, RunOutput,
 };
 use rsdeseq2::design::DesignMatrix;
 use rsdeseq2::glm::{
@@ -902,6 +902,7 @@ fn run_converged_input(
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let builder = || base_builder(threads).fit_type(input.primary_fit_type);
     let analysis = Analysis::new(&input.counts, &input.design)
+        .replacement(Replacement::Off)
         .precision(Precision::Converged)
         .log_probabilities(true);
     let wald = builder().run(&analysis).and_then(results_pair)?;
@@ -974,7 +975,7 @@ fn run_input_in_pool(
     ] {
         let wald = builder(threads)
             .fit_type(fit_type)
-            .run(&Analysis::new(counts, design))
+            .run(&Analysis::new(counts, design).replacement(Replacement::Off))
             .and_then(results_pair);
         if fit_type == *primary_fit_type {
             primary_wald = wald.as_ref().ok().cloned();
@@ -982,30 +983,42 @@ fn run_input_in_pool(
         add(&format!("wald_{label}"), record(wald, wald_lrt));
         let lrt = builder(threads)
             .fit_type(fit_type)
-            .run(&Analysis::new(counts, design).lrt(reduced))
+            .run(
+                &Analysis::new(counts, design)
+                    .replacement(Replacement::Off)
+                    .lrt(reduced),
+            )
             .and_then(results_pair);
         add(&format!("lrt_{label}"), record(lrt, wald_lrt));
     }
 
     let weighted = primary(threads)
         .observation_weights(observation_weights(counts)?)
-        .run(&Analysis::new(counts, design))
+        .run(&Analysis::new(counts, design).replacement(Replacement::Off))
         .and_then(results_pair);
     add("wald_weights", record(weighted, wald_lrt));
     let weighted_lrt = primary(threads)
         .observation_weights(observation_weights(counts)?)
-        .run(&Analysis::new(counts, design).lrt(reduced))
+        .run(
+            &Analysis::new(counts, design)
+                .replacement(Replacement::Off)
+                .lrt(reduced),
+        )
         .and_then(results_pair);
     add("lrt_weights", record(weighted_lrt, wald_lrt));
 
     let factors = primary(threads)
         .normalization_factors(normalization_factors(counts)?)
-        .run(&Analysis::new(counts, design))
+        .run(&Analysis::new(counts, design).replacement(Replacement::Off))
         .and_then(results_pair);
     add("wald_normalization_factors", record(factors, wald_lrt));
     let factors_lrt = primary(threads)
         .normalization_factors(normalization_factors(counts)?)
-        .run(&Analysis::new(counts, design).lrt(reduced))
+        .run(
+            &Analysis::new(counts, design)
+                .replacement(Replacement::Off)
+                .lrt(reduced),
+        )
         .and_then(results_pair);
     add("lrt_normalization_factors", record(factors_lrt, wald_lrt));
 

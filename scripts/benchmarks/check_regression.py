@@ -38,7 +38,7 @@ def main():
                 command = [
                     str(binaries[name]), "wald", "--counts", str(FIXTURE / "compact/counts.tsv"),
                     "--design", str(FIXTURE / "design_matrix.tsv"), "--output", str(output),
-                    "--disable-cooks-cutoff", "--disable-independent-filtering",
+                    "--disable-cooks-cutoff", "--min-replicates-for-replace", "inf", "--disable-independent-filtering",
                 ]
                 log = directory / f"{name}-{pair}.log"
                 try:

@@ -29,13 +29,9 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         test.t_degrees_of_freedom,
         test.t_degrees_of_freedom_file,
     )?;
+    let min_replicates = filtering.min_replicates_for_replace.0;
     builder = configure_cli_results(builder, &counts, normalization, filtering)?;
     validate_cli_result_target("Wald", &target, &contrast)?;
-    let cutoff = resolve_cooks_cutoff(
-        builder.current_cooks_cutoff(),
-        design.n_samples(),
-        design.n_coefficients(),
-    )?;
     let analysis = if let Some(normalization) = prior_normalization {
         run_supplied_beta_prior(
             &counts,
@@ -43,7 +39,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
             beta_prior,
             normalization,
             (target, contrast),
-            cutoff,
+            cli_replacement_options(&design, min_replicates)?,
             mode,
         )?
     } else {
@@ -53,7 +49,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
             &design,
             None,
             (target, contrast),
-            cutoff,
+            min_replicates,
             mode,
         )?
     };
@@ -66,7 +62,7 @@ fn run_supplied_beta_prior(
     beta_prior: BetaPriorArgs,
     normalization: NormalizationArgs,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
-    cutoff: Option<f64>,
+    replacement: Option<CooksReplacementOptions>,
     mode: AnalysisModeArgs,
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let beta_prior_inputs = beta_prior.supplied_count();
@@ -230,7 +226,7 @@ fn run_supplied_beta_prior(
         },
         normalization,
         (target, contrast),
-        cutoff,
+        replacement,
         mode,
     )
 }

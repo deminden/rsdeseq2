@@ -92,22 +92,103 @@ fn log_scale_gate_rejects_underflow_and_nonfinite_values() {
     );
 }
 
-#[test]
-fn default_pipeline_matches_deseq2_end_to_end() {
+fn inputs() -> (
+    rsdeseq2::matrix::CountMatrix,
+    rsdeseq2::io::LabeledDesignMatrix,
+) {
     let counts = read_count_matrix_tsv(data("counts.tsv")).unwrap();
     let labeled_design = read_labeled_design_matrix_tsv(data("design_matrix.tsv")).unwrap();
-    let design = labeled_design.design;
     assert_eq!(
         counts.sample_names().unwrap(),
         labeled_design.sample_names.as_slice()
     );
-    let cutoff = default_cooks_cutoff(design.n_samples(), design.n_coefficients())
-        .unwrap()
-        .unwrap();
-    let replacement = CooksReplacementOptions::new(cutoff);
+    (counts, labeled_design)
+}
+
+fn result_bits(results: &DeseqResults) -> Vec<[Option<u64>; 6]> {
+    let bits = |v: Option<f64>| v.map(f64::to_bits);
+    results
+        .rows
+        .iter()
+        .map(|r| {
+            [
+                Some(r.base_mean.to_bits()),
+                bits(r.log2_fold_change),
+                bits(r.lfc_se),
+                bits(r.stat),
+                bits(r.pvalue),
+                bits(r.padj),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn explicit_replacement_matches_deseq2_end_to_end() {
+    let (counts, labeled_design) = inputs();
+    let design = &labeled_design.design;
+    let replacement =
+        CooksReplacementOptions::deseq2_default(design.n_samples(), design.n_coefficients())
+            .unwrap()
+            .unwrap();
     let output = DeseqBuilder::new()
-        .run(&Analysis::new(&counts, &design).cooks_replacement(&replacement))
+        .run(&Analysis::new(&counts, design).cooks_replacement(&replacement))
         .unwrap();
+    assert_matches_reference(&counts, &labeled_design, output);
+}
+
+/// The bare request a first user writes, with no replacement options.
+#[test]
+fn bare_default_request_matches_deseq2_end_to_end() {
+    let (counts, labeled_design) = inputs();
+    let design = &labeled_design.design;
+    let builder = DeseqBuilder::new();
+    let bare = builder.run(&Analysis::new(&counts, design)).unwrap();
+    let replacement =
+        CooksReplacementOptions::deseq2_default(design.n_samples(), design.n_coefficients())
+            .unwrap()
+            .unwrap();
+    let explicit = builder
+        .run(&Analysis::new(&counts, design).cooks_replacement(&replacement))
+        .unwrap();
+    assert_eq!(
+        result_bits(bare.results().unwrap()),
+        result_bits(explicit.results().unwrap()),
+        "the default must equal DESeq2's explicit default options"
+    );
+    // Debug text round-trips every f64, so this compares bits (NaN included).
+    assert_eq!(
+        format!("{:?}", bare.fit().unwrap()),
+        format!("{:?}", explicit.fit().unwrap())
+    );
+    assert_matches_reference(&counts, &labeled_design, bare);
+}
+
+/// Without replacement the outlier genes lose their p-values, as in
+/// `DESeq(minReplicatesForReplace = Inf)`; this is the behaviour of 0.8.0's
+/// library default.
+#[test]
+fn replacement_off_keeps_outlier_genes_masked() {
+    let (counts, labeled_design) = inputs();
+    let output = DeseqBuilder::new()
+        .run(&Analysis::new(&counts, &labeled_design.design).replacement(Replacement::Off))
+        .unwrap();
+    assert!(matches!(output, RunOutput::Results { .. }));
+    let reference = common::read_tsv(&data("reference_results.tsv"));
+    let results = output.results().unwrap();
+    let lost = reference
+        .iter()
+        .zip(&results.rows)
+        .filter(|(expected, row)| expected["pvalue"] != "NA" && row.pvalue.is_none())
+        .count();
+    assert!(lost > 0, "replacement off should mask some refitted genes");
+}
+
+fn assert_matches_reference(
+    counts: &rsdeseq2::matrix::CountMatrix,
+    labeled_design: &rsdeseq2::io::LabeledDesignMatrix,
+    output: RunOutput,
+) {
     let RunOutput::Replacement(output) = output else {
         panic!("expected a Cook's replacement fit");
     };

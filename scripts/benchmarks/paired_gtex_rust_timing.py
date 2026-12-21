@@ -124,7 +124,7 @@ def main() -> int:
                 result = out / f'{name}_rep{repeat:02d}.tsv'
                 cmd = [str(tools[name]), 'wald', '--counts', str(d / 'counts.tsv'),
                        '--design', str(d / 'design_matrix.tsv'), '--output', str(result),
-                       '--disable-cooks-cutoff', '--disable-independent-filtering']
+                       '--disable-cooks-cutoff', '--min-replicates-for-replace', 'inf', '--disable-independent-filtering']
                 if precision[name]:
                     cmd += ['--precision', precision[name]]
                 elapsed, rss = run_measured(cmd, env, out / f'{name}_rep{repeat:02d}.log')

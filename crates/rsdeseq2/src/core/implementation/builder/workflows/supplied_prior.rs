@@ -162,7 +162,8 @@ impl DeseqBuilder {
             options,
         };
         let (original, results, plan, refit, cooks) = match analysis.replacement {
-            Replacement::Off => {
+            // The supplied-prior path replaces only on an explicit request.
+            Replacement::Off | Replacement::Default => {
                 let output = input.fit(target)?;
                 (output.fit, output.results, None, None, None)
             }

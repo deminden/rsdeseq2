@@ -52,7 +52,7 @@ def main():
             result,diagnostics,beta,se = outputs[label]
             command = [str(binary), test, '--counts', str(args.fixture/'counts.tsv'),
                        '--design', str(args.fixture/'design.tsv'), '--disable-cooks-cutoff',
-                       '--disable-independent-filtering', '--output', str(result),
+                       '--min-replicates-for-replace', 'inf', '--disable-independent-filtering', '--output', str(result),
                        '--fit-diagnostics-output', str(diagnostics), '--fit-beta-output', str(beta),
                        '--fit-beta-se-output', str(se)]
             if test == 'lrt': command += ['--reduced-design',str(reduced)]

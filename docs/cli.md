@@ -86,6 +86,7 @@ rsdeseq2 lrt \
   --fit-type parametric \
   --coefficient 1 \
   --disable-cooks-cutoff \
+  --min-replicates-for-replace inf \
   --disable-independent-filtering \
   --output lrt_results.tsv
 ```
@@ -234,6 +235,10 @@ rows.
 Both commands accept `--cooks-cutoff`, `--disable-cooks-cutoff`,
 `--disable-independent-filtering`, `--independent-filtering-alpha`, and
 `--independent-filtering-theta` for DESeq2-style result filtering control.
+The two Cook's flags set p-value masking only. Outlier replacement follows
+`--min-replicates-for-replace` (default 7, as in `DESeq()`): counts in design
+rows with at least that many samples are replaced and the gene refitted. Pass
+`inf` to fit the counts as given.
 Result metadata sidecars are available with `--result-column-metadata-output`
 and `--result-table-metadata-output`. Independent-filtering sidecars are
 available with `--independent-filter-metadata-output`,

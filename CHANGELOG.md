@@ -2,6 +2,24 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.9.0
+
+- `Analysis::new` now replaces Cook's outliers and refits, as `DESeq()`, the
+  CLI and the R package already did. Before, the library left those genes'
+  p-values missing. Restore the old behaviour with
+  `.replacement(Replacement::Off)`.
+- `Replacement::Default` is the new default variant; `Analysis::replacement`
+  selects a variant and `CooksReplacementOptions::deseq2_default` and
+  `CooksReplacementOptions::for_design` give DESeq2's options for a design.
+- `RunOutput::fit()` returns the final fit, merging replacement refits, as
+  `Result<Cow<DeseqFit>, DeseqError>`. `RunOutput::original_fit()` borrows
+  the fit before replacement, as `fit()` did.
+- CLI: `--disable-cooks-cutoff` now switches off p-value masking only.
+  `--min-replicates-for-replace <N|inf>` (default 7) sets outlier replacement.
+  The 0.8.0 behaviour of `--disable-cooks-cutoff` is
+  `--disable-cooks-cutoff --min-replicates-for-replace inf`. `--cooks-cutoff`
+  no longer changes the replacement cutoff.
+
 ## 0.8.0
 
 - Use Compatible by default in the crate, CLI and R package, with

@@ -9,7 +9,7 @@ pub(super) use crate::contrasts::{
 pub(super) use crate::cooks::{CooksRefitPlan, CooksReplacementOptions};
 pub(super) use crate::core::{
     Analysis, CooksReplacementLrtOutput, CooksReplacementTestOutput, CooksReplacementWaldOutput,
-    DeseqBuilder, DeseqFit, MeanModel, ResultColumn, RunOutput, Stage,
+    DeseqBuilder, DeseqFit, MeanModel, Replacement, ResultColumn, RunOutput, Stage,
 };
 pub(super) use crate::design::{
     ExpandedFactorSpec, ExpandedNumericSpec, expanded_additive_design,
@@ -42,7 +42,7 @@ pub(super) use crate::normalization::{
     estimate_size_factors_with_options, normalized_counts, normalized_counts_with_factors,
 };
 pub(super) use crate::options::{CooksCutoff, FitType, Precision, SizeFactorMethod};
-pub(super) use crate::results::{DeseqResults, resolve_cooks_cutoff};
+pub(super) use crate::results::DeseqResults;
 
 /// Command-line arguments for the `rsdeseq2` analysis CLI.
 #[derive(Debug, Parser)]
@@ -82,12 +82,18 @@ pub(super) struct NormalizationArgs {
 /// Cook's cutoff and independent-filtering controls.
 #[derive(Debug, clap::Args)]
 pub(super) struct ResultFilteringArgs {
-    /// Disable Cook's distance p-value filtering and replacement/refit.
+    /// Disable Cook's distance p-value masking. Outlier replacement is set
+    /// separately with --min-replicates-for-replace.
     #[arg(long, action = ArgAction::SetTrue)]
     pub(super) disable_cooks_cutoff: bool,
-    /// Explicit Cook's distance cutoff. Conflicts with --disable-cooks-cutoff.
+    /// Explicit Cook's distance cutoff for p-value masking. Conflicts with --disable-cooks-cutoff.
     #[arg(long)]
     pub(super) cooks_cutoff: Option<f64>,
+    /// Smallest number of samples sharing a design row for their outlier
+    /// counts to be replaced and the gene refitted: an integer of at least
+    /// 3, or `inf` to fit the counts as given.
+    #[arg(long, default_value = "7", value_parser = parse_min_replicates)]
+    pub(super) min_replicates_for_replace: MinReplicates,
     /// Disable independent filtering and use regular BH adjustment.
     #[arg(long, action = ArgAction::SetTrue)]
     pub(super) disable_independent_filtering: bool,
@@ -643,5 +649,19 @@ impl From<WaldAlternativeArg> for WaldAlternative {
             WaldAlternativeArg::Greater => Self::Greater,
             WaldAlternativeArg::Less => Self::Less,
         }
+    }
+}
+
+/// Parsed `--min-replicates-for-replace`: `None` disables replacement.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct MinReplicates(pub(super) Option<usize>);
+
+fn parse_min_replicates(value: &str) -> Result<MinReplicates, String> {
+    if value.eq_ignore_ascii_case("inf") || value.eq_ignore_ascii_case("infinity") {
+        return Ok(MinReplicates(None));
+    }
+    match value.parse::<usize>() {
+        Ok(n) if n >= 3 => Ok(MinReplicates(Some(n))),
+        _ => Err("expected an integer of at least 3, or inf".to_string()),
     }
 }

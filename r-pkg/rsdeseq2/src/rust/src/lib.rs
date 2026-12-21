@@ -8,7 +8,7 @@ use std::ptr;
 
 use rcompat_numeric::matrix::try_alloc_matrix;
 use rsdeseq2::cooks::CooksReplacementOptions;
-use rsdeseq2::core::{CountMatrix, DeseqFit, MeanModel, RunOutput, Stage};
+use rsdeseq2::core::{CountMatrix, DeseqFit, MeanModel, Replacement, RunOutput, Stage};
 use rsdeseq2::dispersion::{DispersionTrendFit, ParametricDispersionTrend};
 use rsdeseq2::glm::{
     BetaPriorRefitOptions, BetaPriorVarianceOptions, GlmInput, WaldAlternative, WaldTestOptions,

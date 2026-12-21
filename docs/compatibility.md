@@ -48,6 +48,15 @@ their mapping to fitted rows and recompute subset-specific BH/filtering results.
 Primitive result constructors package existing fits; they cannot reconstruct
 missing counts, design, covariance or replacement context.
 
+The crate, CLI and R package replace outlier counts by default, as `DESeq()`
+does: samples in a design row with at least seven samples are replaceable, and
+counts whose Cook's distance exceeds `qf(.99, p, m - p)` are replaced by a
+trimmed mean before the gene is refitted. Designs with fewer replicates per
+row, or a continuous covariate, are fitted unchanged. Switching off Cook's
+p-value masking does not switch off replacement. Linear-model means and the
+formula beta prior do not replace.
+[Replacement spec](provenance/specs/replacement_defaults.md)
+
 Cook's replacement requires both candidate genes and eligible replicate samples.
 Raw all-zero flags and weighted failure flags retain their separate meanings
 after replacement. The low-count Cook's rule requires matching formula/factor

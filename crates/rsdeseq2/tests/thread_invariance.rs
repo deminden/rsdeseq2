@@ -131,9 +131,17 @@ fn native_wald_and_lrt_are_identical_across_thread_counts_with_and_without_weigh
                     )
                     .unwrap();
                     let fitted = if lrt {
-                        run_results(b.run(&Analysis::new(&counts, &design).lrt(&reduced)))
+                        run_results(
+                            b.run(
+                                &Analysis::new(&counts, &design)
+                                    .replacement(Replacement::Off)
+                                    .lrt(&reduced),
+                            ),
+                        )
                     } else {
-                        run_results(b.run(&Analysis::new(&counts, &design)))
+                        run_results(
+                            b.run(&Analysis::new(&counts, &design).replacement(Replacement::Off)),
+                        )
                     }
                     .unwrap();
                     (normalization, fitted)

@@ -45,7 +45,7 @@ def main() -> int:
         result = args.output_dir / f'{d.name}.tsv'
         subprocess.run([str(args.binary.resolve()), 'wald', '--counts', str(d / 'counts.tsv'),
                         '--design', str(d / 'design_matrix.tsv'), '--output', str(result),
-                        '--disable-cooks-cutoff', '--disable-independent-filtering'],
+                        '--disable-cooks-cutoff', '--min-replicates-for-replace', 'inf', '--disable-independent-filtering'],
                        check=True, env=env, stdout=subprocess.DEVNULL)
         with result.open(newline='') as got_handle, (d / 'reference_results.tsv').open(newline='') as ref_handle:
             metrics = significance_metrics(rows_by_gene(csv.DictReader(got_handle, delimiter='\t')),

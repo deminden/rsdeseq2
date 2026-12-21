@@ -14,12 +14,19 @@ selects the design, test and outputs for one run.
 | Mean model and trend | `means(MeanModel)` selects automatic, GLM or linear means. `fit_type(FitType)` overrides the builder's trend for one run |
 | Precision | Compatible by default. Use `precision(Precision::Converged)` for [numerical validation and fit diagnostics](../compatibility.md#fitting-precision) |
 | Result column | `result(ResultColumn)` selects a coefficient or contrast |
-| Other output controls | `cooks_replacement` requests replacement and refitting, `stop_after(Stage)` selects an early stage, and `beta_prior(true)` selects the supported formula beta-prior Wald fit |
+| Outlier replacement | DESeq2's default rule by default: counts in design rows with at least seven samples whose Cook's distance exceeds `qf(.99, p, m - p)` are replaced and the gene refitted. `replacement(Replacement::Off)` fits the counts as given; `cooks_replacement(&options)` sets custom options |
+| Other output controls | `stop_after(Stage)` selects an early stage, and `beta_prior(true)` selects the supported formula beta-prior Wald fit |
 
 `run` validates the request before fitting. Its `RunOutput` distinguishes
-fit-only, result, replacement and beta-prior output. Use `fit()` to borrow
-the fitted state or `into_fit_and_results()` to consume the output and
-assemble the final fit and result, including merged replacement rows.
+fit-only, result, replacement and beta-prior output. `results()` and `fit()`
+return the final answer whichever kind ran: after a replacement refit,
+`fit()` merges the refitted genes. `original_fit()` borrows the fit before
+replacement, and `into_fit_and_results()` consumes the output.
+
+The builder's `CooksCutoff` sets p-value masking only. It does not change
+which counts are replaced; the
+[replacement spec](../provenance/specs/replacement_defaults.md) records the
+DESeq2 behaviour this follows.
 
 Use `Analysis::lrt(reduced)` or `Analysis::lrt_formula(reduced)`
 to supply the reduced design as part of the request.

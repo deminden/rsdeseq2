@@ -14,8 +14,8 @@ pub(crate) use rsdeseq2::cooks::{
 pub(crate) use rsdeseq2::core::{
     Analysis, BetaPriorRunOutput, CooksReplacementLrtOutput, CooksReplacementTestOutput,
     CooksReplacementWaldOutput, CountMatrix, DEFAULT_FAST_VST_NSUB, DeseqBuilder, DeseqFit,
-    DesignInput, ExpandedDesign, MeanModel, ResultColumn, RlogDesignMode, RunOutput, Stage,
-    SuppliedBetaPrior, TestRequest, VstFullDataReason, VstTrendSource,
+    DesignInput, ExpandedDesign, MeanModel, Replacement, ResultColumn, RlogDesignMode, RunOutput,
+    Stage, SuppliedBetaPrior, TestRequest, VstFullDataReason, VstTrendSource,
 };
 pub(crate) use rsdeseq2::design::{
     DesignMatrix, DesignOrigin, ExpandedFactorInteractionSpec,

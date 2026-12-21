@@ -163,6 +163,8 @@ mod reference_integrity;
 mod regression_method_policy;
 #[path = "regression_posterior.rs"]
 mod regression_posterior;
+#[path = "replacement_default.rs"]
+mod replacement_default;
 #[path = "replacement_execution.rs"]
 mod replacement_execution;
 #[path = "results.rs"]

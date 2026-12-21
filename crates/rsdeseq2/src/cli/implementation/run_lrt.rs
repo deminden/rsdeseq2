@@ -20,20 +20,16 @@ pub(super) fn run_lrt(args: LrtArgs) -> Result<(), DeseqError> {
         .automatic_dispersion_means()
         .size_factor_method(normalization.method.into())
         .fit_type(normalization.fit_type.into());
+    let min_replicates = filtering.min_replicates_for_replace.0;
     let builder = configure_cli_results(builder, &counts, normalization, filtering)?;
     validate_cli_result_target("LRT", &target, &contrast)?;
-    let cutoff = resolve_cooks_cutoff(
-        builder.current_cooks_cutoff(),
-        design.n_samples(),
-        design.n_coefficients(),
-    )?;
     let analysis = run_cli_model(
         &builder,
         &counts,
         &design,
         Some(&reduced_design),
         (target, contrast),
-        cutoff,
+        min_replicates,
         mode,
     )?;
     write_cli_analysis_outputs(outputs, &counts, &analysis)

@@ -69,7 +69,8 @@ checking performance.
 ### Compare Compatible with 0.7.0
 
 Export both binaries under Portable with `wald --disable-cooks-cutoff
---disable-independent-filtering`. Save `results.tsv` and the
+--disable-independent-filtering`, adding `--min-replicates-for-replace inf`
+for 0.9.0 and later. Save `results.tsv` and the
 `--fit-diagnostics-output` table `diagnostics.tsv` in a directory
 named for each contrast. Use the same frozen inputs for both builds.
 

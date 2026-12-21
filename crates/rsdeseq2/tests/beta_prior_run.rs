@@ -196,18 +196,18 @@ fn formula_sample_offsets_match_cell_factors_at_early_stage_and_beta_prior() {
     ] {
         let sample = by_sample.run(&sample_request).unwrap();
         let cell = by_cell.run(&cell_request).unwrap();
-        let fit = sample.fit();
+        let fit = sample.original_fit();
         assert!(matches!(fit.offsets(), Offsets::PerSample(factors)
             if factors == effective.row(0).unwrap()));
         assert!(fit.normalization_factors.is_none());
-        assert_eq!(fit.base_mean, cell.fit().base_mean);
-        assert_eq!(fit.base_var, cell.fit().base_var);
+        assert_eq!(fit.base_mean, cell.original_fit().base_mean);
+        assert_eq!(fit.base_var, cell.original_fit().base_var);
         let as_bits = |values: Option<&[f64]>| {
             values.map(|row| row.iter().map(|value| value.to_bits()).collect::<Vec<_>>())
         };
         assert_eq!(
             as_bits(fit.disp_gene_est.as_deref()),
-            as_bits(cell.fit().disp_gene_est.as_deref()),
+            as_bits(cell.original_fit().disp_gene_est.as_deref()),
         );
         if let (Some(sample), Some(cell)) = (sample.results(), cell.results()) {
             assert_eq!(sample.rows.len(), cell.rows.len());

@@ -131,9 +131,12 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
         }
         let mut replacement_options = CooksReplacementOptions::new(cooks_replacement_cutoff);
         replacement_options.min_replicates = min_replicates_for_replace;
-        if min_replicates_for_replace != 0 {
-            request = request.cooks_replacement(&replacement_options);
-        }
+        // `minReplicatesForReplace = Inf` arrives as 0 and fits the counts as given.
+        request = if min_replicates_for_replace != 0 {
+            request.cooks_replacement(&replacement_options)
+        } else {
+            request.replacement(Replacement::Off)
+        };
         let (fit, results, replacement) = match builder.run(&request).map_err(|error| error.to_string())? {
             RunOutput::Results { fit, results } => (fit, results, None),
             RunOutput::Replacement(output) => {
