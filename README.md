@@ -10,25 +10,36 @@ with DESeq2's defaults and results, and is ready for use in differential
 expression studies. Use it from the command line, as a Rust library, or as an
 R package; the command line and library need neither R nor DESeq2.
 
-Its results agree with DESeq2's as closely as DESeq2's agree with themselves:
-run twice on the same samples in a different order, DESeq2 moves at least as
-far as the distance between the two packages
-([Validation](#validation)).
+**2.8× faster than DESeq2 with 4.5× less memory at default settings, and the
+same significant genes.** With outlier handling and filtering off, it is
+5.1× faster with 7.9× less memory.
 
-On eleven GTEx v8 kidney cortex contrasts of 56,200 genes each, run one after
-another with one worker on an Apple M5:
+## Speed and memory
 
-| | rsdeseq2 0.9.0 | DESeq2 1.54.2 |
-| --- | ---: | ---: |
-| Total time, default settings | 67.6 s | 189.6 s |
-| Peak memory, default settings | 416 MiB | 1,851 MiB |
-| Total time, masking, replacement and filtering off | 34.2 s | 175.5 s |
+Eleven GTEx v8 kidney cortex contrasts of 56,200 genes each, run one after
+another on an Apple M5, with one worker for each tool:
 
-At default settings rsdeseq2 was 2.8× faster; with 4 workers it took 23.7 s.
-In all eleven contrasts both tools called the same genes significant at
-adjusted p-values below 0.05 and 0.1, with no difference in which values were
-missing; the largest adjusted p-value difference was 2.06e-4.
-[Benchmarks](docs/benchmarks.md#090-comparison-with-deseq2)
+| | rsdeseq2 0.9.0 | DESeq2 1.54.2 | Improvement |
+| --- | ---: | ---: | ---: |
+| **Default settings** | | | |
+| Total time | 67.6 s | 189.6 s | **2.8× faster** |
+| Peak memory | 416 MiB | 1,851 MiB | **4.5× less** |
+| **Masking, replacement and filtering off** | | | |
+| Total time | 34.2 s | 175.5 s | **5.1× faster** |
+| Peak memory | 226 MiB | 1,781 MiB | **7.9× less** |
+
+rsdeseq2 also runs in parallel, with identical results for any number of
+workers. With 4 workers the same contrasts took 23.7 s at default settings
+and 12.1 s with those steps off, and peak memory stayed at 420 MiB and
+229 MiB.
+[Benchmarks and how to reproduce them](docs/benchmarks.md#090-comparison-with-deseq2)
+· [Timing data](docs/data/benchmark_0.9.0_deseq2_1.54.2_timings.tsv)
+
+In all eleven contrasts at default settings both tools called the same genes
+significant at adjusted p-values below 0.05 and 0.1, with no difference in
+which values were missing; the largest adjusted p-value difference was
+2.06e-4, no more than DESeq2's own results move when its samples are
+reordered. [Validation](#validation)
 · [Agreement data](docs/data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv)
 
 ### Known limitations
@@ -195,8 +206,8 @@ workflows.
 
 DESeq2 is not reproducible to the last digit. Given the same samples in a
 different order, it sums in a different order, and its results move. That
-spread is the natural yardstick: a reimplementation that stays inside it
-gives DESeq2's answer as precisely as DESeq2 itself does.
+spread is the natural yardstick for how closely a reimplementation can be
+expected to match.
 
 On the eleven GTEx contrasts at default settings, the table sets the largest
 difference between rsdeseq2 and DESeq2 beside the largest difference between
@@ -211,8 +222,9 @@ DESeq2 on the original sample order and DESeq2 on two other orders.
 | p-value | 2.16e-5 | 2.64e-5 |
 | Adjusted p-value | 2.06e-4 | 2.06e-4 |
 
-In no field is rsdeseq2 further from DESeq2 than DESeq2 is from itself, and
-neither comparison has a missing-value mismatch or an adjusted p-value on the
+Over the eleven contrasts together, in no field is rsdeseq2 further from
+DESeq2 than DESeq2 is from itself. Within a single contrast either distance
+can be the larger. Neither comparison has a missing-value mismatch or an adjusted p-value on the
 other side of 0.05 or 0.1. With Cook's masking, outlier replacement and
 independent filtering off, so that every gene is compared, the largest
 differences are 4.97e-6 in the log2 fold change, 2.83e-5 in the standard
