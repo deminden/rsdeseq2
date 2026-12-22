@@ -7,6 +7,15 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.9.1 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.9.0's manifests |
+| Refitted genes that keep an outlier in a group too small for replacement | R's `results()` has DESeq2 1.54.2's missing values, fold changes and p-values on a design with groups of 7, 7 and 4; the comparison runs in the package tests |
+| Eleven GTEx contrasts | Result tables at default settings, and result and diagnostic tables with masking, replacement and filtering off, byte-identical to 0.9.0's, so the 0.9.0 comparisons with DESeq2 below still hold |
+| Table-only Wald runs | Same table and same warnings as a run that keeps the complete refit |
+
 ### 0.9.0 validation
 
 The checks ran on macOS arm64 (Apple M5) with Rust 1.99.0, R 4.6.2 and

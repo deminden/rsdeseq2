@@ -32,7 +32,11 @@ rsdeseq2 also runs in parallel, with identical results for any number of
 workers. With 4 workers the same contrasts took 23.7 s at default settings
 and 12.1 s with those steps off, and peak memory stayed at 420 MiB and
 229 MiB.
-[Benchmarks and how to reproduce them](docs/benchmarks.md#090-comparison-with-deseq2)
+
+The table was measured with 0.9.0. For the command line at default settings,
+0.9.1 roughly halves both time and memory, with identical output.
+[Measurement](docs/benchmarks.md#091-refitting-only-affected-genes)
+· [Benchmarks and how to reproduce them](docs/benchmarks.md#090-comparison-with-deseq2)
 · [Timing data](docs/data/benchmark_0.9.0_deseq2_1.54.2_timings.tsv)
 
 In all eleven contrasts at default settings both tools called the same genes

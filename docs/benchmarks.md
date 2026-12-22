@@ -1,5 +1,26 @@
 # Benchmark procedure
 
+## 0.9.1: refitting only affected genes
+
+When `rsdeseq2 wald` writes the result table alone, 0.9.1 refits only the
+genes whose counts outlier replacement changed. The change was timed against
+the release it was written for, 0.8.0, over the eleven GTEx contrasts below at
+default settings, two alternating pairs at each worker count on the same
+Apple M5. Totals sum one process per contrast. All eleven tables were
+byte-identical.
+
+| Workers | Before | After | Peak memory before | Peak memory after |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 65.9 s, 66.8 s | 31.6 s, 31.7 s | 415 MiB | 213 MiB |
+| 4 | 22.5 s, 23.1 s | 11.6 s, 11.7 s | 420 MiB | 216 MiB |
+
+The saving applies to the command line without extra diagnostic outputs. The
+R package and the Rust library keep the complete refit, because later queries
+use it. For all eleven contrasts 0.9.1 writes the same bytes as 0.9.0: the
+result table at default settings, and the result and diagnostic tables with
+masking, replacement and filtering off.
+[Totals](data/selected_refit_paired_totals.tsv)
+
 ## 0.9.0 comparison with DESeq2
 
 rsdeseq2 0.9.0 at revision `b7e250c`, built with Cargo's release

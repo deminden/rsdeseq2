@@ -1,0 +1,9 @@
+workers	repetition	build	revision	total_elapsed_s	peak_rss_mib
+1	1	0.8.0	ca409e92	65.9	415
+1	1	selected refit	230b0d1e	31.6	213
+1	2	0.8.0	ca409e92	66.8	415
+1	2	selected refit	230b0d1e	31.7	213
+4	1	0.8.0	ca409e92	22.5	420
+4	1	selected refit	230b0d1e	11.6	216
+4	2	0.8.0	ca409e92	23.1	420
+4	2	selected refit	230b0d1e	11.7	216

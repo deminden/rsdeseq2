@@ -32,7 +32,7 @@ LOW_DF = ROOT/'crates/rsdeseq2/tests/data/low_df_prior_variance.tsv'
 
 # Numbers that are facts about the software or the data rather than results.
 FIXED = {
-    '0.9.0', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
+    '0.9.0', '0.9.1', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
     '0.05', '0.1', '0.01',  # cutoffs
     '7', '56,200', '3,745', '61', '50',  # replication minimum, panel sizes, replaced genes
     '1', '4',  # worker counts
