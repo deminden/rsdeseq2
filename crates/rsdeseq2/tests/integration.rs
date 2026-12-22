@@ -113,6 +113,8 @@ mod labelled_readers;
 mod large_shape_likelihood;
 #[path = "location_shrinkage.rs"]
 mod location_shrinkage;
+#[path = "low_df_prior_variance.rs"]
+mod low_df_prior_variance;
 #[path = "lrt.rs"]
 mod lrt;
 #[path = "lrt_pipeline.rs"]

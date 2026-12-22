@@ -521,16 +521,19 @@ dispPriorVar = max(varLogDispEsts - expVarLogDisp, 0.25)
 For saturated designs where `n_samples == n_coefficients`, no sampling variance
 is subtracted and `dispPriorVar = varLogDispEsts`.
 
-For residual degrees of freedom one through three, DESeq2 uses a seeded
-Monte-Carlo histogram/KL matching branch because the residual distribution is
-asymmetric. `rsdeseq2` implements the same branch shape with deterministic
-quasi-random chi-square and normal samples, the same `-10..10` histogram range
-with `0.5`-wide bins, a `0..8` candidate variance grid, and local-linear
-smoothing over a fine grid. This preserves deterministic Rust runs without
-depending on R's random-number generator internals. Offline fixtures check the
-shared residual selection, robust variance, expected sampling variance, and
-bounded prior-variance range. Exact numerical identity with DESeq2's seeded
-Monte Carlo plus R `loess` result is not implemented.
+For residual degrees of freedom one through three, DESeq2 matches a
+simulated `log(chi2_df / df) + sqrt(v) * N(0, 1)` distribution to the
+`-10..10` histogram of the residuals (bins of width 0.5) by Kullback-Leibler
+divergence over 200 candidate variances on `[0, 8]`, smooths the divergence
+with `loess` and takes its minimum on a 1000-point grid, floored at 0.25. Its
+answer carries the noise of its fixed-seed simulation: other seeds move it by
+up to 24 grid steps. `rsdeseq2` computes the bin probabilities exactly
+(chi-square distribution function integrated over the normal by
+Gauss-Legendre quadrature) and reimplements the default interpolated `loess`
+surface, so it returns what the simulation estimates. It equals an
+independent R oracle on all 18 recorded small designs and DESeq2 itself on 11
+of them, the rest within 4 grid steps
+([spec](provenance/specs/low_df_prior_variance.md)).
 The public `estimate_dispersion_prior` entry point is a stage-shaped wrapper
 over this implemented prior-variance estimator.
 

@@ -23,6 +23,14 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   dispersion and convergence flag of its original fit in result tables, as
   DESeq2 reports them; 0.8.0 reported them as missing. No test statistic or
   p-value changes.
+- Designs with one to three residual degrees of freedom get the dispersion
+  prior variance DESeq2's histogram match aims at, computed exactly instead
+  of by quasi-random sampling and a local linear smoother. On 18 recorded
+  small designs it equals DESeq2 in 11 and is within 4 steps of its
+  1000-point grid in the rest, which is inside the spread DESeq2 shows
+  across simulation seeds. Before, such designs could differ from DESeq2 by
+  far more (on `airway` with `~ cell + dex`, the dispersions by up to 2.8).
+  Designs with four or more residual degrees of freedom do not change.
 - The reference version is DESeq2 1.54.2. Its results equal 1.54.0's on
   every reference, so no numerical result changes.
 - R: `DESeq(warnOutliersFraction = 0.01)` warns, with class

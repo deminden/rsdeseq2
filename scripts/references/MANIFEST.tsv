@@ -4,6 +4,7 @@
 # A generator of "-" means the file has no generator; the note says why.
 # Checked by scripts/tests/test_reference_manifest.py.
 pattern	generator	check	note
+crates/rsdeseq2/tests/data/low_df_prior_variance.tsv	scripts/oracle/low_df_prior_variance.R	cargo test --locked -p rsdeseq2 --test integration low_df_prior_variance::	Bin counts and values from docs/provenance/observations/low_df_prior_variance_deseq2_1542
 crates/rcompat-numeric/tests/data/gamma_differences.tsv	scripts/oracle/gamma_differences.py	cargo test --locked -p rcompat-numeric --test gamma_differences	Arbitrary-precision gamma-family differences.
 crates/rcompat-numeric/tests/data/log_probability_oracle.tsv	scripts/oracle/log_probabilities.py	cargo test --locked -p rcompat-numeric --test log_probabilities	Arbitrary-precision distribution log tails.
 crates/rcompat-shrinkage/tests/data/truncated_normal_moments.tsv	scripts/oracle/truncated_normal_moments.py	cargo test --locked -p rcompat-shrinkage --lib truncated_standard::	Arbitrary-precision truncated Gaussian moments.

@@ -4,7 +4,7 @@ use crate::errors::{ErrorKind, Requirement, invalid_calculation, invalid_paramet
 use crate::math::{median_finite, trigamma};
 use crate::numeric::checked::{self, CheckedExt};
 use crate::numeric::math::ProfileMath;
-use crate::numeric::special::{GammaDistribution, standard_normal_inverse_cdf};
+use crate::numeric::special::{GammaDistribution, standard_normal_pdf};
 
 const LOW_DF_HIST_MIN: f64 = -10.0;
 const LOW_DF_HIST_MAX: f64 = 10.0;
@@ -12,8 +12,18 @@ const LOW_DF_HIST_WIDTH: f64 = 0.5;
 const LOW_DF_VAR_GRID_POINTS: usize = 200;
 const LOW_DF_FINE_GRID_POINTS: usize = 1000;
 const LOW_DF_VAR_MAX: f64 = 8.0;
-const LOW_DF_QUASI_SAMPLES: usize = 10_000;
 const LOW_DF_LOESS_SPAN: f64 = 0.2;
+/// `loess.control()` defaults: cells hold at most `n * span * cell` points and
+/// the vertex range extends the data range by this fraction on each side.
+const LOW_DF_LOESS_CELL: f64 = 0.2;
+const LOW_DF_LOESS_MARGIN: f64 = 0.005;
+/// The normal component is integrated over `[-limit, limit]` in panels of
+/// eight Gauss-Legendre nodes; the standard normal mass outside is below 1e-18.
+const LOW_DF_NORMAL_LIMIT: f64 = 8.0;
+const LOW_DF_NORMAL_PANELS: usize = 16;
+/// Density of one draw out of DESeq2's 10,000 simulated residuals in a bin of
+/// width 0.5.
+const LOW_DF_SAMPLED_DENSITY_FLOOR: f64 = 2.0 / 10_000.0;
 
 /// Output from DESeq2-style dispersion prior variance estimation.
 #[derive(Clone, Debug, PartialEq)]
@@ -207,28 +217,44 @@ fn low_df_prior_variance_at_minimum(
     }
 
     let obs_density = histogram_density(&observed)?;
-    let (base_samples, normal_samples) =
-        low_df_quasi_samples(residual_degrees_of_freedom, LOW_DF_QUASI_SAMPLES)?;
+    low_df_prior_variance_from_density(&obs_density, residual_degrees_of_freedom)
+}
+
+/// Prior variance at the smoothed minimum of the divergence between the
+/// observed residual histogram and the distribution of
+/// `log(chi^2_df / df) + N(0, variance)`, over DESeq2's variance grid.
+///
+/// DESeq2 estimates that distribution from random draws. Here each bin
+/// probability is integrated, so the curve is free of sampling noise, and the
+/// curve is smoothed as R's default `loess` smooths it
+/// (`specs/low_df_prior_variance.md`).
+pub(crate) fn low_df_prior_variance_from_density(
+    obs_density: &[f64],
+    residual_degrees_of_freedom: usize,
+) -> Result<f64, DeseqError> {
+    let chi_squared = GammaDistribution::chi_squared(residual_degrees_of_freedom as f64).ok_or_else(|| {
+        DeseqError::InvalidDispersion {
+            reason: format!(
+                "failed to construct low-df chi-squared distribution: {residual_degrees_of_freedom} degrees of freedom"
+            ),
+        }
+    })?;
+    let nodes = normal_quadrature_nodes();
     let variance_grid = linspace(0.0, LOW_DF_VAR_MAX, LOW_DF_VAR_GRID_POINTS)?;
     let kl_divergences = variance_grid
         .iter()
-        .copied()
-        .map(|variance| {
-            let simulated = base_samples
-                .iter()
-                .copied()
-                .zip(normal_samples.iter().copied())
-                .map(|(base, normal)| low_df_simulated_residual(base, variance, normal))
-                .collect::<Result<Vec<_>, DeseqError>>()?
-                .into_iter()
-                .filter(|value| *value > LOW_DF_HIST_MIN && *value < LOW_DF_HIST_MAX)
-                .collect::<Vec<_>>();
-            let simulated_density = histogram_density(&simulated)?;
-            kl_divergence(&obs_density, &simulated_density)
+        .map(|&variance| {
+            let simulated = low_df_bin_density(
+                &chi_squared,
+                residual_degrees_of_freedom as f64,
+                variance,
+                &nodes,
+            )?;
+            kl_divergence(obs_density, &simulated)
         })
         .collect::<Result<Vec<_>, DeseqError>>()?;
     let fine_grid = linspace(0.0, LOW_DF_VAR_MAX, LOW_DF_FINE_GRID_POINTS)?;
-    local_linear_smoothed_argmin(&variance_grid, &kl_divergences, &fine_grid)
+    loess_interpolated_argmin(&variance_grid, &kl_divergences, &fine_grid)
 }
 
 pub(crate) fn record_prior_thresholds(
@@ -372,10 +398,10 @@ fn histogram_density(values: &[f64]) -> Result<Vec<f64>, DeseqError> {
         if !value.is_finite() || value <= LOW_DF_HIST_MIN || value >= LOW_DF_HIST_MAX {
             continue;
         }
-        let mut bin = ((value - LOW_DF_HIST_MIN) / LOW_DF_HIST_WIDTH).floor() as usize;
-        if bin >= bins {
-            bin = bins - 1;
-        }
+        // R's hist() counts right-closed bins (a, b].
+        let bin = (((value - LOW_DF_HIST_MIN) / LOW_DF_HIST_WIDTH).ceil() as usize)
+            .saturating_sub(1)
+            .min(bins - 1);
         counts[bin] += 1;
     }
     let total = counts.iter().sum::<usize>();
@@ -404,12 +430,14 @@ fn kl_divergence(observed: &[f64], simulated: &[f64]) -> Result<f64, DeseqError>
             simulated.len(),
         ));
     }
+    // DESeq2 draws the simulated residuals, so its smallest positive simulated
+    // density is one draw; the exact bin densities used here can be far
+    // smaller, so the constant comes from the observed bins and that floor.
     let small = observed
         .iter()
         .copied()
-        .chain(simulated.iter().copied())
         .filter(|value| *value > 0.0)
-        .fold(f64::INFINITY, f64::min);
+        .fold(LOW_DF_SAMPLED_DENSITY_FLOOR, f64::min);
     if !small.is_finite() {
         return Err(DeseqError::InvalidDispersion {
             reason: "low-df dispersion histograms have no positive bins".to_string(),
@@ -437,43 +465,6 @@ fn kl_divergence(observed: &[f64], simulated: &[f64]) -> Result<f64, DeseqError>
             checked::try_add(divergence, term).nonfinite_at("low-df dispersion KL sum", None)?;
     }
     Ok(divergence)
-}
-
-fn low_df_quasi_samples(
-    residual_degrees_of_freedom: usize,
-    n: usize,
-) -> Result<(Vec<f64>, Vec<f64>), DeseqError> {
-    let chi_squared = GammaDistribution::chi_squared(residual_degrees_of_freedom as f64)
-        .ok_or_else(|| DeseqError::InvalidDispersion {
-            reason: format!(
-                "failed to construct low-df chi-squared distribution: {residual_degrees_of_freedom} degrees of freedom"
-            ),
-        })?;
-    let log_df = (residual_degrees_of_freedom as f64).ln_p();
-    let mut base_samples = Vec::with_capacity(n);
-    let mut normal_samples = Vec::with_capacity(n);
-    for idx in 1..=n {
-        let u_chi = clamp_probability(halton(idx, 2));
-        let u_norm = clamp_probability(halton(idx, 3));
-        base_samples.push(chi_squared.inverse_cdf(u_chi).ln_p() - log_df);
-        normal_samples.push(standard_normal_inverse_cdf(u_norm));
-    }
-    Ok((base_samples, normal_samples))
-}
-
-fn halton(mut index: usize, base: usize) -> f64 {
-    let mut fraction = 1.0;
-    let mut result = 0.0;
-    while index > 0 {
-        fraction /= base as f64;
-        result += fraction * (index % base) as f64;
-        index /= base;
-    }
-    result
-}
-
-fn clamp_probability(value: f64) -> f64 {
-    value.clamp(1e-12, 1.0 - 1e-12)
 }
 
 fn linspace(start: f64, end: f64, len: usize) -> Result<Vec<f64>, DeseqError> {
@@ -513,130 +504,258 @@ fn linspace(start: f64, end: f64, len: usize) -> Result<Vec<f64>, DeseqError> {
         .collect()
 }
 
-fn local_linear_smoothed_argmin(x: &[f64], y: &[f64], fine_x: &[f64]) -> Result<f64, DeseqError> {
+/// Probability density of `log(chi^2_df / df) + sqrt(variance) * Z` in each
+/// histogram bin, conditional on falling inside the histogram range, divided
+/// by the bin width as R's `hist()` reports densities.
+fn low_df_bin_density(
+    chi_squared: &GammaDistribution,
+    df: f64,
+    variance: f64,
+    nodes: &[(f64, f64)],
+) -> Result<Vec<f64>, DeseqError> {
+    let bins = ((LOW_DF_HIST_MAX - LOW_DF_HIST_MIN) / LOW_DF_HIST_WIDTH).round() as usize;
+    let edges = (0..=bins)
+        .map(|k| LOW_DF_HIST_MIN + LOW_DF_HIST_WIDTH * k as f64)
+        .collect::<Vec<_>>();
+    // P(log(W / df) <= t) for W ~ chi^2_df.
+    let cdf = |t: f64| chi_squared.cdf(df * t.exp_p());
+    let mut mass = vec![0.0; bins];
+    if variance == 0.0 {
+        for (bin, value) in mass.iter_mut().enumerate() {
+            *value = cdf(edges[bin + 1]) - cdf(edges[bin]);
+        }
+    } else {
+        let scale = variance.sqrt();
+        let mut cumulative = vec![0.0; bins + 1];
+        for &(z, weight) in nodes {
+            for (edge, value) in edges.iter().zip(cumulative.iter_mut()) {
+                *value = cdf(edge - scale * z);
+            }
+            for (bin, value) in mass.iter_mut().enumerate() {
+                *value += weight * (cumulative[bin + 1] - cumulative[bin]);
+            }
+        }
+    }
+    let total = mass.iter().sum::<f64>();
+    if !total.is_finite() || total <= 0.0 {
+        return Err(DeseqError::InvalidDispersion {
+            reason: format!(
+                "low-df simulated residual distribution has no mass inside the histogram at variance {variance}"
+            ),
+        });
+    }
+    let denominator = total * LOW_DF_HIST_WIDTH;
+    mass.iter()
+        .map(|&value| {
+            let density = value.max(0.0) / denominator;
+            if density.is_finite() {
+                Ok(density)
+            } else {
+                Err(DeseqError::NonFiniteValue {
+                    context: "low-df simulated residual density".to_string(),
+                    index: None,
+                    value: density,
+                })
+            }
+        })
+        .collect()
+}
+
+/// Composite Gauss-Legendre nodes on `[-limit, limit]` with the standard
+/// normal density folded into the weights.
+fn normal_quadrature_nodes() -> Vec<(f64, f64)> {
+    let (abscissae, weights) = gauss_legendre_8();
+    let width = 2.0 * LOW_DF_NORMAL_LIMIT / LOW_DF_NORMAL_PANELS as f64;
+    let mut nodes = Vec::with_capacity(LOW_DF_NORMAL_PANELS * abscissae.len());
+    for panel in 0..LOW_DF_NORMAL_PANELS {
+        let centre = -LOW_DF_NORMAL_LIMIT + width * (panel as f64 + 0.5);
+        for (&a, &w) in abscissae.iter().zip(&weights) {
+            let z = centre + 0.5 * width * a;
+            nodes.push((z, 0.5 * width * w * standard_normal_pdf(z)));
+        }
+    }
+    nodes
+}
+
+/// Eight-point Gauss-Legendre nodes and weights on `[-1, 1]`, from Newton
+/// iteration on the Legendre polynomial.
+fn gauss_legendre_8() -> ([f64; 8], [f64; 8]) {
+    const N: usize = 8;
+    // Legendre polynomial P_N and its derivative at x.
+    let legendre = |x: f64| {
+        let (mut p0, mut p1) = (1.0, x);
+        for k in 2..=N {
+            let p2 = ((2 * k - 1) as f64 * x * p1 - (k - 1) as f64 * p0) / k as f64;
+            p0 = p1;
+            p1 = p2;
+        }
+        (p1, N as f64 * (x * p1 - p0) / (x * x - 1.0))
+    };
+    let mut nodes = [0.0; N];
+    let mut weights = [0.0; N];
+    for i in 0..N {
+        let mut x = (std::f64::consts::PI * (i as f64 + 0.75) / (N as f64 + 0.5)).cos();
+        for _ in 0..100 {
+            let (value, derivative) = legendre(x);
+            let step = value / derivative;
+            x -= step;
+            if step.abs() < 1e-16 {
+                break;
+            }
+        }
+        let (_, derivative) = legendre(x);
+        nodes[i] = x;
+        weights[i] = 2.0 / ((1.0 - x * x) * derivative * derivative);
+    }
+    (nodes, weights)
+}
+
+/// Argument of the minimum, over `fine_x`, of R's default `loess` fit of `y`
+/// on `x`: local quadratic fits with tricube weights over the `floor(n * span)`
+/// nearest points, computed at the vertices of a cell tree and joined by cubic
+/// Hermite interpolation (`surface = "interpolate"`). Ties keep the first point.
+fn loess_interpolated_argmin(x: &[f64], y: &[f64], fine_x: &[f64]) -> Result<f64, DeseqError> {
     if x.len() != y.len() {
         return Err(invalid_dimensions("low-df loess grid", x.len(), y.len()));
     }
-    if x.is_empty() || fine_x.is_empty() {
+    if x.len() < 3 || fine_x.is_empty() || x.windows(2).any(|pair| pair[0] >= pair[1]) {
         return Err(DeseqError::InvalidDimensions {
             context: "low-df loess grid".to_string(),
-            expected: 1,
-            actual: 0,
+            expected: 3,
+            actual: x.len(),
         });
     }
-    let span_points = ((x.len() as f64 * LOW_DF_LOESS_SPAN).ceil() as usize).clamp(2, x.len());
+    let vertices = loess_vertices(x);
+    let fits = vertices
+        .iter()
+        .map(|&vertex| loess_local_quadratic(x, y, vertex))
+        .collect::<Result<Vec<_>, DeseqError>>()?;
     let mut best_x = fine_x[0];
     let mut best_y = f64::INFINITY;
-    for target in fine_x.iter().copied() {
-        let mut distances = x
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(idx, value)| ((value - target).abs(), idx))
-            .collect::<Vec<_>>();
-        distances.sort_by(|left, right| left.0.total_cmp(&right.0));
-        let max_distance = distances[span_points - 1].0.max(f64::EPSILON);
-        let mut sw = 0.0;
-        let mut sx = 0.0;
-        let mut sy = 0.0;
-        let mut sxx = 0.0;
-        let mut sxy = 0.0;
-        for (_, idx) in distances.iter().copied().take(span_points) {
-            let distance = checked::try_sub(x[idx], target)
-                .nonfinite_at("low-df prior variance smoother distance", None)?
-                .abs();
-            let scaled = checked::try_div(distance, max_distance)
-                .nonfinite_at("low-df prior variance smoother scaled distance", None)?
-                .min(1.0);
-            let weight = tricube_weight(scaled)?;
-            sw = checked::try_add(sw, weight)
-                .nonfinite_at("low-df prior variance smoother weights", None)?;
-            sx = checked::try_add(
-                sx,
-                checked::try_mul(weight, x[idx])
-                    .nonfinite_at("low-df prior variance smoother x", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother x", None)?;
-            sy = checked::try_add(
-                sy,
-                checked::try_mul(weight, y[idx])
-                    .nonfinite_at("low-df prior variance smoother y", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother y", None)?;
-            let weighted_x = checked::try_mul(weight, x[idx])
-                .nonfinite_at("low-df prior variance smoother xx", None)?;
-            sxx = checked::try_add(
-                sxx,
-                checked::try_mul(weighted_x, x[idx])
-                    .nonfinite_at("low-df prior variance smoother xx", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother xx", None)?;
-            sxy = checked::try_add(
-                sxy,
-                checked::try_mul(weighted_x, y[idx])
-                    .nonfinite_at("low-df prior variance smoother xy", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother xy", None)?;
+    for &target in fine_x {
+        let cell = vertices
+            .partition_point(|&vertex| vertex <= target)
+            .saturating_sub(1)
+            .min(vertices.len() - 2);
+        let (a, b) = (vertices[cell], vertices[cell + 1]);
+        let ((fa, da), (fb, db)) = (fits[cell], fits[cell + 1]);
+        let h = b - a;
+        let s = (target - a) / h;
+        let predicted = (2.0 * s * s * s - 3.0 * s * s + 1.0) * fa
+            + (s * s * s - 2.0 * s * s + s) * h * da
+            + (-2.0 * s * s * s + 3.0 * s * s) * fb
+            + (s * s * s - s * s) * h * db;
+        if !predicted.is_finite() {
+            return Err(DeseqError::NonFiniteValue {
+                context: "low-df prior variance smoother prediction".to_string(),
+                index: None,
+                value: predicted,
+            });
         }
-        if sw <= 0.0 {
-            continue;
-        }
-        let denominator = checked::try_sub(
-            checked::try_mul(sw, sxx)
-                .nonfinite_at("low-df prior variance smoother denominator", None)?,
-            checked::try_mul(sx, sx)
-                .nonfinite_at("low-df prior variance smoother denominator", None)?,
-        )
-        .nonfinite_at("low-df prior variance smoother denominator", None)?;
-        let predicted = if denominator.abs() > f64::EPSILON {
-            let numerator = checked::try_sub(
-                checked::try_mul(sw, sxy)
-                    .nonfinite_at("low-df prior variance smoother slope", None)?,
-                checked::try_mul(sx, sy)
-                    .nonfinite_at("low-df prior variance smoother slope", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother slope", None)?;
-            let slope = checked::try_div(numerator, denominator)
-                .nonfinite_at("low-df prior variance smoother slope", None)?;
-            let intercept = checked::try_div(
-                checked::try_sub(
-                    sy,
-                    checked::try_mul(slope, sx)
-                        .nonfinite_at("low-df prior variance smoother intercept", None)?,
-                )
-                .nonfinite_at("low-df prior variance smoother intercept", None)?,
-                sw,
-            )
-            .nonfinite_at("low-df prior variance smoother intercept", None)?;
-            checked::try_add(
-                intercept,
-                checked::try_mul(slope, target)
-                    .nonfinite_at("low-df prior variance smoother prediction", None)?,
-            )
-            .nonfinite_at("low-df prior variance smoother prediction", None)?
-        } else {
-            checked::try_div(sy, sw).nonfinite_at("low-df prior variance smoother mean", None)?
-        };
         if predicted < best_y {
             best_y = predicted;
             best_x = target;
         }
     }
-    if !best_y.is_finite() {
-        return Err(DeseqError::InvalidDispersion {
-            reason: "low-df prior variance smoothing failed".to_string(),
-        });
-    }
     Ok(best_x)
 }
 
-fn low_df_simulated_residual(base: f64, variance: f64, normal: f64) -> Result<f64, DeseqError> {
-    Ok(checked::try_add(
-        base,
-        checked::try_mul(variance.sqrt(), normal)
-            .nonfinite_at("low-df simulated residual scale", None)?,
-    )
-    .nonfinite_at("low-df simulated residual", None)?)
+/// Vertices of the one-dimensional cell tree: the data range widened by the
+/// margin, split recursively at the `ceil(k / 2)`-th of the `k` points in
+/// `(lower, upper]` until a cell holds at most `n * span * cell` points.
+fn loess_vertices(x: &[f64]) -> Vec<f64> {
+    let limit = (x.len() as f64 * LOW_DF_LOESS_SPAN * LOW_DF_LOESS_CELL).floor() as usize;
+    let range = x[x.len() - 1] - x[0];
+    let lower = x[0] - LOW_DF_LOESS_MARGIN * range;
+    let upper = x[x.len() - 1] + LOW_DF_LOESS_MARGIN * range;
+    let mut vertices = vec![lower, upper];
+    let mut stack = vec![(lower, upper)];
+    while let Some((a, b)) = stack.pop() {
+        let inside = x
+            .iter()
+            .copied()
+            .filter(|&value| value > a && value <= b)
+            .collect::<Vec<_>>();
+        if inside.len() <= limit {
+            continue;
+        }
+        let cut = inside[inside.len().div_ceil(2) - 1];
+        vertices.push(cut);
+        stack.push((a, cut));
+        stack.push((cut, b));
+    }
+    vertices.sort_by(f64::total_cmp);
+    vertices.dedup();
+    vertices
+}
+
+/// Value and slope at `at` of the tricube-weighted quadratic least-squares fit
+/// over the `floor(n * span)` nearest points.
+fn loess_local_quadratic(x: &[f64], y: &[f64], at: f64) -> Result<(f64, f64), DeseqError> {
+    let neighbours = ((x.len() as f64 * LOW_DF_LOESS_SPAN).floor() as usize).clamp(3, x.len());
+    let mut distances = x
+        .iter()
+        .map(|&value| (value - at).abs())
+        .collect::<Vec<_>>();
+    distances.sort_by(f64::total_cmp);
+    let bandwidth = distances[neighbours - 1];
+    // Weighted normal equations for [1, u, u^2] with u = x - at.
+    let mut gram = [[0.0; 3]; 3];
+    let mut rhs = [0.0; 3];
+    for (&xi, &yi) in x.iter().zip(y) {
+        let u = xi - at;
+        let distance = u.abs();
+        if distance >= bandwidth {
+            continue;
+        }
+        let weight = tricube_weight(distance / bandwidth)?;
+        let basis = [1.0, u, u * u];
+        for row in 0..3 {
+            rhs[row] += weight * basis[row] * yi;
+            for column in 0..3 {
+                gram[row][column] += weight * basis[row] * basis[column];
+            }
+        }
+    }
+    let solution = solve_3x3(gram, rhs).ok_or_else(|| DeseqError::InvalidDispersion {
+        reason: "low-df prior variance smoother has a singular local fit".to_string(),
+    })?;
+    if solution.iter().all(|value| value.is_finite()) {
+        Ok((solution[0], solution[1]))
+    } else {
+        Err(DeseqError::NonFiniteValue {
+            context: "low-df prior variance smoother local fit".to_string(),
+            index: None,
+            value: solution[0],
+        })
+    }
+}
+
+/// Gaussian elimination with partial pivoting; `None` for a singular system.
+fn solve_3x3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
+    for column in 0..3 {
+        let pivot =
+            (column..3).max_by(|&i, &j| a[i][column].abs().total_cmp(&a[j][column].abs()))?;
+        if a[pivot][column] == 0.0 || !a[pivot][column].is_finite() {
+            return None;
+        }
+        a.swap(column, pivot);
+        b.swap(column, pivot);
+        for row in column + 1..3 {
+            let factor = a[row][column] / a[column][column];
+            let pivot_row = a[column];
+            for (value, pivot_value) in a[row].iter_mut().zip(pivot_row).skip(column) {
+                *value -= factor * pivot_value;
+            }
+            b[row] -= factor * b[column];
+        }
+    }
+    let mut x = [0.0; 3];
+    for row in (0..3).rev() {
+        let tail = (row + 1..3).map(|k| a[row][k] * x[k]).sum::<f64>();
+        x[row] = (b[row] - tail) / a[row][row];
+    }
+    Some(x)
 }
 
 fn tricube_weight(scaled: f64) -> Result<f64, DeseqError> {
@@ -655,43 +774,6 @@ fn tricube_weight(scaled: f64) -> Result<f64, DeseqError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn low_df_smoother_rejects_overflowed_weighted_accumulation() {
-        let err =
-            local_linear_smoothed_argmin(&[2e154, 2.000000000000001e154], &[1.0, 2.0], &[2e154])
-                .unwrap_err();
-
-        assert!(matches!(
-            err,
-            DeseqError::NonFiniteValue { context, .. }
-                if context == "low-df prior variance smoother xx"
-        ));
-    }
-
-    #[test]
-    fn low_df_smoother_rejects_overflowed_response_accumulation() {
-        let x = (0..20).map(|idx| idx as f64 * 0.1).collect::<Vec<_>>();
-        let y = vec![1e308; x.len()];
-        let err = local_linear_smoothed_argmin(&x, &y, &[0.0]).unwrap_err();
-
-        assert!(matches!(
-            err,
-            DeseqError::NonFiniteValue { context, .. }
-                if context == "low-df prior variance smoother y"
-        ));
-    }
-
-    #[test]
-    fn low_df_simulated_residual_rejects_overflowed_scale() {
-        let err = low_df_simulated_residual(0.0, f64::MAX, f64::MAX).unwrap_err();
-
-        assert!(matches!(
-            err,
-            DeseqError::NonFiniteValue { context, .. }
-                if context == "low-df simulated residual scale"
-        ));
-    }
 
     #[test]
     fn low_df_linspace_rejects_nonfinite_grid_arithmetic() {
@@ -729,6 +811,65 @@ mod tests {
             nonfinite_err,
             rcompat_numeric::Error::NonFiniteValue { context, .. } if context == "test low-df division"
         ));
+    }
+
+    #[test]
+    fn gauss_legendre_nodes_integrate_polynomials_exactly() {
+        let (nodes, weights) = gauss_legendre_8();
+        let integral = |power: i32| {
+            nodes
+                .iter()
+                .zip(&weights)
+                .map(|(x, w)| w * x.powi(power))
+                .sum::<f64>()
+        };
+        assert!((integral(0) - 2.0).abs() < 4.0 * f64::EPSILON);
+        assert!((integral(14) - 2.0 / 15.0).abs() < 4.0 * f64::EPSILON);
+        assert!(integral(15).abs() < 4.0 * f64::EPSILON);
+    }
+
+    #[test]
+    fn bin_density_is_a_density_on_the_histogram_range() {
+        let chi = GammaDistribution::chi_squared(2.0).unwrap();
+        let nodes = normal_quadrature_nodes();
+        for variance in [0.0, 0.04, 1.0, 8.0] {
+            let density = low_df_bin_density(&chi, 2.0, variance, &nodes).unwrap();
+            let total = density.iter().sum::<f64>() * LOW_DF_HIST_WIDTH;
+            assert!((total - 1.0).abs() < 1e-14, "{variance}: {total}");
+        }
+    }
+
+    #[test]
+    fn loess_reproduces_a_quadratic_exactly() {
+        let x = (0..200).map(|i| 8.0 * i as f64 / 199.0).collect::<Vec<_>>();
+        let y = x.iter().map(|v| (v - 3.1) * (v - 3.1)).collect::<Vec<_>>();
+        let fine = (0..1000)
+            .map(|i| 8.0 * i as f64 / 999.0)
+            .collect::<Vec<_>>();
+        let best = loess_interpolated_argmin(&x, &y, &fine).unwrap();
+        let expected = fine
+            .iter()
+            .copied()
+            .min_by(|a, b| (a - 3.1).abs().total_cmp(&(b - 3.1).abs()))
+            .unwrap();
+        assert_eq!(best, expected);
+    }
+
+    #[test]
+    fn loess_vertices_split_at_the_upper_half_point_of_each_cell() {
+        let x = (0..200).map(|i| i as f64).collect::<Vec<_>>();
+        let vertices = loess_vertices(&x);
+        // The first cut is the 100th of the 200 points; cells hold at most eight.
+        assert!(vertices.contains(&99.0));
+        assert!(vertices.contains(&49.0));
+        assert!(vertices.contains(&149.0));
+        assert!(
+            vertices.windows(2).all(|pair| x
+                .iter()
+                .filter(|&&v| v > pair[0] && v <= pair[1])
+                .count()
+                <= 8)
+        );
     }
 
     #[test]
