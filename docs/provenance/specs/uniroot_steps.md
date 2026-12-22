@@ -46,5 +46,6 @@ records every point `uniroot` evaluates for 98 functions: 38 prior-variance
 equations on simulated estimates, 30 cubics and 30 shifted exponentials, at
 random intervals ([observations](../observations/uniroot_steps_r462/)).
 The rule reproduces all 98 sequences point for point, and its root bit for
-bit. The 60 cubic and exponential sequences are replayed by the unit test in
-`crates/rcompat-shrinkage/src/shrinkage/heavy_tail/prior.rs`.
+bit. The 30 cubic sequences are replayed by the unit test in
+`crates/rcompat-shrinkage/src/shrinkage/heavy_tail/prior.rs`; the
+exponential ones depend on the platform's `exp` in the last bits.
