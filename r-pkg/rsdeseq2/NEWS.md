@@ -1,3 +1,13 @@
+# rsdeseq2 0.9.2
+
+* `DESeq()` is faster on data with outlier counts: after replacing them it
+  refits only the genes whose counts changed, for the Wald test and the
+  likelihood-ratio test. Results are bit-identical. Fits with normalization
+  factors, observation weights or `precision = "converged"` still refit every
+  gene.
+* `results()`, `resultsNames()` and `lfcShrink()` on a fitted `DESeqDataSet`
+  check the stored fit without copying it.
+
 # rsdeseq2 0.9.1
 
 * `results()` and `resultsList()` leave the p-value of a refitted gene missing

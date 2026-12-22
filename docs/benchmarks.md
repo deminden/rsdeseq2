@@ -1,5 +1,31 @@
 # Benchmark procedure
 
+## 0.9.2: the R package against DESeq2
+
+The rsdeseq2 0.9.2 R package against DESeq2 1.54.2, inside R 4.6.2, on the
+machine and eleven GTEx contrasts of the
+[0.9.0 comparison](#090-comparison-with-deseq2) below, at default settings.
+Each measurement is a fresh R process that builds a `DESeqDataSet` and times
+`DESeq()` and `results()` together; loading packages and reading files is not
+timed. Three pairs per contrast ran one process at a time, in alternating
+order, with one fitting worker and one BLAS thread. A pair was discarded and
+repeated when other programs together used more than two and a half cores.
+Totals sum the per-contrast medians. One rsdeseq2 run of `sex_female_vs_male`
+took 4.9 s against 2.9 s for the other two; it is kept in the raw timings, and
+the median leaves it out.
+
+| | rsdeseq2 | DESeq2 | DESeq2 / rsdeseq2 |
+| --- | ---: | ---: | ---: |
+| Total time | 38.8 s | 161.1 s | 4.2× |
+| Peak memory of the R process | 1,116 MiB | 1,792 MiB | 1.6× |
+
+Peak memory includes R itself, the loaded packages and reading the count
+table, which are the same for both tools. In every pair both tools had the
+same missing values and the same genes below adjusted p-values of 0.05 and
+0.1; the script fails otherwise.
+[Raw timings](data/benchmark_r_0.9.2_deseq2_1.54.2_timings.tsv) ·
+[Script](../scripts/benchmarks/benchmark_gtex_r_package.py)
+
 ## 0.9.1 comparison with DESeq2
 
 The rsdeseq2 0.9.1 command line, built with Cargo's release profile by Rust
@@ -19,8 +45,8 @@ per-contrast medians; peak memory is the largest per-process resident set.
 With four workers, rsdeseq2 took 11.6 s at default settings (peak 216 MiB)
 and 11.1 s with masking, replacement and filtering off (peak 178 MiB). DESeq2
 was not run with more workers. The default times are for writing the result
-table alone; runs with extra diagnostic outputs, the R package and the Rust
-library refit all genes and take longer.
+table alone; runs with extra diagnostic outputs refit all genes and take
+longer. 0.9.2 writes the same Wald tables with the same code path.
 [Raw timings](data/benchmark_0.9.1_deseq2_1.54.2_timings.tsv)
 
 ## 0.9.1: refitting only affected genes
@@ -37,9 +63,9 @@ byte-identical.
 | 1 | 65.9 s, 66.8 s | 31.6 s, 31.7 s | 415 MiB | 213 MiB |
 | 4 | 22.5 s, 23.1 s | 11.6 s, 11.7 s | 420 MiB | 216 MiB |
 
-The saving applies to the command line without extra diagnostic outputs. The
-R package and the Rust library keep the complete refit, because later queries
-use it. For all eleven contrasts 0.9.1 writes the same bytes as 0.9.0: the
+The saving applies to the command line without extra diagnostic outputs. In
+0.9.1 the R package and `rsdeseq2 lrt` kept the complete refit; 0.9.2 extends
+the saving to both. For all eleven contrasts 0.9.1 writes the same bytes as 0.9.0: the
 result table at default settings, and the result and diagnostic tables with
 masking, replacement and filtering off.
 [Totals](data/selected_refit_paired_totals.tsv)

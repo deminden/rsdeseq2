@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/'docs/data'
 TIMINGS = DATA/'benchmark_0.9.1_deseq2_1.54.2_timings.tsv'
+R_TIMINGS = DATA/'benchmark_r_0.9.2_deseq2_1.54.2_timings.tsv'
 AGREEMENT = DATA/'defaults_agreement_0.9.0_deseq2_1.54.2.tsv'
 PRECISION = DATA/'precision_1.54.0_compatible.tsv'
 ENVELOPE = DATA/'gtex_reorder_envelope_deseq2_1.54.2.tsv'
@@ -32,7 +33,7 @@ LOW_DF = ROOT/'crates/rsdeseq2/tests/data/low_df_prior_variance.tsv'
 
 # Numbers that are facts about the software or the data rather than results.
 FIXED = {
-    '0.9.0', '0.9.1', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
+    '0.9.0', '0.9.1', '0.9.2', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
     '0.05', '0.1', '0.01',  # cutoffs
     '7', '56,200', '3,745', '61', '50',  # replication minimum, panel sizes, replaced genes
     '1', '4',  # worker counts
@@ -79,6 +80,25 @@ def timing_figures():
         rss_deseq2 = peaks[(settings, '1', 'DESeq2')]
         figures[f'memory ratio, {settings}'] = (f'{rss_deseq2 / rss_rust:.1f}×', None)
     return {name: text for name, (text, _) in figures.items()}
+
+
+def r_timing_figures():
+    seconds = defaultdict(lambda: defaultdict(list))
+    peak = defaultdict(float)
+    for row in read(R_TIMINGS):
+        seconds[row['tool']][row['contrast']].append(float(row['elapsed_s']))
+        peak[row['tool']] = max(peak[row['tool']], float(row['peak_rss_mib']))
+    total = {}
+    figures = {}
+    for tool, by_contrast in seconds.items():
+        if len(by_contrast) != 11 or any(len(values) != 3 for values in by_contrast.values()):
+            raise ValueError(f'R timings, {tool}: expected three runs of eleven contrasts')
+        total[tool] = sum(map(statistics.median, by_contrast.values()))
+        figures[f'R time, {tool}'] = f'{total[tool]:.1f} s'
+        figures[f'R peak memory, {tool}'] = f'{peak[tool]:,.0f} MiB'
+    figures['R speed ratio'] = f"{total['DESeq2'] / total['rsdeseq2']:.1f}×"
+    figures['R memory ratio'] = f"{peak['DESeq2'] / peak['rsdeseq2']:.1f}×"
+    return figures
 
 
 def agreement_figures():
@@ -192,7 +212,7 @@ def airway_figures():
 
 
 def figures():
-    return {**timing_figures(), **agreement_figures(), **precision_figures(), **envelope_figures(),
+    return {**timing_figures(), **r_timing_figures(), **agreement_figures(), **precision_figures(), **envelope_figures(),
             **airway_figures()}
 
 
@@ -237,6 +257,8 @@ REQUIRED = (
     'peak memory, validated rsdeseq2 1 worker', 'peak memory, validated DESeq2 1 worker',
     'peak memory, defaults rsdeseq2 4 worker', 'peak memory, validated rsdeseq2 4 worker',
     'peak memory, defaults rsdeseq2 1 worker', 'peak memory, defaults DESeq2 1 worker',
+    'R time, rsdeseq2', 'R time, DESeq2', 'R speed ratio',
+    'R peak memory, rsdeseq2', 'R peak memory, DESeq2', 'R memory ratio',
     'full contrasts, largest padj difference',
     'full contrasts with the same significant genes at both cutoffs',
     'full contrasts, missing-value mismatches',

@@ -2,7 +2,7 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
-## Unreleased
+## 0.9.2
 
 - R: `DESeq()` refits only the genes whose counts outlier replacement changed,
   for the Wald test and the likelihood-ratio test. Every value of the fitted

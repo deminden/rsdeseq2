@@ -7,6 +7,16 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.9.2 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.9.1's |
+| Selected against complete refit | Every field of the fit, the results and the replacement plan identical, for the Wald test and the likelihood-ratio test, three trend types and 0 to 7 refitted genes |
+| R package on a GTEx contrast | Fit object, `results()` and dataset columns identical to 0.9.1's, for a matrix and a `DESeqDataSet`; the fit object also for the likelihood-ratio test |
+| Command line on eleven GTEx contrasts | Wald and likelihood-ratio tables at default settings byte-identical to 0.9.1's |
+| R package against DESeq2 on eleven GTEx contrasts, default settings | Same missing values and same genes below adjusted p-values of 0.05 and 0.1 in every contrast |
+
 ### 0.9.1 validation
 
 | Check | Result |
@@ -152,7 +162,7 @@ Use the pinned environment and its restored dependencies. From the repository ro
 mkdir -p results/checks/r
 scripts/release/build_r_source.sh results/checks/r
 (cd results/checks/r && \
-  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.1.tar.gz)
+  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.2.tar.gz)
 cargo build --release --locked -p rsdeseq2 --example evaluate_r_interface
 Rscript --vanilla scripts/validation/check_rust_r_identity.R \
   target/release/examples/evaluate_r_interface results/checks/r/rsdeseq2.Rcheck \

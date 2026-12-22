@@ -1,6 +1,6 @@
 # Documentation
 
-These guides describe the workflows and validation of rsdeseq2 0.9.1.
+These guides describe the workflows and validation of rsdeseq2 0.9.2.
 
 | Task | Guide |
 | --- | --- |
@@ -14,7 +14,7 @@ These guides describe the workflows and validation of rsdeseq2 0.9.1.
 | Reproduce data and independent references | [Reproducibility](reproducibility.md) |
 | Run tests or review validation | [Testing and parity](testing-parity.md) |
 | Find implementation and validation references | [Project overview](current-state.md) |
-| Change or package the code | [Development](development.md), [release procedure](release.md), [0.9.1 notes](releases/0.9.1.md) |
+| Change or package the code | [Development](development.md), [release procedure](release.md), [0.9.2 notes](releases/0.9.2.md) |
 
 `data/` contains the raw evidence used by these guides and active validation
 tools. Operational R environment locks live in [`config/r-reference/`](../config/r-reference/).
