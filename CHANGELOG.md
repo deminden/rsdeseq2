@@ -18,6 +18,10 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - The CLI and the library reject Wald test and independent-filtering options
   that supplied beta-prior fits do not use, before fitting or touching output
   files. Before, they were ignored.
+- `rsdeseq2 wald` refits only the genes whose counts outlier replacement
+  changed when it writes the result table alone, releases intermediate
+  matrices sooner and reuses gamma terms of repeated small counts. Results
+  are bit-identical.
 
 ## 0.9.0
 

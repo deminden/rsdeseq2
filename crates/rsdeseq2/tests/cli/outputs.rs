@@ -245,3 +245,68 @@ fn cli_lrt_writes_result_and_cooks_sidecars() {
         "fit\tnonfinite_covariance_rows\noriginal\t0\n"
     );
 }
+
+#[test]
+fn wald_table_matches_full_refit_and_diagnostics_keep_all_genes() {
+    let dir = temp_dir("wald-selected-refit");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/gtex_v8_real_wald");
+    let counts = fixture.join("compact/counts.tsv");
+    let design = fixture.join("design_matrix.tsv");
+    let table = dir.join("table.tsv");
+    let complete = dir.join("full.tsv");
+    let refit = dir.join("refit.tsv");
+    let metadata = dir.join("metadata.tsv");
+    let args = [
+        "wald",
+        "--counts",
+        counts.to_str().unwrap(),
+        "--design",
+        design.to_str().unwrap(),
+        "--output",
+    ];
+    run_cli(&[&args[..], &[table.to_str().unwrap()]].concat());
+    run_cli(
+        &[
+            &args[..],
+            &[
+                complete.to_str().unwrap(),
+                "--refit-beta-output",
+                refit.to_str().unwrap(),
+                "--cooks-replacement-metadata-output",
+                metadata.to_str().unwrap(),
+            ],
+        ]
+        .concat(),
+    );
+    assert_tsv_contains(&metadata, "nRefitRows\t10\n");
+    assert_eq!(fs::read_to_string(refit).unwrap().lines().count(), 513);
+    assert!(fs::read(table).unwrap() == fs::read(complete).unwrap());
+}
+
+#[test]
+fn wald_table_run_reports_the_same_diagnostics_as_a_full_run() {
+    let dir = temp_dir("wald-table-diagnostics");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/gtex_v8_real_wald");
+    let run = |extra: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_rsdeseq2"))
+            .args(["wald", "--warn-outliers-fraction", "0"])
+            .arg("--counts")
+            .arg(fixture.join("compact/counts.tsv"))
+            .arg("--design")
+            .arg(fixture.join("design_matrix.tsv"))
+            .arg("--output")
+            .arg(dir.join("results.tsv"))
+            .args(extra)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let table = run(&[]);
+    let refit = dir.join("refit.tsv");
+    let complete = run(&["--refit-beta-output", refit.to_str().unwrap()]);
+    assert!(
+        table.contains("genes with non-zero counts have a sample with a large Cook's distance")
+    );
+    assert_eq!(table, complete);
+}

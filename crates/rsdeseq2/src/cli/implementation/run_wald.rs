@@ -11,7 +11,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         contrast,
         test,
         filtering,
-        outputs,
+        mut outputs,
         mode,
     } = args;
     let counts = read_count_matrix_tsv(counts)?;
@@ -51,7 +51,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
             None,
             (target, contrast),
             (min_replicates, warn_outliers_fraction),
-            mode,
+            (mode, outputs.table_only()),
         )?
     };
     write_cli_analysis_outputs(outputs, &counts, &analysis)

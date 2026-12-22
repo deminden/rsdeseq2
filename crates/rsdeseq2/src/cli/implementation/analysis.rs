@@ -67,7 +67,7 @@ pub(super) fn run_cli_model(
     reduced_design: Option<&crate::design::DesignMatrix>,
     (target, contrast): (ResultTargetArgs, ContrastArgs),
     (min_replicates, warn_outliers_fraction): (Option<usize>, f64),
-    mode: AnalysisModeArgs,
+    (mode, table_only): (AnalysisModeArgs, bool),
 ) -> Result<CliAnalysisOutput, DeseqError> {
     let factor_contrast = contrast.has_factor();
     let ResultTargetArgs {
@@ -171,8 +171,26 @@ pub(super) fn run_cli_model(
     if let Some(options) = &replacement {
         request = request.cooks_replacement(options);
     }
-    let output = builder.run(&request)?;
+    let table_only =
+        table_only && replacement.is_some() && reduced_design.is_none() && !mode.log_probabilities;
+    let output = if table_only {
+        builder.run_wald_table(&request)?
+    } else {
+        builder.run(&request)?
+    };
     report_fit_diagnostics(counts, design, &output, warn_outliers_fraction)?;
+    if table_only {
+        let RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) = output else {
+            return Err(invariant("Wald table run should return Wald results"));
+        };
+        return Ok(CliAnalysisOutput {
+            results: output.results,
+            fit: None,
+            refit: None,
+            cooks: None,
+            refit_plan: None,
+        });
+    }
     match (output, reduced_design.is_some()) {
         (RunOutput::Results { fit, results }, _) => Ok(cli_fit_output((fit, results))),
         (RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)), false) => {

@@ -93,6 +93,17 @@ impl DeseqBuilder {
         })
     }
 
+    /// Run a Wald analysis for its result table alone. Replacement refits only
+    /// the genes that need it, so the output has no replacement fit; the
+    /// original fit and the final results equal those of `run`.
+    #[cfg(feature = "cli")]
+    pub(crate) fn run_wald_table(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
+        self.run(&Analysis {
+            table_only: !analysis.log_probabilities,
+            ..*analysis
+        })
+    }
+
     fn run_validated(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
         let counts = analysis.counts;
         match analysis.design {
@@ -274,7 +285,9 @@ impl DeseqBuilder {
             },
         };
         match replacement {
-            Some(options) => builder.fit_replacement(data, column, dispersions, options),
+            Some(options) => {
+                builder.fit_replacement(data, column, dispersions, options, analysis.table_only)
+            }
             None => results(builder.fit_results(data, column, dispersions)),
         }
     }

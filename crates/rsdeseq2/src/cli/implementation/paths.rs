@@ -144,6 +144,12 @@ impl BetaPriorArgs {
 }
 
 impl DiagnosticOutputArgs {
+    pub(super) fn table_only(&mut self) -> bool {
+        // The primary table is mandatory. Reuse the staging inventory so
+        // additional sidecars opt into the complete fit automatically.
+        self.output_paths_mut().len() == 1
+    }
+
     fn output_paths_mut(&mut self) -> Vec<&mut PathBuf> {
         [
             self.result_column_metadata_output.as_mut(),

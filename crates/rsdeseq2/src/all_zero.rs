@@ -15,21 +15,21 @@ pub(crate) fn nonzero_gene_indices(all_zero: &[bool]) -> Vec<usize> {
 
 /// Expand a compact row matrix into full gene order, filling all-zero rows with `NaN`.
 pub(crate) fn expand_matrix_with_nan_rows(
-    matrix: &RowMajorMatrix<f64>,
+    matrix: RowMajorMatrix<f64>,
     all_zero: &[bool],
 ) -> Result<RowMajorMatrix<f64>, DeseqError> {
     let n_cols = matrix.n_cols();
     let mut values = try_alloc_matrix(all_zero.len(), n_cols, "expanded nonzero rows")?;
-    values.resize(all_zero.len() * n_cols, f64::NAN);
+    // Consume each compact matrix before expanding the next one. The single
+    // checked reservation covers every row, including the missing ones.
     let mut compact_row = 0_usize;
-    for (row, is_zero) in all_zero.iter().copied().enumerate() {
+    for &is_zero in all_zero {
         if is_zero {
-            continue;
+            values.resize(values.len() + n_cols, f64::NAN);
+        } else {
+            values.extend_from_slice(matrix.row(compact_row)?);
+            compact_row += 1;
         }
-        let src = matrix.row(compact_row)?;
-        let start = row * n_cols;
-        values[start..start + n_cols].copy_from_slice(src);
-        compact_row += 1;
     }
     if compact_row != matrix.n_rows() {
         return Err(invalid_dimensions(
@@ -134,12 +134,39 @@ mod tests {
     #[test]
     fn expand_matrix_restores_full_gene_order_with_nan_rows() {
         let compact = RowMajorMatrix::from_row_major(2, 2, vec![1.0, 2.0, 3.0, 4.0]).unwrap();
-        let expanded = expand_matrix_with_nan_rows(&compact, &[true, false, true, false]).unwrap();
+        let expanded = expand_matrix_with_nan_rows(compact, &[true, false, true, false]).unwrap();
 
         assert!(expanded.row(0).unwrap()[0].is_nan());
         assert_eq!(expanded.row(1).unwrap(), &[1.0, 2.0]);
         assert!(expanded.row(2).unwrap()[1].is_nan());
         assert_eq!(expanded.row(3).unwrap(), &[3.0, 4.0]);
+    }
+
+    #[test]
+    fn expansion_preserves_raw_bits_across_consecutive_missing_rows() {
+        let values = [-0.0, f64::from_bits(0x7ff8_0000_0000_0042), 3.0, -4.0];
+        let compact = RowMajorMatrix::from_row_major(2, 2, values.to_vec()).unwrap();
+        let zero = [false, true, true, false, true];
+        let expanded = expand_matrix_with_nan_rows(compact, &zero).unwrap();
+        let mut source = values.into_iter();
+        for (i, missing) in zero.into_iter().enumerate() {
+            for value in expanded.row(i).unwrap() {
+                let expected = if missing {
+                    f64::NAN
+                } else {
+                    source.next().unwrap()
+                };
+                assert_eq!(value.to_bits(), expected.to_bits());
+            }
+        }
+        assert!(source.next().is_none());
+    }
+
+    #[test]
+    fn expansion_rejects_mismatched_compact_row_counts() {
+        let matrix = || RowMajorMatrix::from_row_major(1, 2, vec![4.0, 0.0]).unwrap();
+        assert!(expand_matrix_with_nan_rows(matrix(), &[false, true, false]).is_err());
+        assert!(expand_matrix_with_nan_rows(matrix(), &[true, true]).is_err());
     }
 
     #[test]
