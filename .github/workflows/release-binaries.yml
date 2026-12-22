@@ -108,9 +108,12 @@ jobs:
         run: cargo build -p rsdeseq2 --release --locked --target ${{ matrix.target }}
 
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
-        if: matrix.asset_suffix == 'windows-x86_64' || matrix.asset_suffix == 'macos-x86_64'
+        if: matrix.asset_suffix == 'windows-x86_64'
         with:
           r-version: '4.6.2'
+      - name: Install R on Intel macOS
+        if: matrix.asset_suffix == 'macos-x86_64'
+        run: scripts/release/install_r_macos_x86_64.sh
       - name: Generate independent platform uniform CDFs
         if: matrix.asset_suffix == 'windows-x86_64' || matrix.asset_suffix == 'macos-x86_64'
         shell: bash
