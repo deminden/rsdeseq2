@@ -31,6 +31,10 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   across simulation seeds. Before, such designs could differ from DESeq2 by
   far more (on `airway` with `~ cell + dex`, the dispersions by up to 2.8).
   Designs with four or more residual degrees of freedom do not change.
+- apeglm shrinkage adapts its prior scale with the same root search steps as
+  apeglm, so the prior equals apeglm's bit for bit. 0.8.0 stopped elsewhere
+  inside the search tolerance, and on `airway` its shrunken fold changes
+  differed from DESeq2's by up to 4.4e-3 on 535 genes.
 - The reference version is DESeq2 1.54.2. Its results equal 1.54.0's on
   every reference, so no numerical result changes.
 - R: `DESeq(warnOutliersFraction = 0.01)` warns, with class
