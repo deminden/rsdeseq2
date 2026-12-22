@@ -9,8 +9,8 @@ use std::borrow::Cow;
 use super::super::{
     Analysis, ContrastSpec, CooksReplacementTestOutput, DeseqBuilder, DeseqError, DeseqFit,
     DeseqResults, DesignInput, DesignMatrix, DispersionRequest, FactorLevelContrast, FitType,
-    MeanModel, Replacement, ResultColumn, ResultsContrast, RunOutput, Stage, TestRequest,
-    default_results_coefficient, factor_level_contrast_from_model_frame,
+    MeanModel, MergedRun, Replacement, ResultColumn, ResultsContrast, RunOutput, Stage,
+    TestRequest, default_results_coefficient, factor_level_contrast_from_model_frame,
     factor_level_contrast_from_sample_levels, resolve_coefficient_index,
 };
 use super::fit::{ResultDispersions, TestData};
@@ -93,13 +93,73 @@ impl DeseqBuilder {
         })
     }
 
-    /// Run a Wald analysis for its result table alone. Replacement refits only
-    /// the genes that need it, so the output has no replacement fit; the
-    /// original fit and the final results equal those of `run`.
-    #[cfg(feature = "cli")]
-    pub(crate) fn run_wald_table(&self, analysis: &Analysis<'_>) -> Result<RunOutput, DeseqError> {
+    /// Run an analysis and return only its final state: the fit merged with
+    /// the outlier-replacement refit, the results and the replacement plan.
+    ///
+    /// The values equal those of [`run`](Self::run) followed by
+    /// [`into_merged_fit`](crate::core::CooksReplacementTestOutput::into_merged_fit),
+    /// bit for bit, but only the genes that replacement changed are refitted,
+    /// which about halves the time when few genes have outliers. All genes are
+    /// refitted when a refitted gene could depend on the others or needs
+    /// row-aligned input: with normalization factors, observation weights,
+    /// control genes, formula sample factors, t tests, supplied dispersions,
+    /// Converged precision or log probabilities.
+    ///
+    /// ```
+    /// use rsdeseq2::matrix::CountMatrix;
+    /// use rsdeseq2::prelude::{Analysis, DeseqBuilder, DesignMatrix};
+    /// # fn main() -> Result<(), rsdeseq2::DeseqError> {
+    /// let counts = CountMatrix::from_row_major_u32(
+    ///     4,
+    ///     6,
+    ///     vec![
+    ///         10, 12, 9, 30, 28, 33, 50, 48, 52, 25, 27, 24, //
+    ///         80, 85, 79, 81, 77, 90, 15, 14, 18, 16, 13, 17,
+    ///     ],
+    /// )?;
+    /// let design = DesignMatrix::from_row_major(
+    ///     6,
+    ///     2,
+    ///     vec![1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    ///     None,
+    /// )?;
+    /// let analysis = Analysis::new(&counts, &design).fixed_dispersion(&[0.1; 4]);
+    /// let run = DeseqBuilder::new().run_merged(&analysis)?;
+    /// assert_eq!(run.results.unwrap().rows.len(), 4);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn run_merged(&self, analysis: &Analysis<'_>) -> Result<MergedRun, DeseqError> {
+        let output = self.run_selected_refit(analysis)?;
+        if let RunOutput::Replacement(output) = output {
+            let (fit, results, plan) = output.into_merged_fit()?;
+            return Ok(MergedRun {
+                fit,
+                results: Some(results),
+                replacement: Some(plan),
+            });
+        }
+        let replacement = match &output {
+            RunOutput::BetaPrior(output) => output.refit_plan.clone(),
+            _ => None,
+        };
+        let (fit, results) = output.into_fit_and_results()?;
+        Ok(MergedRun {
+            fit,
+            results,
+            replacement,
+        })
+    }
+
+    /// Run with a refit that may hold only the selected genes. The original
+    /// fit and the final results equal those of `run`; callers must not expose
+    /// the refit.
+    pub(crate) fn run_selected_refit(
+        &self,
+        analysis: &Analysis<'_>,
+    ) -> Result<RunOutput, DeseqError> {
         self.run(&Analysis {
-            table_only: !analysis.log_probabilities,
+            selected_refit: !analysis.log_probabilities,
             ..*analysis
         })
     }
@@ -286,7 +346,7 @@ impl DeseqBuilder {
         };
         match replacement {
             Some(options) => {
-                builder.fit_replacement(data, column, dispersions, options, analysis.table_only)
+                builder.fit_replacement(data, column, dispersions, options, analysis.selected_refit)
             }
             None => results(builder.fit_results(data, column, dispersions)),
         }

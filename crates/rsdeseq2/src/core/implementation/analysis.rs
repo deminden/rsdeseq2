@@ -251,9 +251,10 @@ pub struct Analysis<'a> {
     /// test and estimated dispersions.
     pub beta_prior: bool,
     pub(crate) supplied_beta_prior: Option<SuppliedBetaPrior<'a>>,
-    // Only run_wald_table may discard the replacement fit. Public analyses
-    // retain it for diagnostics, merged fit requests and later queries.
-    pub(super) table_only: bool,
+    // Refit only the genes that replacement changed when the inputs allow it.
+    // The refit then holds those genes alone and has no result table, so only
+    // `run_merged` and `run_wald_table`, which never expose it, set this.
+    pub(super) selected_refit: bool,
 }
 
 impl<'a> Analysis<'a> {
@@ -315,7 +316,7 @@ impl<'a> Analysis<'a> {
             fit_type: None,
             beta_prior: false,
             supplied_beta_prior: None,
-            table_only: false,
+            selected_refit: false,
         }
     }
 
@@ -534,4 +535,19 @@ impl RunOutput {
             }
         }
     }
+}
+
+/// The final state of a run: one fit holding every gene, the result table and
+/// the outlier-replacement plan. Returned by
+/// [`DeseqBuilder::run_merged`](crate::core::DeseqBuilder::run_merged).
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct MergedRun {
+    /// The fit, with the rows of refitted genes replaced. Cook's distances are
+    /// those of the original counts, as in DESeq2.
+    pub fit: DeseqFit,
+    /// The final result rows; `None` when the request stops before testing.
+    pub results: Option<DeseqResults>,
+    /// The replacement plan; `None` for runs without outlier replacement.
+    pub replacement: Option<CooksRefitPlan>,
 }

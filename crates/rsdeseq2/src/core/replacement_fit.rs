@@ -6,22 +6,55 @@ use crate::{
     cooks::CooksRefitPlan, errors::DeseqError, matrix::RowMajorMatrix, results::DeseqResults,
 };
 
+/// Which rows of a refit replace which rows of the original fit.
+#[derive(Clone, Copy)]
+struct RefitRows<'a> {
+    /// Genes of the original fit to replace.
+    genes: &'a [usize],
+    /// Rows of a refit that holds only selected genes, `genes` first and in
+    /// this order. `None` when the refit holds every gene.
+    selected: Option<usize>,
+}
+
+impl RefitRows<'_> {
+    fn is_empty(self) -> bool {
+        self.genes.is_empty()
+    }
+
+    fn fits(self, original: usize, refit: usize) -> bool {
+        let aligned = match self.selected {
+            Some(rows) => refit == rows && self.genes.len() <= rows,
+            None => refit == original,
+        };
+        aligned && self.genes.iter().all(|&gene| gene < original)
+    }
+
+    /// `(gene in the original fit, row in the refit)` pairs.
+    fn pairs(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let selected = self.selected.is_some();
+        self.genes
+            .iter()
+            .enumerate()
+            .map(move |(row, &gene)| (gene, if selected { row } else { gene }))
+    }
+}
+
 fn merge_vec<T: Clone>(
     original: &mut [T],
     refit: &[T],
-    rows: &[usize],
+    rows: RefitRows<'_>,
     field: &str,
 ) -> Result<(), DeseqError> {
     if rows.is_empty() {
         return Ok(());
     }
-    if original.len() != refit.len() || rows.iter().any(|&row| row >= original.len()) {
+    if !rows.fits(original.len(), refit.len()) {
         return Err(invalid_options(format!(
             "replacement refit {field} dimensions do not match"
         )));
     }
-    for &row in rows {
-        original[row] = refit[row].clone();
+    for (gene, row) in rows.pairs() {
+        original[gene] = refit[row].clone();
     }
     Ok(())
 }
@@ -29,7 +62,7 @@ fn merge_vec<T: Clone>(
 fn merge_optional_vec<T: Clone>(
     original: &mut Option<Vec<T>>,
     refit: &Option<Vec<T>>,
-    rows: &[usize],
+    rows: RefitRows<'_>,
     field: &str,
 ) -> Result<(), DeseqError> {
     if rows.is_empty() {
@@ -50,7 +83,7 @@ fn merge_optional_vec<T: Clone>(
 fn merge_option_matrix(
     original: &mut Option<RowMajorMatrix<f64>>,
     refit: &Option<RowMajorMatrix<f64>>,
-    rows: &[usize],
+    rows: RefitRows<'_>,
     field: &str,
 ) -> Result<(), DeseqError> {
     if rows.is_empty() {
@@ -65,10 +98,7 @@ fn merge_option_matrix(
     let source = refit
         .as_ref()
         .ok_or_else(|| invalid_options(format!("replacement refit is missing {field}")))?;
-    if target.n_rows() != source.n_rows()
-        || target.n_cols() != source.n_cols()
-        || rows.iter().any(|&row| row >= target.n_rows())
-    {
+    if target.n_cols() != source.n_cols() || !rows.fits(target.n_rows(), source.n_rows()) {
         return Err(invalid_options(format!(
             "replacement refit {field} dimensions do not match"
         )));
@@ -79,9 +109,9 @@ fn merge_option_matrix(
         .take()
         .ok_or_else(|| invalid_options(format!("original fit is missing {field}")))?;
     let mut values = owned.into_values();
-    for &row in rows {
-        let start = row * n_cols;
-        values[start..start + n_cols].copy_from_slice(&source.as_slice()[start..start + n_cols]);
+    for (gene, row) in rows.pairs() {
+        let (to, from) = (gene * n_cols, row * n_cols);
+        values[to..to + n_cols].copy_from_slice(&source.as_slice()[from..from + n_cols]);
     }
     *original = Some(RowMajorMatrix::from_row_major(n_rows, n_cols, values)?);
     Ok(())
@@ -90,7 +120,7 @@ fn merge_option_matrix(
 fn merge_refit_fit_rows(
     original: &mut DeseqFit,
     refit: &DeseqFit,
-    rows: &[usize],
+    rows: RefitRows<'_>,
 ) -> Result<(), DeseqError> {
     macro_rules! merge_required_vec {
         ($field:ident) => {
@@ -224,7 +254,13 @@ pub(super) fn merge_replacement_fit(
         if fit.design != refit.design || fit.reduced_design != refit.reduced_design {
             return Err(invalid_options("replacement refit designs do not match"));
         }
-        merge_refit_fit_rows(&mut fit, refit, &plan.refit_rows)?;
+        // `DeseqBuilder::run_merged` refits the selected genes alone.
+        let refitted = refit.base_mean.len();
+        let rows = RefitRows {
+            genes: &plan.refit_rows,
+            selected: (refitted != fit.base_mean.len()).then_some(refitted),
+        };
+        merge_refit_fit_rows(&mut fit, refit, rows)?;
     } else if plan.has_replaceable_samples() && !plan.refit_rows.is_empty() {
         return Err(missing_prerequisite(
             ErrorKind::Options,

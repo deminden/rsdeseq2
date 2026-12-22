@@ -141,12 +141,14 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
         } else {
             request.replacement(Replacement::Off)
         };
-        let output = builder.run(&request).map_err(|error| error.to_string())?;
+        let output = builder
+            .run_merged(&request)
+            .map_err(|error| error.to_string())?;
         // DESeq2 1.54.2 counts outlier rows on the fit to the original counts.
         let outliers = rsdeseq2::cooks::outlier_rows(
             &counts,
             output
-                .original_fit()
+                .fit
                 .cooks
                 .as_ref()
                 .ok_or("the fit returned no Cook's distances")?,
@@ -161,15 +163,8 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
             output_slice(many_outliers_output, 1, "many outliers")?[0]
                 .write(u8::from(outliers.exceeds(warn_outliers_fraction)));
         }
-        let (fit, results, replacement) = match output {
-            RunOutput::Results { fit, results } => (fit, results, None),
-            RunOutput::Replacement(output) => {
-                let (merged_fit, results, plan) = output.into_merged_fit()
-                    .map_err(|error| error.to_string())?;
-                (merged_fit, results, Some(plan))
-            }
-            _ => return Err("the fit run returned no results".into()),
-        };
+        let (fit, replacement) = (output.fit, output.replacement);
+        let results = output.results.ok_or("the fit run returned no results")?;
         fit_type_used[0].write(fit_type_code(fit.dispersion_trend.as_ref(), fit_type));
         lrt_df[0].write(
             fit.lrt

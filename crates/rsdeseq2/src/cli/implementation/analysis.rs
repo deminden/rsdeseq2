@@ -171,20 +171,25 @@ pub(super) fn run_cli_model(
     if let Some(options) = &replacement {
         request = request.cooks_replacement(options);
     }
-    let table_only =
-        table_only && replacement.is_some() && reduced_design.is_none() && !mode.log_probabilities;
+    let table_only = table_only && replacement.is_some() && !mode.log_probabilities;
     let output = if table_only {
-        builder.run_wald_table(&request)?
+        builder.run_selected_refit(&request)?
     } else {
         builder.run(&request)?
     };
     report_fit_diagnostics(counts, design, &output, warn_outliers_fraction)?;
     if table_only {
-        let RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) = output else {
-            return Err(invariant("Wald table run should return Wald results"));
+        let results = match output {
+            RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) => output.results,
+            RunOutput::Replacement(CooksReplacementTestOutput::Lrt(output)) => output.results,
+            _ => {
+                return Err(invariant(
+                    "replacement run should return replacement results",
+                ));
+            }
         };
         return Ok(CliAnalysisOutput {
-            results: output.results,
+            results,
             fit: None,
             refit: None,
             cooks: None,

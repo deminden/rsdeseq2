@@ -2,6 +2,19 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- R: `DESeq()` refits only the genes whose counts outlier replacement changed,
+  for the Wald test and the likelihood-ratio test. Every value of the fitted
+  object is bit-identical. All genes are still refitted with normalization
+  factors, observation weights or `precision = "converged"`.
+- CLI: `rsdeseq2 lrt` does the same when it writes the result table alone, as
+  `wald` has since 0.9.1.
+- `DeseqBuilder::run_merged` returns the final fit, results and replacement
+  plan of a run as a `MergedRun`, with the same selected refit.
+- R: `results()`, `resultsNames()` and `lfcShrink()` on a fitted `DESeqDataSet`
+  verify the stored fit without copying it when no gene was removed or moved.
+
 ## 0.9.1
 
 - R: `results()` and `resultsList()` keep a refitted gene's p-value missing

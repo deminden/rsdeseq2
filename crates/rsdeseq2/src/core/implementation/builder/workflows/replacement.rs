@@ -51,7 +51,7 @@ impl DeseqBuilder {
         column: Column<'_>,
         dispersions: ResultDispersions<'_>,
         options: &CooksReplacementOptions,
-        table_only: bool,
+        selected_refit: bool,
     ) -> Result<RunOutput, DeseqError> {
         let target = resolve_target(data, column, dispersions.target_validation(true))?;
         let raw_builder = self
@@ -127,13 +127,12 @@ impl DeseqBuilder {
             let selected = &refit_plan.refit_rows;
             // Retry errors on the complete matrix to preserve original
             // diagnostics, including input row indices and error order.
-            if table_only
-                && data.reduced.is_none()
+            if selected_refit
                 && matches!(dispersions, ResultDispersions::Estimated { .. })
                 && self.supports_selected_refit()
                 && let Some(rows) = selected_refit_rows(selected, &refit_plan.replaced_all_zero)
                 && let Ok(subset) = refit_data.counts.select_rows(&rows)
-                && let Ok((_, results)) = refit(
+                && let Ok((fit, results)) = refit(
                     TestData {
                         counts: &subset,
                         ..refit_data
@@ -142,13 +141,14 @@ impl DeseqBuilder {
                 )
                 && results.rows.len() == rows.len()
             {
-                // Only the final table escapes run_wald_table. Scatter into
-                // its scratch rows, then let the common merge below restore
-                // full-length means, Cook's maxima and newly all-zero rows.
+                // Scatter the refitted results into the scratch rows, then let
+                // the common merge below restore full-length means, Cook's
+                // maxima and newly all-zero rows. `into_merged_fit` copies the
+                // same rows of the selected fit.
                 for (&gene, row) in selected.iter().zip(results.rows) {
                     original_results.rows[gene] = row;
                 }
-                (None, None)
+                (Some(fit), None)
             } else {
                 let (fit, results) = refit(refit_data, None)?;
                 (Some(fit), Some(results))
@@ -314,10 +314,10 @@ mod tests {
                     .result(target)
                     .means(MeanModel::GlmMu)
                     .cooks_replacement(&replacement);
-                let run = |table_only| {
+                let run = |selected_refit| {
                     let RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) = builder
                         .run(&Analysis {
-                            table_only,
+                            selected_refit,
                             ..request
                         })
                         .unwrap()
@@ -331,7 +331,10 @@ mod tests {
                 assert_eq!(full.refit_plan.refit_rows.len(), n);
                 assert_eq!(full.refit_plan.new_all_zero_rows, [2]);
                 assert_eq!(full.refit_fit.is_some(), n > 0);
-                assert!(compact.refit_fit.is_none());
+                assert_eq!(
+                    compact.refit_fit.map(|fit| fit.base_mean.len()),
+                    (n > 0).then_some(n.max(6))
+                );
                 assert!(compact.refit_results.is_none());
                 assert_eq!(compact.results, full.results);
                 assert_eq!(compact.results.rows[0].pvalue, None);
@@ -380,7 +383,7 @@ mod tests {
             let mut request = Analysis::new(&counts, &design)
                 .precision(precision)
                 .cooks_replacement(&replacement);
-            request.table_only = true;
+            request.selected_refit = true;
             let RunOutput::Replacement(CooksReplacementTestOutput::Wald(output)) =
                 configured.run(&request).unwrap()
             else {
@@ -389,5 +392,74 @@ mod tests {
             assert_eq!(output.refit_fit.unwrap().counts_summary.n_genes, 24);
             assert_eq!(output.refit_results.unwrap().rows.len(), 24);
         }
+    }
+
+    /// Every field, with floats at full precision and NaN equal to NaN.
+    fn exact(value: &impl std::fmt::Debug) -> String {
+        format!("{value:?}")
+    }
+
+    #[test]
+    fn merged_run_equals_the_complete_refit_in_every_field() {
+        let reduced = DesignMatrix::intercept_only(14).unwrap();
+        for fit_type in [FitType::Mean, FitType::Parametric, FitType::Local] {
+            let builder = DeseqBuilder::new()
+                .automatic_dispersion_means()
+                .fit_type(fit_type)
+                .threads(2);
+            for n in [0, 1, 5, 6, 7] {
+                let (counts, design) = fixture(n);
+                for lrt in [false, true] {
+                    let mut request = Analysis::new(&counts, &design);
+                    if lrt {
+                        request = request.lrt(&reduced);
+                    }
+                    let RunOutput::Replacement(complete) = builder.run(&request).unwrap() else {
+                        panic!()
+                    };
+                    let (fit, results, plan) = complete.into_merged_fit().unwrap();
+                    assert_eq!(plan.refit_rows.len(), n);
+                    let selected = builder.run_selected_refit(&request).unwrap();
+                    let RunOutput::Replacement(selected) = selected else {
+                        panic!()
+                    };
+                    assert_eq!(
+                        selected.refit_fit().map(|fit| fit.base_mean.len()),
+                        (n > 0).then_some(n.max(6))
+                    );
+                    let merged = builder.run_merged(&request).unwrap();
+                    let label = format!("{fit_type:?}, {n} outliers, LRT {lrt}");
+                    assert_eq!(exact(&merged.fit), exact(&fit), "{label}");
+                    assert_eq!(exact(&merged.results.unwrap()), exact(&results), "{label}");
+                    assert_eq!(exact(&merged.replacement.unwrap()), exact(&plan), "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn merged_run_refits_every_gene_when_inputs_are_row_aligned() {
+        let (counts, design) = fixture(7);
+        let builder = DeseqBuilder::new()
+            .automatic_dispersion_means()
+            .fit_type(FitType::Mean);
+        let ones = RowMajorMatrix::from_row_major(24, 14, vec![1.; 24 * 14]).unwrap();
+        for builder in [
+            builder.clone().normalization_factors(ones.clone()),
+            builder.observation_weights(ones),
+        ] {
+            let request = Analysis::new(&counts, &design);
+            let (fit, results) = builder
+                .run(&request)
+                .unwrap()
+                .into_fit_and_results()
+                .unwrap();
+            let merged = builder.run_merged(&request).unwrap();
+            assert_eq!(exact(&merged.fit), exact(&fit));
+            assert_eq!(exact(&merged.results), exact(&results));
+        }
+        let off = Analysis::new(&counts, &design).replacement(Replacement::Off);
+        let merged = DeseqBuilder::new().run_merged(&off).unwrap();
+        assert!(merged.replacement.is_none() && merged.results.is_some());
     }
 }
