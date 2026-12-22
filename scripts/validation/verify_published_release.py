@@ -113,13 +113,15 @@ def cli_table(binary, directory):
     return read_table(output)
 
 
-def same_values(got, expected, label):
+def same_values(got, expected, label, relative=0.0):
     if got.keys() != expected.keys():
         raise AssertionError(f'{label}: different genes')
     for gene, row in expected.items():
         for column in COLUMNS:
             if column in row and column in got[gene] and number(row[column]) != number(got[gene][column]):
                 a, b = number(row[column]), number(got[gene][column])
+                if abs(a - b) <= relative * abs(a):
+                    continue
                 if not (a != a and b != b):
                     raise AssertionError(f'{label}: {gene} {column} {got[gene][column]} != {row[column]}')
 
@@ -240,12 +242,14 @@ def check_rsource(args, state):
     r_bin = Path(rscript).with_name('R')
     run([str(r_bin), 'CMD', 'INSTALL', '-l', str(library), str(work/name)])
     expected = cli_table(binary, work)
-    block = readme_blocks(ROOT/'README.md', 'r')
+    # The analysis example, not the install command above it.
+    block = [b for b in readme_blocks(ROOT/'README.md', 'r') if 'differential_expression.tsv' in b]
     if not block:
         raise AssertionError('no R example in the README')
     (work/'example.R').write_text(f'.libPaths(c({json.dumps(str(library))}, .libPaths()))\n' + block[0])
     run([rscript, '--vanilla', str(work/'example.R')], cwd=work, env=PORTABLE)
-    same_values(read_table(work/'differential_expression.tsv'), expected, 'R example')
+    # write.table prints 15 significant digits.
+    same_values(read_table(work/'differential_expression.tsv'), expected, 'R example', relative=1e-14)
     return 'installed and matched the CLI'
 
 
@@ -276,7 +280,10 @@ def check_workflows(args, state):
                            '--json', 'name,conclusion,status', '--limit', '100']).stdout)
     if not runs:
         raise AssertionError(f'no workflow runs on {commit}')
-    failed = [r['name'] for r in runs if r['status'] != 'completed' or r['conclusion'] not in ('success', 'skipped')]
+    # A cancelled duplicate does not matter when the same workflow passed on this commit.
+    passed = {r['name'] for r in runs if r['conclusion'] == 'success'}
+    failed = [r['name'] for r in runs if r['status'] != 'completed' or r['conclusion'] not in ('success', 'skipped')
+              and not (r['conclusion'] == 'cancelled' and r['name'] in passed)]
     if failed:
         raise AssertionError('not green: ' + ', '.join(sorted(set(failed))))
     return f'{len(runs)} runs green on {commit[:12]}'
