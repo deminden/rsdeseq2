@@ -1,0 +1,155 @@
+settings	contrast	field	rsdeseq2_max_abs	deseq2_max_abs	rsdeseq2_missing_mismatches	deseq2_missing_mismatches	rsdeseq2_padj_crossings_0.05	deseq2_padj_crossings_0.05	rsdeseq2_padj_crossings_0.1	deseq2_padj_crossings_0.1
+validated	blocked_random_rep01	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	blocked_random_rep01	dispersion	9.497642074252077e-06	1.0043911521012694e-05	0	0				
+validated	blocked_random_rep01	log2FoldChange	4.967444381609454e-06	2.0672443850067168e-05	0	0				
+validated	blocked_random_rep01	lfcSE	2.0140974496540842e-06	3.7791784489871194e-06	0	0				
+validated	blocked_random_rep01	stat	6.181701559415664e-06	3.2085757760036415e-05	0	0				
+validated	blocked_random_rep01	pvalue	3.014191494177254e-06	7.716446093999907e-06	0	0				
+validated	blocked_random_rep01	padj	2.0275446778184048e-06	1.742612758998119e-05	0	0	0	0	0	0
+validated	blocked_random_rep02	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	blocked_random_rep02	dispersion	2.0967576464525628e-05	2.063996764500864e-05	0	0				
+validated	blocked_random_rep02	log2FoldChange	1.657865187354446e-07	3.037358595747719e-07	0	0				
+validated	blocked_random_rep02	lfcSE	4.667383779133338e-06	4.594457492013149e-06	0	0				
+validated	blocked_random_rep02	stat	2.3243802477090902e-05	1.2917481014063092e-05	0	0				
+validated	blocked_random_rep02	pvalue	1.3701431968493605e-05	6.714967873022726e-06	0	0				
+validated	blocked_random_rep02	padj	1.913204039638572e-10	4.504849826503232e-10	0	0	0	0	0	0
+validated	blocked_random_rep03	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	blocked_random_rep03	dispersion	2.1523819156432644e-05	2.1523793370059607e-05	0	0				
+validated	blocked_random_rep03	log2FoldChange	9.172881343388894e-08	3.8443583028069384e-07	0	0				
+validated	blocked_random_rep03	lfcSE	5.677432035167129e-06	4.921151176007221e-06	0	0				
+validated	blocked_random_rep03	stat	2.0642897359757217e-05	7.802242189991482e-06	0	0				
+validated	blocked_random_rep03	pvalue	1.4794165498099865e-05	3.984029661008304e-06	0	0				
+validated	blocked_random_rep03	padj	3.1796154598140447e-10	6.43168962533025e-10	0	0	0	0	0	0
+validated	blocked_random_rep04	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	blocked_random_rep04	dispersion	1.8815491887758107e-05	2.350790170801975e-05	0	0				
+validated	blocked_random_rep04	log2FoldChange	1.9261691330818564e-07	5.013100801143366e-07	0	0				
+validated	blocked_random_rep04	lfcSE	5.440732671391224e-06	5.508833208989206e-06	0	0				
+validated	blocked_random_rep04	stat	3.2691883310342895e-05	3.269188591503713e-05	0	0				
+validated	blocked_random_rep04	pvalue	1.8627007128679818e-05	1.862700861299249e-05	0	0				
+validated	blocked_random_rep04	padj	6.049796219542714e-10	7.816870484234073e-10	0	0	0	0	0	0
+validated	blocked_random_rep05	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	blocked_random_rep05	dispersion	5.165509682358849e-05	5.165509688798142e-05	0	0				
+validated	blocked_random_rep05	log2FoldChange	8.508209115021259e-08	8.259104100627468e-08	0	0				
+validated	blocked_random_rep05	lfcSE	1.2124412790803785e-05	1.3317421127007067e-05	0	0				
+validated	blocked_random_rep05	stat	3.116268216751816e-05	5.410177384401749e-05	0	0				
+validated	blocked_random_rep05	pvalue	1.8756148476628542e-05	2.642687510101549e-05	0	0				
+validated	blocked_random_rep05	padj	2.813519861533109e-09	6.583102063473234e-09	0	0	0	0	0	0
+validated	condition_blocked	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	condition_blocked	dispersion	0.00011930951469341089	0.00011930952220895463	0	0				
+validated	condition_blocked	log2FoldChange	2.7856103339551908e-06	1.0751614849979774e-05	0	0				
+validated	condition_blocked	lfcSE	2.834141929386469e-05	2.834142107799309e-05	0	0				
+validated	condition_blocked	stat	0.00019515059483854458	0.00019515060714003774	0	0				
+validated	condition_blocked	pvalue	2.159809319288858e-05	2.1598094554299563e-05	0	0				
+validated	condition_blocked	padj	0.0004146584410185117	0.00041465846762500647	0	0	0	0	0	0
+validated	male_age4_vs_age3	baseMean	3.725290298461914e-09	9.89530235528946e-10	0	0				
+validated	male_age4_vs_age3	dispersion	0.00010326513805880566	0.00010326512638192398	0	0				
+validated	male_age4_vs_age3	log2FoldChange	7.147082203839972e-09	7.147080011149498e-09	0	0				
+validated	male_age4_vs_age3	lfcSE	2.344499073769768e-05	2.344498808704021e-05	0	0				
+validated	male_age4_vs_age3	stat	6.272177295052472e-05	6.351811639992988e-05	0	0				
+validated	male_age4_vs_age3	pvalue	2.1581299625150763e-05	2.34740459840177e-05	0	0				
+validated	male_age4_vs_age3	padj	9.42701178563432e-07	9.427447480447881e-07	0	0	0	0	0	0
+validated	sex_female_vs_male	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	sex_female_vs_male	dispersion	9.945529860666547e-06	1.7404578104063262e-05	0	0				
+validated	sex_female_vs_male	log2FoldChange	1.088287654438247e-09	1.1748360062568963e-09	0	0				
+validated	sex_female_vs_male	lfcSE	2.9689894451845333e-06	5.195714661010431e-06	0	0				
+validated	sex_female_vs_male	stat	2.4518752929081344e-06	1.9228817210059646e-05	0	0				
+validated	sex_female_vs_male	pvalue	1.8233091272357171e-06	3.190795163088289e-06	0	0				
+validated	sex_female_vs_male	padj	1.6175838446486068e-11	3.966665995669416e-09	0	0	0	0	0	0
+validated	unblocked_random_rep01	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	unblocked_random_rep01	dispersion	5.435340046933135e-05	5.435339523995886e-05	0	0				
+validated	unblocked_random_rep01	log2FoldChange	5.948118317888884e-07	9.196687840162809e-07	0	0				
+validated	unblocked_random_rep01	lfcSE	1.2035133306331769e-05	1.1980150252999255e-05	0	0				
+validated	unblocked_random_rep01	stat	3.373491815117369e-05	2.8091731317014812e-05	0	0				
+validated	unblocked_random_rep01	pvalue	1.9325542782444582e-05	1.7219067718010628e-05	0	0				
+validated	unblocked_random_rep01	padj	5.592435403656282e-10	1.951739880823311e-10	0	0	0	0	0	0
+validated	unblocked_random_rep02	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	unblocked_random_rep02	dispersion	9.400003336990093e-06	1.2340640443975204e-05	0	0				
+validated	unblocked_random_rep02	log2FoldChange	1.149702416602949e-09	1.149702999470037e-09	0	0				
+validated	unblocked_random_rep02	lfcSE	4.54254618165173e-06	2.7501812839836326e-06	0	0				
+validated	unblocked_random_rep02	stat	0.00011918483637929356	1.083762528897303e-05	0	0				
+validated	unblocked_random_rep02	pvalue	6.888219606149271e-06	6.888214992950559e-06	0	0				
+validated	unblocked_random_rep02	padj	3.570779747415209e-05	5.874212021916847e-06	0	0	0	0	0	0
+validated	unblocked_random_rep03	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+validated	unblocked_random_rep03	dispersion	1.8768562858789695e-05	1.788482232301103e-05	0	0				
+validated	unblocked_random_rep03	log2FoldChange	1.215211289373741e-07	2.1971606001258692e-07	0	0				
+validated	unblocked_random_rep03	lfcSE	8.713290005873953e-06	4.005905826998113e-06	0	0				
+validated	unblocked_random_rep03	stat	0.00010297006781545548	2.631085011994827e-05	0	0				
+validated	unblocked_random_rep03	pvalue	1.8046450513814483e-05	3.2682015278992504e-06	0	0				
+validated	unblocked_random_rep03	padj	2.872603337977786e-05	2.872603107401117e-05	0	0	0	0	0	0
+defaults	blocked_random_rep01	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	blocked_random_rep01	dispersion	9.497642074252077e-06	1.0043911521012694e-05	0	0				
+defaults	blocked_random_rep01	log2FoldChange	9.34570154598191e-09	9.667719957917598e-09	0	0				
+defaults	blocked_random_rep01	lfcSE	2.0140974496540842e-06	3.7791784489871194e-06	0	0				
+defaults	blocked_random_rep01	stat	6.181701559415664e-06	3.2085757760036415e-05	0	0				
+defaults	blocked_random_rep01	pvalue	3.014191494177254e-06	7.716446093999907e-06	0	0				
+defaults	blocked_random_rep01	padj	1.24413936397616e-06	1.0680591306988507e-05	0	0	0	0	0	0
+defaults	blocked_random_rep02	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	blocked_random_rep02	dispersion	2.0967576464525628e-05	2.063996764500864e-05	0	0				
+defaults	blocked_random_rep02	log2FoldChange	8.699573783577108e-09	1.2842223848035482e-08	0	0				
+defaults	blocked_random_rep02	lfcSE	4.667383779133338e-06	4.594457492013149e-06	0	0				
+defaults	blocked_random_rep02	stat	2.3243802477090902e-05	1.2917481014063092e-05	0	0				
+defaults	blocked_random_rep02	pvalue	1.3701431968493605e-05	6.714967873022726e-06	0	0				
+defaults	blocked_random_rep02	padj	1.975352104111039e-10	4.651179441594877e-10	0	0	0	0	0	0
+defaults	blocked_random_rep03	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	blocked_random_rep03	dispersion	2.1523819156432644e-05	2.1523793370059607e-05	0	0				
+defaults	blocked_random_rep03	log2FoldChange	5.512965461917929e-08	1.1719895010031678e-07	0	0				
+defaults	blocked_random_rep03	lfcSE	5.677432035167129e-06	4.921151176007221e-06	0	0				
+defaults	blocked_random_rep03	stat	2.0642897359757217e-05	7.802242189991482e-06	0	0				
+defaults	blocked_random_rep03	pvalue	1.4794165498099865e-05	3.984029661008304e-06	0	0				
+defaults	blocked_random_rep03	padj	6.851186284961841e-13	1.4129808434404367e-12	0	0	0	0	0	0
+defaults	blocked_random_rep04	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	blocked_random_rep04	dispersion	1.8815491887758107e-05	2.350790170801975e-05	0	0				
+defaults	blocked_random_rep04	log2FoldChange	1.9261691330818564e-07	5.013100801143366e-07	0	0				
+defaults	blocked_random_rep04	lfcSE	5.440732671391224e-06	5.508833208989206e-06	0	0				
+defaults	blocked_random_rep04	stat	3.2691883310342895e-05	3.269188591503713e-05	0	0				
+defaults	blocked_random_rep04	pvalue	1.8627007128679818e-05	1.862700861299249e-05	0	0				
+defaults	blocked_random_rep04	padj	6.98322732972656e-10	9.023000124841474e-10	0	0	0	0	0	0
+defaults	blocked_random_rep05	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	blocked_random_rep05	dispersion	5.165509682358849e-05	5.165509688798142e-05	0	0				
+defaults	blocked_random_rep05	log2FoldChange	8.508209115021259e-08	8.259104100627468e-08	0	0				
+defaults	blocked_random_rep05	lfcSE	1.2124412790803785e-05	1.3317421127007067e-05	0	0				
+defaults	blocked_random_rep05	stat	3.116268216751816e-05	5.410177384401749e-05	0	0				
+defaults	blocked_random_rep05	pvalue	1.8756148476628542e-05	2.642687510101549e-05	0	0				
+defaults	blocked_random_rep05	padj	1.6354717580213674e-09	3.125101954992715e-09	0	0	0	0	0	0
+defaults	condition_blocked	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	condition_blocked	dispersion	0.00011930951469341089	0.00011930952220895463	0	0				
+defaults	condition_blocked	log2FoldChange	9.709014481273925e-09	1.1564181057188705e-08	0	0				
+defaults	condition_blocked	lfcSE	2.834141929386469e-05	2.834142107799309e-05	0	0				
+defaults	condition_blocked	stat	0.00019515059483854458	0.00019515060714003774	0	0				
+defaults	condition_blocked	pvalue	2.159809319288858e-05	2.1598094554299563e-05	0	0				
+defaults	condition_blocked	padj	0.0002063835257432034	0.00020638353900692685	0	0	0	0	0	0
+defaults	male_age4_vs_age3	baseMean	3.725290298461914e-09	9.89530235528946e-10	0	0				
+defaults	male_age4_vs_age3	dispersion	0.00010326513805880566	0.00010326512638192398	0	0				
+defaults	male_age4_vs_age3	log2FoldChange	7.147082203839972e-09	7.147080011149498e-09	0	0				
+defaults	male_age4_vs_age3	lfcSE	2.344499073769768e-05	2.344498808704021e-05	0	0				
+defaults	male_age4_vs_age3	stat	6.272177295052472e-05	6.351811639992988e-05	0	0				
+defaults	male_age4_vs_age3	pvalue	2.1581299625150763e-05	2.34740459840177e-05	0	0				
+defaults	male_age4_vs_age3	padj	5.612541911781399e-07	1.5474097579959434e-06	0	0	0	0	0	0
+defaults	sex_female_vs_male	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	sex_female_vs_male	dispersion	9.945529860666547e-06	1.7404578104063262e-05	0	0				
+defaults	sex_female_vs_male	log2FoldChange	1.088287654438247e-09	1.1748360062568963e-09	0	0				
+defaults	sex_female_vs_male	lfcSE	2.9689894451845333e-06	5.195714661010431e-06	0	0				
+defaults	sex_female_vs_male	stat	2.4518752929081344e-06	1.9228817210059646e-05	0	0				
+defaults	sex_female_vs_male	pvalue	1.8233091272357171e-06	3.190795163088289e-06	0	0				
+defaults	sex_female_vs_male	padj	2.9282924862705784e-08	8.54251291926289e-09	0	0	0	0	0	0
+defaults	unblocked_random_rep01	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	unblocked_random_rep01	dispersion	5.435340046933135e-05	5.435339523995886e-05	0	0				
+defaults	unblocked_random_rep01	log2FoldChange	5.948118317888884e-07	9.196687840162809e-07	0	0				
+defaults	unblocked_random_rep01	lfcSE	1.2035133306331769e-05	1.1980150252999255e-05	0	0				
+defaults	unblocked_random_rep01	stat	3.373491815117369e-05	2.8091731317014812e-05	0	0				
+defaults	unblocked_random_rep01	pvalue	1.9325542782444582e-05	1.7219067718010628e-05	0	0				
+defaults	unblocked_random_rep01	padj	3.1331037764203984e-10	1.086550849294099e-10	0	0	0	0	0	0
+defaults	unblocked_random_rep02	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	unblocked_random_rep02	dispersion	9.400003336990093e-06	1.2340640443975204e-05	0	0				
+defaults	unblocked_random_rep02	log2FoldChange	1.149702416602949e-09	1.149702999470037e-09	0	0				
+defaults	unblocked_random_rep02	lfcSE	4.54254618165173e-06	2.7501812839836326e-06	0	0				
+defaults	unblocked_random_rep02	stat	0.00011918483637929356	1.083762528897303e-05	0	0				
+defaults	unblocked_random_rep02	pvalue	6.888219606149271e-06	6.888214992950559e-06	0	0				
+defaults	unblocked_random_rep02	padj	1.9754334274209306e-05	3.5053880719781993e-06	0	0	0	0	0	0
+defaults	unblocked_random_rep03	baseMean	5.587935447692871e-09	1.0244548320770264e-08	0	0				
+defaults	unblocked_random_rep03	dispersion	1.8768562858789695e-05	1.788482232301103e-05	0	0				
+defaults	unblocked_random_rep03	log2FoldChange	1.215211289373741e-07	2.1971606001258692e-07	0	0				
+defaults	unblocked_random_rep03	lfcSE	8.713290005873953e-06	4.005905826998113e-06	0	0				
+defaults	unblocked_random_rep03	stat	0.00010297006781545548	2.631085011994827e-05	0	0				
+defaults	unblocked_random_rep03	pvalue	1.8046450513814483e-05	3.2682015278992504e-06	0	0				
+defaults	unblocked_random_rep03	padj	1.963826967590898e-05	1.9638268099975154e-05	0	0	0	0	0	0

@@ -1,0 +1,11 @@
+measure	value
+input_log2FoldChange_max_abs_difference	1.8373835231066948e-09
+input_lfcSE_max_abs_difference	3.0171111245480553e-07
+ashr_loglik_on_deseq2_inputs	-18122.996851240747
+ashr_loglik_on_rsdeseq2_inputs	-18123.333141532137
+ashr_on_deseq2_inputs_vs_deseq2_max_abs	0
+ashr_on_rsdeseq2_inputs_vs_rsdeseq2_max_abs	6.3504757008558954e-14
+ashr_on_deseq2_vs_on_rsdeseq2_inputs_max_abs	0.43528142477890874
+rsdeseq2_vs_deseq2_max_abs	0.4352814247789194
+rsdeseq2_vs_deseq2_genes_above_0.001	2874
+genes	22369
