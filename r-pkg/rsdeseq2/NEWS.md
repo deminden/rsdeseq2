@@ -1,3 +1,13 @@
+# rsdeseq2 0.9.1
+
+* `results()` and `resultsList()` leave the p-value of a refitted gene missing
+  when a sample in a group too small for outlier replacement is still a Cook's
+  outlier, as DESeq2 does. Earlier versions reported the p-value, which could
+  call such a gene significant. Rerun `results()` for designs that mix groups
+  of at least seven samples with smaller ones.
+* Contrasts between groups without counts use the original counts, and genes
+  made all zero by replacement always get a p-value of one.
+
 # rsdeseq2 0.9.0
 
 * DESeq2 1.54.2 is the reference version. Its results equal 1.54.0's on

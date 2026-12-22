@@ -36,7 +36,7 @@ the checked source package, `rsdeseq2_<version>.tar.gz`, listed in its
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.0/rsdeseq2_0.9.0.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.1/rsdeseq2_0.9.1.tar.gz",
   repos = NULL, type = "source"
 )
 ```
