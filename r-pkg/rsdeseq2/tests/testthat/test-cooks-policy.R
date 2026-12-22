@@ -119,3 +119,66 @@ test_that("shared fitted policy matches frozen original DESeq2 formula and matri
     expect_identical(table,original,info=case$name)
   }
 })
+
+test_that("a refitted gene can retain a Cook's outlier in an ineligible group", {
+  # Groups A and B permit replacement. Group C has only four samples.
+  design <- cbind(Intercept = 1, B = as.numeric(1:18 %in% 8:14), C = as.numeric(1:18 > 14))
+  counts <- rbind(
+    outer(0:5, 0:17, function(i, j) 10 + (i + j) %% 5),
+    newZero = c(50000, rep(0, 17)),
+    replaced = c(30000, rep(10, 17)),
+    mixed = c(30000, rep(10, 16), 30000)
+  )
+  rownames(counts)[1:6] <- paste0("g", 1:6)
+  colnames(counts) <- rownames(design) <- paste0("s", 1:18)
+  for (test in c("Wald", "LRT")) {
+    fit <- DESeq(list(counts = counts, design = design), fitType = "mean", test = test,
+                 reduced = if (test == "LRT") design[, 1, drop = FALSE] else NULL)
+    expect_true(fit$refitRows[9])
+    expect_true(is.na(fit$results$pvalue[9]))
+    expect_true(is.finite(fit$rawPvalue[9]))
+    expect_true(fit$newAllZeroRows[7])
+    requests <- list(default = list(), contrast = list(contrast = c(0, -1, 1)),
+                     unmasked = list(cooksCutoff = FALSE))
+    batch <- resultsList(fit, requests)
+    expect_identical(batch$default, results(fit))
+    expect_identical(batch$contrast, results(fit, contrast = c(0, -1, 1)))
+    expect_identical(batch$unmasked$pvalue[9], fit$rawPvalue[9])
+    expect_identical(results(fit, cooksCutoff = fit$results$maxCooks[9])$pvalue[9],
+                     fit$rawPvalue[9])
+    for (output in batch[c("default", "contrast")]) {
+      expect_true(is.na(output$pvalue[9]))
+      expect_true(is.na(output$padj[9]))
+      expect_true(is.finite(output$pvalue[8]))
+      expect_equal(output$pvalue[7], 1)
+    }
+    expect_true(batch$default$cooksOutlier[9])
+    expect_equal(batch$default$padj, fit$results$padj, tolerance = 0)
+  }
+})
+
+test_that("results() masks remaining outliers of refitted genes as DESeq2 does", {
+  skip_if_not_installed("DESeq2")
+  set.seed(1)
+  # Groups A and B permit replacement; C has only four samples.
+  condition <- factor(rep(c("A", "B", "C"), c(7, 7, 4)))
+  counts <- matrix(stats::rnbinom(400 * 18, mu = 100, size = 5), 400, 18)
+  counts[1, c(1, 18)] <- 60000
+  counts[2, 1] <- 60000
+  counts[3, ] <- c(60000, rep(0, 17))
+  storage.mode(counts) <- "integer"
+  dimnames(counts) <- list(paste0("g", 1:400), paste0("s", 1:18))
+  samples <- data.frame(condition, row.names = colnames(counts))
+  dds <- DESeq2::DESeqDataSetFromMatrix(counts, samples, ~condition)
+  reference <- DESeq2::DESeq(dds, quiet = TRUE)
+  fit <- suppressWarnings(DESeq(dds, quiet = TRUE))
+  expect_true(is.na(DESeq2::results(reference)$pvalue[1]))
+  for (k in 2:3) {
+    expected <- as.data.frame(DESeq2::results(reference, name = DESeq2::resultsNames(reference)[k]))
+    actual <- as.data.frame(results(fit, name = resultsNames(fit)[k]))
+    for (column in c("log2FoldChange", "pvalue", "padj")) {
+      expect_identical(is.na(actual[[column]]), is.na(expected[[column]]))
+      expect_equal(actual[[column]], expected[[column]], tolerance = 1e-6)
+    }
+  }
+})

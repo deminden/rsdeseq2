@@ -34,6 +34,11 @@ impl DeseqBuilder {
             options,
             self.observation_weights.as_deref(),
         )?;
+        let all_zero = if refit_plan.resets_all_zero() {
+            target.refit_all_zero(data)?
+        } else {
+            None
+        };
         let (refit_fit, mut refit_results) = if refit_plan.requires_refit() {
             let mut refit_builder = raw_builder;
             refit_builder.size_factor_options.supplied_size_factors =
@@ -42,7 +47,6 @@ impl DeseqBuilder {
                 counts: &refit_plan.replacement.replaced_counts,
                 ..data
             };
-            let all_zero = target.all_zero_for(refit_data.counts)?;
             let initial_beta = if self.irls_options.precision == crate::Precision::Converged {
                 original_fit.beta.as_ref()
             } else {
@@ -79,6 +83,20 @@ impl DeseqBuilder {
             &refit_plan,
             ReplacementResultKind::Standard,
         )?;
+        // Replacement resets allZero from counts, even for unrelated rows skipped
+        // because of failed weights. Match results() on the merged fit. Only a
+        // Wald test gets a contrast statistic; the LRT still tests the model.
+        if let (Some(failed), Some(zero)) = (&original_fit.weights_fail, &all_zero) {
+            for (gene, row) in results.rows.iter_mut().enumerate() {
+                if failed[gene] && zero[gene] && !refit_plan.replaced_all_zero[gene] {
+                    row.log2_fold_change = Some(0.0);
+                    if data.reduced.is_none() {
+                        row.stat = Some(0.0);
+                        row.pvalue = Some(1.0);
+                    }
+                }
+            }
+        }
         let cutoff = resolve_cooks_cutoff(
             self.cooks_cutoff,
             data.full.n_samples(),
@@ -93,6 +111,13 @@ impl DeseqBuilder {
             self.model_frame.as_ref(),
             target.factor(),
         )?;
+        // DESeq2 assigns unit probability to new zeros after Cook's masking.
+        // In a zero-only replacement the original maximum can exceed the cutoff.
+        for &gene in &refit_plan.new_all_zero_rows {
+            let row = &mut results.rows[gene];
+            row.pvalue = Some(1.0);
+            row.cooks_outlier = row.cooks_outlier.map(|_| false);
+        }
         apply_independent_filtering(&mut results, &self.independent_filtering_options)?;
         target.set_metadata(&mut original_results);
         if let Some(refit) = &mut refit_results {

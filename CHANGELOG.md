@@ -2,6 +2,20 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.9.1
+
+- R: `results()` and `resultsList()` keep a refitted gene's p-value missing
+  when a sample in a group too small for replacement is still a Cook's
+  outlier, as DESeq2 does. 0.9.0 and earlier reported the p-value. Stored
+  Rust queries (`results_for_request_with_replacement`) had the same fault;
+  the command line and fresh Rust runs did not.
+- Use the original counts when checking whether both sides of a Wald or
+  likelihood-ratio contrast are all zero after outlier replacement.
+- Report a p-value of one and a log p-value of zero for genes made
+  all-zero by replacement, even when no other gene needs refitting.
+- Stored Rust queries keep the dispersion and convergence flag of such
+  genes, as fresh runs do.
+
 ## 0.9.0
 
 - `Analysis::new` now replaces Cook's outliers and refits, as `DESeq()`, the

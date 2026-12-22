@@ -268,3 +268,87 @@ fn weighted_failure_state_after_replacement_matches_original_fits_and_later_diag
         "allZero differs from original DESeq2: {mismatches:?}"
     );
 }
+
+#[test]
+fn replacement_restores_zero_contrasts_for_rows_with_failed_weights() {
+    check_failed_contrast(false);
+    check_failed_contrast(true);
+}
+
+fn check_failed_contrast(zero_only: bool) {
+    // DESeq2 1.54.0 restores allZero from counts even for a zero-only replacement.
+    // The last row is nonzero only in A and its weights exclude group C.
+    let n = 18;
+    let mut values: Vec<u32> = (0..6)
+        .flat_map(|i| (0..n).map(move |j| 10 + ((i + j) % 5) as u32))
+        .collect();
+    let (outlier, rest) = if zero_only { (50000, 0) } else { (30000, 10) };
+    values.extend((0..n).map(|j| if j == 0 { outlier } else { rest }));
+    values.extend((0..n).map(|j| if j < 7 { 11 } else { 0 }));
+    let counts = CountMatrix::from_row_major_u32(8, n, values).unwrap();
+    let design = DesignMatrix::from_row_major(
+        n,
+        3,
+        (0..n)
+            .flat_map(|i| [1., f64::from((7..14).contains(&i)), f64::from(i >= 14)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    let reduced = DesignMatrix::intercept_only(n).unwrap();
+    let mut weights = vec![1.; 8 * n];
+    weights[7 * n + 14..].fill(0.);
+    let weights = RowMajorMatrix::from_row_major(8, n, weights).unwrap();
+    let contrast = [0., -1., 1.];
+    let options = CooksReplacementOptions::new(
+        resolve_cooks_cutoff(CooksCutoff::Default, n, 3)
+            .unwrap()
+            .unwrap(),
+    );
+    let request = ResultRequest::new(
+        ResultsContrast::Numeric(contrast.to_vec()),
+        Default::default(),
+        CooksCutoff::Default,
+        Default::default(),
+    )
+    .unwrap();
+    for test in [
+        TestRequest::Wald,
+        TestRequest::Lrt {
+            reduced: DesignInput::Matrix(&reduced),
+        },
+    ] {
+        let builder = DeseqBuilder::new()
+            .automatic_dispersion_means()
+            .fit_type(FitType::Mean)
+            .observation_weights(weights.clone());
+        let analysis = Analysis::new(&counts, &design)
+            .test(test)
+            .result(ResultColumn::Numeric(&contrast))
+            .cooks_replacement(&options)
+            .log_probabilities(true);
+        let (fit, fresh, plan) = run_replacement(builder.run(&analysis))
+            .unwrap()
+            .into_merged_fit()
+            .unwrap();
+        assert_eq!(plan.requires_refit(), !zero_only);
+        assert_eq!(plan.new_all_zero_rows.contains(&6), zero_only);
+        assert!(fit.weights_fail.as_ref().unwrap()[7]);
+        let later = fit
+            .results_for_request_with_replacement(&counts, &request, None, &plan)
+            .unwrap();
+        let wald = matches!(test, TestRequest::Wald);
+        for table in [&fresh, &later] {
+            let row = &table.rows[7];
+            assert_eq!(row.log2_fold_change, Some(0.));
+            assert_eq!(row.lfc_se, None);
+            assert_eq!(row.stat, wald.then_some(0.));
+            assert_eq!(row.pvalue, wald.then_some(1.));
+            assert_eq!(row.padj, wald.then_some(1.));
+        }
+        assert_eq!(
+            fresh.log_probabilities.unwrap().log_pvalue[7],
+            wald.then_some(0.)
+        );
+    }
+}

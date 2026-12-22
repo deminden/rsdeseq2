@@ -63,9 +63,17 @@ fn add_replacement_columns(
         }
         set_columns(refit, refit_p);
     }
+    // These rows have no fitted replacement statistics. Their final p = 1
+    // supersedes the original tail probability in the log columns as well.
+    for &gene in &plan.new_all_zero_rows {
+        merged_p[gene] = Some(0.0);
+    }
     for (row, value) in merged.rows.iter().zip(&mut merged_p) {
         if row.pvalue.is_none() {
             *value = None;
+        } else if value.is_none() && row.pvalue == Some(1.0) {
+            // A contrast restored after a weight failure has no original tail.
+            *value = Some(0.0);
         }
     }
     set_columns(merged, merged_p);

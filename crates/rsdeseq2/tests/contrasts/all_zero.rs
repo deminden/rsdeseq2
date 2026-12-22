@@ -222,3 +222,81 @@ fn contrast_all_zero_factor_levels_validates_inputs() {
     assert!(contrast_all_zero_factor_levels(&counts, &["A", "A"], "B", "A").is_err());
     assert!(contrast_all_zero_factor_levels(&counts, &["B", "B"], "B", "A").is_err());
 }
+
+#[test]
+fn replacement_contrast_all_zero_uses_the_original_sample_counts() {
+    use crate::support::run::run_replacement;
+
+    // In the first gene, only the outlier represents groups B and C. The
+    // refit uses zeros for those groups, but DESeq2 restores the original
+    // counts before testing if a contrast is all zero. In the second gene
+    // both groups were already zero. Unequal size factors distinguish them.
+    let counts = CountMatrix::from_row_major_u32(
+        2,
+        12,
+        vec![
+            11, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0, // B outlier
+            11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // B and C empty
+        ],
+    )
+    .unwrap();
+    let design = DesignMatrix::from_row_major(
+        12,
+        3,
+        (0..12)
+            .flat_map(|i| [1., f64::from((4..8).contains(&i)), f64::from(i >= 8)])
+            .collect(),
+        None,
+    )
+    .unwrap();
+    let reduced = DesignMatrix::intercept_only(12).unwrap();
+    let builder = DeseqBuilder::new()
+        .size_factors(vec![1., 1., 1., 1., 2., 2., 2., 2., 1., 1., 1., 1.])
+        .disable_cooks_cutoff();
+    let options = CooksReplacementOptions {
+        which_samples: Some((0..12).map(|i| (4..8).contains(&i)).collect()),
+        ..CooksReplacementOptions::new(1.)
+    };
+    let contrast = [0., 1., -1.];
+    let request = ResultRequest::new(
+        ResultsContrast::Numeric(contrast.to_vec()),
+        WaldTestOptions::default(),
+        CooksCutoff::Disabled,
+        IndependentFilteringOptions::default(),
+    )
+    .unwrap();
+    // DESeq2 1.54.0, results(contrast=c(0,1,-1), cooksCutoff=FALSE)
+    // after replaceOutliers() and a fixed-dispersion refit with replacement limited to B.
+    for (test, expected) in [
+        (TestRequest::Wald, [0.4987598150470392, 1.0]),
+        (
+            TestRequest::Lrt {
+                reduced: DesignInput::Matrix(&reduced),
+            },
+            [2.3739680447890313e-6; 2],
+        ),
+    ] {
+        let (fit, fresh, plan) = run_replacement(
+            builder.run(
+                &Analysis::new(&counts, &design)
+                    .fixed_dispersion(&[0.1, 0.1])
+                    .test(test)
+                    .result(ResultColumn::Numeric(&contrast))
+                    .cooks_replacement(&options),
+            ),
+        )
+        .unwrap()
+        .into_merged_fit()
+        .unwrap();
+        let later = fit
+            .results_for_request_with_replacement(&counts, &request, None, &plan)
+            .unwrap();
+        assert_eq!(plan.replacement.replaced_counts.as_slice()[4], 0);
+        assert!((fresh.rows[0].log2_fold_change.unwrap() + 0.9999989072824818).abs() < 1e-10);
+        assert_eq!(fresh.rows[1].log2_fold_change, Some(0.));
+        for (row, p) in fresh.rows.iter().zip(expected) {
+            assert!((row.pvalue.unwrap() - p).abs() < 1e-10);
+        }
+        assert_eq!(fresh.rows, later.rows);
+    }
+}
