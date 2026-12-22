@@ -68,6 +68,19 @@ gene-wise initial value or prior variance left the trial count at ten.
 [Matched-input replay](../provenance/observations/map_cutoff_matched_replay_1.54.0.tsv)
 · [Replay script](../../scripts/provenance/probe_map_matched_inputs.R)
 
+DESeq2 1.54.2 was then run on the same contrast with the samples in four
+other orders, which leaves the statistical problem unchanged. In all four it
+took eleven trials and returned `0.60765602…`, rsdeseq2's value to ten
+significant digits; only the original order stops at ten. Across the orders
+DESeq2's adjusted p-value for this gene moved by `4.146584e-4`, the same
+amount as the largest Compatible difference, and 37 to 48 genes changed
+their MAP dispersion by more than `1e-9` relative. The largest difference is
+therefore inside DESeq2's own reproducibility under reordering, and the
+decision rsdeseq2 takes is the one exact arithmetic gives. Reordering the
+samples given to rsdeseq2 left its eleven-trial result for this gene in place.
+[Sample-order probe](../provenance/observations/sample_order_deseq2_1542/sample_order_condition_blocked.tsv)
+· [Probe script](../../scripts/provenance/probe_sample_order_sensitivity.R)
+
 The fixed-dispersion Wald check passes on the compact 512-gene panel
 and on all 56,200 genes in the frozen blocked contrast. Its largest
 log2 fold-change error is `2.79e-6` on the full cohort. The compact

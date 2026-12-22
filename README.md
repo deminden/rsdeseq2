@@ -203,9 +203,12 @@ The largest adjusted p-value difference is one gene,
 `ENSG00000198786.2` in `condition_blocked`.
 DESeq2 stopped its search for that gene's dispersion one step earlier than
 rsdeseq2, because the last improvement fell just under the stopping tolerance
-in DESeq2's arithmetic and just over it in rsdeseq2's; the resulting
-dispersion difference of 1.19e-4
-carries through to the p-value.
+in DESeq2's arithmetic; in exact arithmetic it is just over, and rsdeseq2
+takes the extra step. The dispersion difference of 1.19e-4 carries through to
+the p-value. It is DESeq2's own rounding noise: given the same samples in four
+other orders, DESeq2 takes the extra step as well and returns rsdeseq2's
+value, and its adjusted p-value for the gene moves by the same amount.
+[Sample-order probe](docs/provenance/observations/sample_order_deseq2_1542/sample_order_condition_blocked.tsv)
 [Precision report](docs/reports/precision-deseq2-1.54.0.md)
 · [Per-contrast measurements](docs/data/precision_1.54.0_compatible.tsv)
 
