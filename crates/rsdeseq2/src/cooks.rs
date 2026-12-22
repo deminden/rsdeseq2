@@ -68,7 +68,7 @@ impl CooksReplacementOptions {
         n_samples: usize,
         n_coefficients: usize,
     ) -> Result<Option<Self>, DeseqError> {
-        Ok(crate::results::default_cooks_cutoff(n_samples, n_coefficients)?.map(Self::new))
+        Ok(default_cutoff(n_samples, n_coefficients)?.map(Self::new))
     }
 
     /// DESeq2's default replacement options for `design` with a minimum of
@@ -762,4 +762,34 @@ fn no_replacement_output(counts: &CountMatrix) -> Result<CooksReplacementOutput,
         replace: vec![Some(false); counts.n_genes()],
         replaceable_samples: vec![false; counts.n_samples()],
     })
+}
+
+/// DESeq2's default Cook's cutoff, `qf(.99, p, m - p)`, or `None` without
+/// residual degrees of freedom. Public as
+/// [`results::default_cooks_cutoff`](crate::results::default_cooks_cutoff).
+pub(crate) fn default_cutoff(
+    n_samples: usize,
+    n_coefficients: usize,
+) -> Result<Option<f64>, DeseqError> {
+    if n_samples <= n_coefficients {
+        return Ok(None);
+    }
+    let df1 = n_coefficients as f64;
+    let df2 = (n_samples - n_coefficients) as f64;
+    if !df1.is_finite() || df1 <= 0.0 || !df2.is_finite() || df2 <= 0.0 {
+        return Err(DeseqError::InvalidDimensions {
+            context: "Cook's cutoff degrees of freedom".to_string(),
+            expected: n_samples,
+            actual: n_coefficients,
+        });
+    }
+    let cutoff = crate::probability::f_99_quantile(df1, df2);
+    if !cutoff.is_finite() {
+        return Err(DeseqError::NonFiniteValue {
+            context: "Cook's default cutoff".to_string(),
+            index: None,
+            value: cutoff,
+        });
+    }
+    Ok(Some(cutoff))
 }
