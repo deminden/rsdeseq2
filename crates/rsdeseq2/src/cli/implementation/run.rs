@@ -6,6 +6,11 @@ pub fn run_cli() -> Result<(), DeseqError> {
 }
 
 pub(super) fn run(mut cli: Cli) -> Result<(), DeseqError> {
+    if let Commands::Wald(args) = &cli.command
+        && args.beta_prior.supplied_count() > 0
+    {
+        run_wald::validate_supplied_prior_options(args)?;
+    }
     let (inputs, mut outputs) = cli.command.paths_mut();
     let transaction =
         crate::cli::output_transaction::OutputTransaction::prepare(&inputs, &mut outputs)?;

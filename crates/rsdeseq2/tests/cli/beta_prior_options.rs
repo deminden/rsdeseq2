@@ -147,10 +147,9 @@ struct PriorCase {
     base_mean: [f64; 4],
 }
 
-fn check_prior_options(family: Family) {
+fn prior_args(family: Family) -> (Vec<String>, PathBuf, PathBuf) {
     let dir = temp_dir("beta-prior-numerical");
     let additive = matches!(family, Family::Additive);
-    let fixture = PriorFixture::new(additive);
     let standard = dir.join("standard.tsv");
     let expanded = dir.join("expanded.tsv");
     let levels = dir.join("condition.tsv");
@@ -207,6 +206,13 @@ fn check_prior_options(family: Family) {
             format!("{},{}", levels.display(), batch.display()),
         ],
     });
+    (args, base_mean, output)
+}
+
+fn check_prior_options(family: Family) {
+    let (args, base_mean, output) = prior_args(family);
+    let additive = matches!(family, Family::Additive);
+    let fixture = PriorFixture::new(additive);
     let target = if additive {
         "batch_Y_vs_X"
     } else {
@@ -369,4 +375,52 @@ fn factor_beta_prior_options_match_explicit_library_inputs() {
 #[test]
 fn additive_beta_prior_options_match_explicit_library_inputs() {
     check_prior_options(Family::Additive);
+}
+
+#[test]
+fn supplied_prior_rejects_unsupported_options_before_staging() {
+    let (args, base_mean, output) = prior_args(Family::Expanded);
+    write_gene_numeric_fixture(&base_mean, "baseMean", &[16.5, 3.0, 97.5, 7.5]);
+    invoke("supplied prior defaults", &args);
+    let expected = fs::read(&output).unwrap();
+
+    let mut defaults = args.clone();
+    defaults.extend(
+        [
+            "--lfc-threshold",
+            "0",
+            "--alternative",
+            "greater-abs",
+            "--disable-independent-filtering",
+        ]
+        .map(str::to_owned),
+    );
+    invoke("explicit supplied prior defaults", &defaults);
+    assert_eq!(fs::read(&output).unwrap(), expected);
+
+    let marker = output.with_extension("tsv.complete.json");
+    let generation = fs::read(&marker).unwrap();
+    let missing = output.with_file_name("missing.tsv");
+    let path = missing.to_str().unwrap();
+    for flags in [
+        &["--lfc-threshold", "1"][..],
+        &["--alternative", "greater"],
+        &["--use-t"],
+        &["--t-degrees-of-freedom", "4"],
+        &["--t-degrees-of-freedom-file", path],
+        &["--independent-filtering-alpha", "0.1"],
+        &["--independent-filtering-theta", "0,0.5"],
+        &["--independent-filter-metadata-output", path],
+        &["--independent-filter-num-rej-output", path],
+        &["--independent-filter-lowess-output", path],
+    ] {
+        let mut request: Vec<_> = args.iter().map(String::as_str).collect();
+        request.extend_from_slice(flags);
+        run_cli_failure_contains(&request, flags[0]);
+        request.extend(["--contrast", "0,1", "--log-probabilities"]);
+        run_cli_failure_contains(&request, flags[0]);
+        assert_eq!(fs::read(&marker).unwrap(), generation);
+        assert_eq!(fs::read(&output).unwrap(), expected);
+        assert!(!missing.exists());
+    }
 }

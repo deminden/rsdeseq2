@@ -15,6 +15,9 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   all-zero by replacement, even when no other gene needs refitting.
 - Stored Rust queries keep the dispersion and convergence flag of such
   genes, as fresh runs do.
+- The CLI and the library reject Wald test and independent-filtering options
+  that supplied beta-prior fits do not use, before fitting or touching output
+  files. Before, they were ignored.
 
 ## 0.9.0
 

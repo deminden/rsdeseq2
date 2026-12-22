@@ -18,7 +18,8 @@ use crate::results::{
 
 use super::super::{
     Analysis, BaseFitInput, BetaPriorRunOutput, DeseqBuilder, DeseqError, DeseqFit, DesignMatrix,
-    DispersionRequest, ExpandedDesign, Replacement, RunOutput, SuppliedBetaPrior, attach_glm_fit,
+    DispersionRequest, ExpandedDesign, IndependentFilteringOptions, Replacement, RunOutput,
+    SuppliedBetaPrior, attach_glm_fit,
 };
 use super::run::Column;
 
@@ -107,6 +108,18 @@ impl DeseqBuilder {
         design: ExpandedDesign<'_>,
         supplied: SuppliedBetaPrior<'_>,
     ) -> Result<RunOutput, DeseqError> {
+        if self.wald_test_options != Default::default() {
+            return Err(invalid_options(
+                "supplied beta-prior fits require the default two-sided normal Wald test",
+            ));
+        }
+        // Default builders and those explicitly opting out both use plain BH.
+        let filter = &self.independent_filtering_options;
+        if filter.alpha != IndependentFilteringOptions::default().alpha || filter.theta.is_some() {
+            return Err(invalid_options(
+                "supplied beta-prior fits do not support independent-filtering alpha or theta",
+            ));
+        }
         let layout = Layout::new(design)?;
         let mut levels = Vec::new();
         let column = self.resolve_column(analysis.result, &layout.standard, &mut levels)?;

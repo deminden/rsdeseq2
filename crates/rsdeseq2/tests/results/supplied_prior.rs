@@ -306,3 +306,63 @@ fn replacement_merges_only_planned_rows_and_preserves_input_weights() {
         assert!(!skipped.refit_plan.unwrap().requires_refit());
     }
 }
+
+#[test]
+fn supplied_prior_rejects_nondefault_test_and_filter_settings() {
+    let counts =
+        CountMatrix::from_row_major_u32(2, 4, vec![10, 12, 20, 24, 30, 33, 45, 54]).unwrap();
+    let levels = ["A", "A", "B", "B"].map(str::to_owned);
+    let options = BetaPriorRefitOptions::default();
+    let request = Analysis::expanded_beta_prior(
+        &counts,
+        ExpandedDesign::Factor {
+            name: "condition",
+            sample_levels: &levels,
+            reference: "A",
+        },
+        SuppliedBetaPrior {
+            offsets: Offsets::PerSample(&[1.0; 4]),
+            weights: None,
+            dispersions: &[0.05, 0.08],
+            base_mean: &[16.5, 40.5],
+            dispersion_trend: &[0.05, 0.08],
+            options: &options,
+        },
+    );
+    let builder = DeseqBuilder::new();
+    let expected = prior_result(&request).results;
+    let explicit = builder
+        .clone()
+        .disable_independent_filtering()
+        .run(&request)
+        .unwrap();
+    assert_eq!(explicit.results(), Some(&expected));
+
+    for invalid in [
+        builder
+            .clone()
+            .wald_lfc_threshold(1., WaldAlternative::GreaterAbs),
+        builder
+            .clone()
+            .wald_lfc_threshold(0., WaldAlternative::Greater),
+        builder.clone().wald_t_residual_degrees_of_freedom(),
+        builder.clone().wald_t_degrees_of_freedom(4.),
+        builder
+            .clone()
+            .wald_t_per_gene_degrees_of_freedom(vec![3., 5.]),
+        builder.clone().independent_filtering_alpha(0.05),
+        builder.independent_filtering_theta(vec![0., 0.5]),
+    ] {
+        for req in [
+            request,
+            request
+                .result(ResultColumn::Numeric(&[0., 1.]))
+                .log_probabilities(true),
+        ] {
+            assert!(
+                matches!(invalid.run(&req), Err(DeseqError::InvalidOptions { reason })
+                if reason.contains("supplied beta-prior"))
+            );
+        }
+    }
+}
