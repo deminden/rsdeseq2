@@ -25,6 +25,10 @@ DATA = ROOT/'docs/data'
 TIMINGS = DATA/'benchmark_0.9.0_deseq2_1.54.2_timings.tsv'
 AGREEMENT = DATA/'defaults_agreement_0.9.0_deseq2_1.54.2.tsv'
 PRECISION = DATA/'precision_1.54.0_compatible.tsv'
+ENVELOPE = DATA/'gtex_reorder_envelope_deseq2_1.54.2.tsv'
+AIRWAY = DATA/'airway_{}_deseq2_1.54.2_comparison.tsv'
+ASHR = DATA/'airway_dex_ashr_inputs.tsv'
+LOW_DF = ROOT/'crates/rsdeseq2/tests/data/low_df_prior_variance.tsv'
 
 # Numbers that are facts about the software or the data rather than results.
 FIXED = {
@@ -32,6 +36,7 @@ FIXED = {
     '0.05', '0.1', '0.01',  # cutoffs
     '7', '56,200', '3,745', '61', '50',  # replication minimum, panel sizes, replaced genes
     '1', '4',  # worker counts
+    '22,369', '8',  # airway genes with at least ten reads, samples
 }
 CODE = re.compile(r'^```.*?^```', re.MULTILINE | re.DOTALL)
 LINK = re.compile(r'\]\([^)]*\)|https?://\S+|<[^>]+>|`[^`]*`')
@@ -118,8 +123,77 @@ def precision_figures():
     return figures
 
 
+ENVELOPE_FIELDS = ('dispersion', 'log2FoldChange', 'lfcSE', 'stat', 'pvalue', 'padj')
+
+
+def envelope_figures():
+    """rsdeseq2 vs DESeq2 and DESeq2 vs reordered DESeq2 at default settings.
+
+    The README says rsdeseq2 is nowhere further from DESeq2 than DESeq2 is
+    from itself and that neither comparison changes a missing value or a
+    significance call; those statements are checked here too.
+    """
+    rows = [r for r in read(ENVELOPE) if r['settings'] == 'defaults']
+    figures = {}
+    for field in ENVELOPE_FIELDS:
+        selected = [r for r in rows if r['field'] == field]
+        if len(selected) != 11:
+            raise ValueError(f'{field}: expected eleven contrasts')
+        ours = max(float(r['rsdeseq2_max_abs']) for r in selected)
+        theirs = max(float(r['deseq2_max_abs']) for r in selected)
+        if ours > theirs:
+            raise ValueError(f'{field}: rsdeseq2 is further from DESeq2 than DESeq2 is from itself')
+        figures[f'envelope, rsdeseq2, {field}'] = scientific(ours)
+        figures[f'envelope, DESeq2 reordered, {field}'] = scientific(theirs)
+    for r in read(ENVELOPE):
+        counts = [r[k] for k in r if 'mismatches' in k or 'crossings' in k]
+        if any(c not in ('', '0') for c in counts):
+            raise ValueError(f'{r["settings"]}/{r["contrast"]}/{r["field"]}: a mismatch or crossing')
+    return figures
+
+
+AIRWAY_ROWS = (('dispersion', 'dispersion'), ('wald', 'padj'), ('lrt', 'padj'),
+               ('lfcShrink_normal', 'log2FoldChange'), ('lfcShrink_apeglm', 'log2FoldChange'),
+               ('vst', 'value'), ('rlog', 'value'))
+
+
+def airway_figures():
+    figures = {}
+    dex = {(r['output'], r['field']): r for r in read(Path(str(AIRWAY).format('dex')))}
+    for key in AIRWAY_ROWS:
+        row = dex[key]
+        figures[f'airway dex, rsdeseq2, {key[0]}'] = scientific(float(row['rsdeseq2_max_abs_difference']))
+        figures[f'airway dex, DESeq2 reversed, {key[0]}'] = scientific(float(row['deseq2_reordered_max_abs_difference']))
+    for test in ('wald', 'lrt'):
+        row = dex[(test, 'padj')]
+        if any(row[f'rsdeseq2_padj_crossings_{c}'] != '0' for c in ('0.05', '0.1')):
+            raise ValueError(f'airway dex {test}: an adjusted p-value crosses a cutoff')
+    for tool in ('rsdeseq2', 'deseq2'):
+        figures[f'airway dex fit seconds, {tool}'] = f"{float(dex[('fit_seconds', tool)]['rsdeseq2_max_abs_difference']):.2f} s"
+    ashr = {r['measure']: float(r['value']) for r in read(ASHR)}
+    figures['ashr, largest input difference'] = scientific(max(ashr['input_log2FoldChange_max_abs_difference'],
+                                                               ashr['input_lfcSE_max_abs_difference']))
+    figures['ashr, log-likelihood gap'] = f"{abs(ashr['ashr_loglik_on_deseq2_inputs'] - ashr['ashr_loglik_on_rsdeseq2_inputs']):.2f}"
+    figures['ashr, shrunken difference'] = f"{ashr['ashr_on_deseq2_vs_on_rsdeseq2_inputs_max_abs']:.3f}"
+    if f"{ashr['rsdeseq2_vs_deseq2_max_abs']:.3f}" != figures['ashr, shrunken difference']:
+        raise ValueError('the airway ashr difference is not ashr\'s own')
+    figures['ashr, same inputs'] = scientific(ashr['ashr_on_rsdeseq2_inputs_vs_rsdeseq2_max_abs'])
+    cell = {(r['output'], r['field']): r for r in read(Path(str(AIRWAY).format('cell_dex')))}
+    figures['airway cell_dex, dispersion difference'] = f"{float(cell[('dispersion', 'dispersion')]['rsdeseq2_max_abs_difference']):.3f}"
+    figures['airway cell_dex, Wald crossings at 0.1'] = cell[('wald', 'padj')]['rsdeseq2_padj_crossings_0.1']
+    matched = max(float(cell[(t, 'padj')]['deseq2_given_rsdeseq2_prior_max_abs_difference']) for t in ('wald', 'lrt'))
+    figures['airway cell_dex, given rsdeseq2 prior, padj'] = scientific(matched)
+    figures['airway cell_dex, given rsdeseq2 prior, crossings'] = str(
+        sum(int(cell[(t, 'padj')]['deseq2_given_rsdeseq2_prior_padj_crossings_0.1']) for t in ('wald', 'lrt')))
+    prior = next(r for r in read(LOW_DF) if r['case'] == 'airway_cell_dex')
+    figures['airway cell_dex prior variance, DESeq2'] = f"{float(prior['deseq2']):.4f}"
+    figures['airway cell_dex prior variance, rsdeseq2'] = f"{float(prior['oracle']):.4f}"
+    return figures
+
+
 def figures():
-    return {**timing_figures(), **agreement_figures(), **precision_figures()}
+    return {**timing_figures(), **agreement_figures(), **precision_figures(), **envelope_figures(),
+            **airway_figures()}
 
 
 def prose(text):
@@ -167,6 +241,13 @@ REQUIRED = (
     'validated maximum, Log2 fold change', 'validated maximum, Standard error',
     'validated maximum, p-value', 'validated maximum, Adjusted p-value',
     'validated dispersion difference at that gene',
+    *(f'envelope, {who}, {field}' for who in ('rsdeseq2', 'DESeq2 reordered') for field in ENVELOPE_FIELDS),
+    *(f'airway dex, {who}, {key[0]}' for who in ('rsdeseq2', 'DESeq2 reversed') for key in AIRWAY_ROWS),
+    'airway dex fit seconds, rsdeseq2', 'airway dex fit seconds, deseq2',
+    'ashr, largest input difference', 'ashr, log-likelihood gap', 'ashr, shrunken difference',
+    'ashr, same inputs', 'airway cell_dex, dispersion difference', 'airway cell_dex, Wald crossings at 0.1',
+    'airway cell_dex, given rsdeseq2 prior, padj', 'airway cell_dex, given rsdeseq2 prior, crossings',
+    'airway cell_dex prior variance, DESeq2', 'airway cell_dex prior variance, rsdeseq2',
 )
 
 if __name__ == '__main__':

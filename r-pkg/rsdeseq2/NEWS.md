@@ -2,6 +2,10 @@
 
 * DESeq2 1.54.2 is the reference version. Its results equal 1.54.0's on
   every reference fixture.
+* Designs with one to three residual degrees of freedom get the dispersion
+  prior variance that DESeq2's simulation estimates, computed exactly, and
+  `lfcShrink(type = "apeglm")` adapts its prior scale exactly as apeglm does.
+  Both bring results closer to DESeq2's.
 * `DESeq()` warns, with class `rsdeseq2_many_outliers`, when more than
   `warnOutliersFraction` (default 0.01) of the genes with non-zero counts
   have an outlier, and notes designs with more than 50 samples and at most

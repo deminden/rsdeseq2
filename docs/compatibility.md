@@ -117,10 +117,23 @@ profiles follow the original ashr calculation.
 
 Optimizer trajectories, dispersion line-search boundaries and local smoothing
 can amplify small floating-point differences. Exact optimizer replay alone does
-not establish whole-workflow parity. Low-residual-df dispersion-prior estimation
-does not reproduce R's seeded Monte Carlo/loess realization exactly. Compare
+not establish whole-workflow parity. Compare
 normalization, gene/trend/MAP dispersions, coefficients, SEs, Cook's decisions
 and filtering before diagnosing a final p-value difference.
+
+With one to three residual degrees of freedom DESeq2 sets the dispersion
+prior variance from a fixed-seed simulation; rsdeseq2 computes the value that
+simulation estimates. The two agree on most designs and otherwise sit a few
+steps of DESeq2's 1000-point grid apart, which can move dispersions and, for
+genes near a cutoff, significance calls. Given the same prior variance the
+rest of the fit agrees as closely as elsewhere.
+[Spec](provenance/specs/low_df_prior_variance.md) ·
+[airway `~ cell + dex`](data/airway_cell_dex_deseq2_1.54.2_comparison.tsv)
+
+ashr's mixture fit can land on noticeably different mixtures for inputs that
+differ in the seventh digit; rsdeseq2 equals ashr on equal inputs, so a
+difference in ashr-shrunken fold changes traces back to the unshrunken
+estimates. [airway data](data/airway_dex_ashr_inputs.tsv)
 
 The `poscounts` method sums positive log counts and divides by all samples,
 not just the nonzero samples. Rust control-gene indices are zero-based; numeric

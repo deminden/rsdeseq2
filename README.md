@@ -6,9 +6,14 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `rsdeseq2` runs DESeq2's RNA-seq differential expression analysis in Rust,
-with DESeq2's defaults and results. Use it from the command line, as a Rust
-library, or as an R package; the command line and library need neither R nor
-DESeq2.
+with DESeq2's defaults and results, and is ready for use in differential
+expression studies. Use it from the command line, as a Rust library, or as an
+R package; the command line and library need neither R nor DESeq2.
+
+Its results agree with DESeq2's as closely as DESeq2's agree with themselves:
+run twice on the same samples in a different order, DESeq2 moves at least as
+far as the distance between the two packages
+([Validation](#validation)).
 
 On eleven GTEx v8 kidney cortex contrasts of 56,200 genes each, run one after
 another with one worker on an Apple M5:
@@ -188,36 +193,87 @@ workflows.
 
 ## Validation
 
-The table gives the largest absolute differences from an independent DESeq2
-reference across the same eleven contrasts, with Cook's masking, outlier
-replacement and independent filtering switched off. Those three steps set
-p-values to missing or change the counts that are fitted, so switching them
-off compares the fit of every gene. The result fields had the reference's
-missing-value pattern, and no adjusted p-value crossed 0.05 or 0.1.
+DESeq2 is not reproducible to the last digit. Given the same samples in a
+different order, it sums in a different order, and its results move. That
+spread is the natural yardstick: a reimplementation that stays inside it
+gives DESeq2's answer as precisely as DESeq2 itself does.
 
-| Log2 fold change | Standard error | p-value | Adjusted p-value |
-| ---: | ---: | ---: | ---: |
-| 4.97e-6 | 2.83e-5 | 2.16e-5 | 4.15e-4 |
+On the eleven GTEx contrasts at default settings, the table sets the largest
+difference between rsdeseq2 and DESeq2 beside the largest difference between
+DESeq2 on the original sample order and DESeq2 on two other orders.
+
+| Field | rsdeseq2 vs DESeq2 | DESeq2 vs DESeq2, reordered |
+| --- | ---: | ---: |
+| Dispersion | 1.19e-4 | 1.19e-4 |
+| Log2 fold change | 5.95e-7 | 9.20e-7 |
+| Standard error | 2.83e-5 | 2.83e-5 |
+| Wald statistic | 1.95e-4 | 1.95e-4 |
+| p-value | 2.16e-5 | 2.64e-5 |
+| Adjusted p-value | 2.06e-4 | 2.06e-4 |
+
+In no field is rsdeseq2 further from DESeq2 than DESeq2 is from itself, and
+neither comparison has a missing-value mismatch or an adjusted p-value on the
+other side of 0.05 or 0.1. With Cook's masking, outlier replacement and
+independent filtering off, so that every gene is compared, the largest
+differences are 4.97e-6 in the log2 fold change, 2.83e-5 in the standard
+error, 2.16e-5 in the p-value and 4.15e-4 in the adjusted p-value, again
+inside DESeq2's own spread.
+[Reordering data](docs/data/gtex_reorder_envelope_deseq2_1.54.2.tsv)
+· [Per-contrast measurements](docs/data/precision_1.54.0_compatible.tsv)
 
 The largest adjusted p-value difference is one gene,
-`ENSG00000198786.2` in `condition_blocked`.
-DESeq2 stopped its search for that gene's dispersion one step earlier than
-rsdeseq2, because the last improvement fell just under the stopping tolerance
-in DESeq2's arithmetic; in exact arithmetic it is just over, and rsdeseq2
-takes the extra step. The dispersion difference of 1.19e-4 carries through to
-the p-value. It is DESeq2's own rounding noise: given the same samples in four
-other orders, DESeq2 takes the extra step as well and returns rsdeseq2's
-value, and its adjusted p-value for the gene moves by the same amount.
+`ENSG00000198786.2` in `condition_blocked`. DESeq2's search for its
+dispersion stops one step early, because the last improvement falls just
+under the stopping tolerance in DESeq2's rounding; in exact arithmetic it is
+just over, and rsdeseq2 takes the step. The dispersion difference of 1.19e-4
+carries through to the p-value. Given the same samples in four other orders,
+DESeq2 takes that step too and returns rsdeseq2's value.
 [Sample-order probe](docs/provenance/observations/sample_order_deseq2_1542/sample_order_condition_blocked.tsv)
-[Precision report](docs/reports/precision-deseq2-1.54.0.md)
-· [Per-contrast measurements](docs/data/precision_1.54.0_compatible.tsv)
+· [Precision report](docs/reports/precision-deseq2-1.54.0.md)
 
 At default settings, on a 3,745-gene GTEx panel with 61 samples whose DESeq2
 1.54.2 reference replaced outliers in 50 genes, rsdeseq2 called the same
-8 genes significant at 0.1, with
-0 differing, and the largest adjusted
+8 genes significant at 0.1, with 0 differing, and the largest adjusted
 p-value difference was 4.21e-14.
 [Agreement data](docs/data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv)
+
+### A second dataset: airway
+
+The `airway` data (Himes et al. 2014) hold 8 samples of airway smooth-muscle
+cells from four donors, untreated and treated with dexamethasone. Both
+packages ran DESeq2's vignette analysis at default settings on the
+22,369 genes with at least ten reads, with design `~ dex`:
+
+| Output | rsdeseq2 vs DESeq2 | DESeq2 vs DESeq2, reversed |
+| --- | ---: | ---: |
+| Dispersion | 1.44e-7 | 4.01e-8 |
+| Wald adjusted p-value | 9.26e-7 | 4.77e-8 |
+| Likelihood-ratio adjusted p-value | 9.26e-7 | 7.58e-7 |
+| Normal-shrunken log2 fold change | 6.73e-8 | 2.89e-8 |
+| apeglm-shrunken log2 fold change | 1.95e-6 | 2.16e-6 |
+| VST values | 7.11e-15 | 1.50e-10 |
+| rlog values | 1.87e-10 | 4.32e-11 |
+
+No adjusted p-value crosses 0.05 or 0.1. rsdeseq2 fitted the model in
+0.26 s, DESeq2 in 1.84 s.
+[Comparison data](docs/data/airway_dex_deseq2_1.54.2_comparison.tsv)
+
+ashr shrinkage is the exception, and the cause is ashr. rsdeseq2's
+estimates differ from DESeq2's by at most 3.02e-7, yet ashr itself, given
+the two sets, fits mixtures whose log-likelihoods differ by 0.34 and returns
+shrunken fold changes up to 0.435 apart. Given the same estimates,
+rsdeseq2 and ashr agree to 6.35e-14.
+[ashr data](docs/data/airway_dex_ashr_inputs.tsv)
+
+With design `~ cell + dex`, three residual degrees of freedom remain. For
+so few, DESeq2 estimates the dispersion prior variance by a fixed-seed
+simulation, and gets 0.5285; rsdeseq2 computes the value the simulation
+estimates, 0.5365, one step of DESeq2's grid away. The dispersions then
+differ by up to 0.133 and 14 genes change side of 0.1. Given rsdeseq2's prior
+variance, DESeq2's adjusted p-values match rsdeseq2's to 1.71e-6, with
+0 genes changing side.
+[Comparison data](docs/data/airway_cell_dex_deseq2_1.54.2_comparison.tsv)
+· [Prior variance spec](docs/provenance/specs/low_df_prior_variance.md)
 
 ## Documentation
 

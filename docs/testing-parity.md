@@ -10,19 +10,26 @@ wrapped runs check interface equality.
 ### 0.9.0 validation
 
 The checks ran on macOS arm64 (Apple M5) with Rust 1.99.0, R 4.6.2 and
-DESeq2 1.54.2. Numerical results equal 0.8.0's apart from the dispersion and
-convergence flag of genes that replacement leaves all zero, so the
+DESeq2 1.54.2. Numerical results equal 0.8.0's except in three places, each
+moved towards DESeq2: the dispersion and convergence flag of genes that
+replacement leaves all zero, the dispersion prior variance for one to three
+residual degrees of freedom, and the adapted apeglm prior scale. The
 cross-platform replays of 0.8.0 below still describe the arithmetic; the
 hosted workflows repeat them on the tagged commit.
 
 | Check | Result |
 | --- | --- |
-| Portable golden replay, one and four workers | 8,032 Compatible and 458 Converged fields matched their manifests; four Compatible fields changed by design (dispersion and convergence of all-zero rows after replacement) |
-| Rust and CLI | 1,366 workspace tests passed; Clippy, formatting, licence, provenance and documentation gates passed |
+| Portable golden replay, one and four workers | 8,032 Compatible and 458 Converged fields matched their manifests; 16 Compatible fields changed by design (all-zero rows after replacement, and the toy apeglm fit) |
+| Rust and CLI | 1,369 workspace tests passed; Clippy, formatting, licence, provenance and documentation gates passed |
 | R source package | R 4.6.2 passed 2,950 test expectations; `R CMD check` reported only the Rust runtime's `_abort` import |
-| Rust, CLI and installed R package | All 22,528 Portable fields matched across the three interfaces, and the 22,470 fields of a default-settings run matched too |
+| Rust, CLI and installed R package | All Portable fields matched across the three interfaces, at validated and default settings |
 | Eleven GTEx contrasts, masking, replacement and filtering off | Result and diagnostic tables byte-identical to 0.8.0's |
 | Eleven GTEx contrasts, default settings | Same significant genes and missing values as DESeq2 1.54.2 run at its defaults. [Agreement data](data/defaults_agreement_0.9.0_deseq2_1.54.2.tsv) |
+| Eleven GTEx contrasts against DESeq2 on two other sample orders | In every field and contrast rsdeseq2's largest difference from DESeq2 is at most DESeq2's own over the 11 contrasts; no missing-value or significance changes in either. [Data](data/gtex_reorder_envelope_deseq2_1.54.2.tsv) |
+| `airway`, `~ dex` | Every output within 2e-6 of DESeq2 except ashr, whose own mixture fit moves by 0.435 between DESeq2's and rsdeseq2's estimates; on equal inputs rsdeseq2 equals ashr to 6e-14. [Data](data/airway_dex_deseq2_1.54.2_comparison.tsv) · [ashr](data/airway_dex_ashr_inputs.tsv) |
+| `airway`, `~ cell + dex` (three residual degrees of freedom) | DESeq2's simulated prior variance is one grid step from the exact value; given rsdeseq2's value, DESeq2 matches rsdeseq2 to 2e-6 with no significance changes. [Data](data/airway_cell_dex_deseq2_1.54.2_comparison.tsv) |
+| Small-design prior variance | 18 recorded designs: equal to an independent oracle in all, to DESeq2 in 11, within 4 grid steps in the rest. [Spec](provenance/specs/low_df_prior_variance.md) |
+| Root search for the apeglm prior | 98 recorded searches reproduced point for point. [Spec](provenance/specs/uniroot_steps.md) |
 
 ### 0.8.0 validation
 
