@@ -10,30 +10,31 @@ with DESeq2's defaults and results, and is ready for use in differential
 expression studies. Use it from the command line, as a Rust library, or as an
 R package; the command line and library need neither R nor DESeq2.
 
-**2.8× faster than DESeq2 with 4.5× less memory at default settings, and the
+**5.9× faster than DESeq2 with 8.7× less memory at default settings, and the
 same significant genes.** With outlier handling and filtering off, it is
-5.1× faster with 7.9× less memory.
+5.6× faster with 10.2× less memory.
 
 ## Speed and memory
 
 Eleven GTEx v8 kidney cortex contrasts of 56,200 genes each, run one after
-another on an Apple M5, with one worker for each tool:
+another on an Apple M5, with one worker for each tool. rsdeseq2 ran from the
+command line:
 
-| | rsdeseq2 0.9.0 | DESeq2 1.54.2 | Improvement |
+| | rsdeseq2 0.9.1 | DESeq2 1.54.2 | Improvement |
 | --- | ---: | ---: | ---: |
 | **Default settings** | | | |
-| Total time | 67.6 s | 189.6 s | **2.8× faster** |
-| Peak memory | 416 MiB | 1,851 MiB | **4.5× less** |
+| Total time | 31.9 s | 188.2 s | **5.9× faster** |
+| Peak memory | 213 MiB | 1,852 MiB | **8.7× less** |
 | **Masking, replacement and filtering off** | | | |
-| Total time | 34.2 s | 175.5 s | **5.1× faster** |
-| Peak memory | 226 MiB | 1,781 MiB | **7.9× less** |
+| Total time | 31.3 s | 176.3 s | **5.6× faster** |
+| Peak memory | 175 MiB | 1,784 MiB | **10.2× less** |
 
 rsdeseq2 also runs in parallel, with identical results for any number of
-workers. With 4 workers the same contrasts took 23.7 s at default settings
-and 12.1 s with those steps off, and peak memory stayed at 420 MiB and
-229 MiB.
-[Benchmarks and how to reproduce them](docs/benchmarks.md#090-comparison-with-deseq2)
-· [Timing data](docs/data/benchmark_0.9.0_deseq2_1.54.2_timings.tsv)
+workers. With 4 workers the same contrasts took 11.6 s at default settings
+and 11.1 s with those steps off, and peak memory stayed at 216 MiB and
+178 MiB.
+[Benchmarks and how to reproduce them](docs/benchmarks.md#091-comparison-with-deseq2)
+· [Timing data](docs/data/benchmark_0.9.1_deseq2_1.54.2_timings.tsv)
 
 In all eleven contrasts at default settings both tools called the same genes
 significant at adjusted p-values below 0.05 and 0.1, with no difference in

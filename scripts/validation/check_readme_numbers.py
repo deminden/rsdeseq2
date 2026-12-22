@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/'docs/data'
-TIMINGS = DATA/'benchmark_0.9.0_deseq2_1.54.2_timings.tsv'
+TIMINGS = DATA/'benchmark_0.9.1_deseq2_1.54.2_timings.tsv'
 AGREEMENT = DATA/'defaults_agreement_0.9.0_deseq2_1.54.2.tsv'
 PRECISION = DATA/'precision_1.54.0_compatible.tsv'
 ENVELOPE = DATA/'gtex_reorder_envelope_deseq2_1.54.2.tsv'

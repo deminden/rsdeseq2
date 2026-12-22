@@ -1,5 +1,28 @@
 # Benchmark procedure
 
+## 0.9.1 comparison with DESeq2
+
+The rsdeseq2 0.9.1 command line, built with Cargo's release profile by Rust
+1.99.0, against DESeq2 1.54.2. The machine, inputs, software and matched
+runner are those of the [0.9.0 comparison](#090-comparison-with-deseq2)
+below: eleven GTEx contrasts, three alternating pairs each, one process at a
+time, one fitting worker and one BLAS thread for both tools. Contrasts ran as
+separate jobs while no other computation was running; a job that another
+program interrupted was discarded and repeated whole. Totals sum the
+per-contrast medians; peak memory is the largest per-process resident set.
+
+| Settings | rsdeseq2 time | DESeq2 time | DESeq2 / rsdeseq2 | rsdeseq2 peak memory | DESeq2 peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 31.9 s | 188.2 s | 5.9× | 213 MiB | 1,852 MiB |
+| Masking, replacement and filtering off | 31.3 s | 176.3 s | 5.6× | 175 MiB | 1,784 MiB |
+
+With four workers, rsdeseq2 took 11.6 s at default settings (peak 216 MiB)
+and 11.1 s with masking, replacement and filtering off (peak 178 MiB). DESeq2
+was not run with more workers. The default times are for writing the result
+table alone; runs with extra diagnostic outputs, the R package and the Rust
+library refit all genes and take longer.
+[Raw timings](data/benchmark_0.9.1_deseq2_1.54.2_timings.tsv)
+
 ## 0.9.1: refitting only affected genes
 
 When `rsdeseq2 wald` writes the result table alone, 0.9.1 refits only the
