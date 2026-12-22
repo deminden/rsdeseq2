@@ -115,9 +115,9 @@ dependencies = [
 
 [[package]]
 name = "rcompat-lbfgsb"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "995aceddb3232cec7a6fc46ccb5770a4661b8d4efc55c72f38ec435eba3147b5"
+checksum = "9560ff8d2ff1fea4170fc3b611cc0c7773c90ad09c0a27a450db3613d630b8c4"
 
 [[package]]
 name = "rcompat-locfit"
