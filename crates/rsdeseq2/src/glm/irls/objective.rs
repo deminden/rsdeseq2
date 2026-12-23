@@ -311,23 +311,73 @@ pub(super) fn beta_log2_r_centered_gradient(
     upper: f64,
     ndeps: &[f64],
 ) -> Result<Vec<f64>, DeseqError> {
-    let mut candidate = vec![0.0; beta.len()];
-    beta_log2_r_centered_gradient_into(input, beta, lower, upper, ndeps, &mut candidate)
+    let mut scratch = StencilScratch::default();
+    beta_log2_r_centered_gradient_into(input, beta, lower, upper, ndeps, &mut scratch)
 }
 
+/// Buffers of the centered gradient, reused over the evaluations of a worker.
+#[derive(Default)]
+pub(super) struct StencilScratch {
+    candidate: Vec<f64>,
+    /// Linear predictor of the columns before the perturbed one.
+    prefix: Vec<f64>,
+    /// Linear predictor at the perturbed point.
+    eta: Vec<f64>,
+    /// Linear predictor at the unperturbed point.
+    base: Vec<f64>,
+}
+
+impl StencilScratch {
+    fn prepare(&mut self, x: &DenseMatrix, beta: &[f64]) {
+        self.candidate.clear();
+        self.candidate.extend_from_slice(beta);
+        for values in [&mut self.prefix, &mut self.eta, &mut self.base] {
+            values.clear();
+            values.resize(x.nrows(), 0.0);
+        }
+        for (col, &coefficient) in beta.iter().enumerate() {
+            add_column(&mut self.base, x.column(col), coefficient);
+        }
+    }
+}
+
+fn add_column(eta: &mut [f64], column: &[f64], coefficient: f64) {
+    for (eta, &x) in eta.iter_mut().zip(column) {
+        *eta = x.mul_add(coefficient, *eta);
+    }
+}
+
+/// Every linear predictor adds the columns in order with fused operations, so
+/// the shared prefix gives the bits of a full evaluation. A sample with a zero
+/// in the perturbed column keeps its unperturbed predictor and contributes
+/// exactly zero, provided that its mean is in the ordinary range.
 pub(super) fn beta_log2_r_centered_gradient_into(
     input: &BetaOptimInput<'_>,
     beta: &[f64],
     lower: f64,
     upper: f64,
     ndeps: &[f64],
-    candidate: &mut [f64],
+    scratch: &mut StencilScratch,
 ) -> Result<Vec<f64>, DeseqError> {
     let ln2 = std::f64::consts::LN_2;
     let size = input.dispersion.recip();
-    candidate.copy_from_slice(beta);
+    scratch.prepare(input.x, beta);
+    let StencilScratch {
+        candidate,
+        prefix,
+        eta,
+        base,
+    } = scratch;
+    let ordinary = base
+        .iter()
+        .zip(input.nf)
+        .all(|(&eta, &factor)| stencil_mean(eta, factor, size).is_some());
     let mut gradient = try_filled_vec(beta.len(), 0.0, "IRLS refit centered gradient")?;
     for (col, value) in gradient.iter_mut().enumerate() {
+        let column = input.x.column(col);
+        if col > 0 {
+            add_column(prefix, input.x.column(col - 1), beta[col - 1]);
+        }
         let forward_step = ndeps[col].min(upper - beta[col]);
         let backward_step = ndeps[col].min(beta[col] - lower);
         let denominator = forward_step + backward_step;
@@ -345,17 +395,24 @@ pub(super) fn beta_log2_r_centered_gradient_into(
         let coordinate_change = (forward - backward) * ln2;
         let precision = input.ridge_lambda[col] * ln2.powi(2);
         let ridge_change = (0.5 * precision) * (forward - backward) * (forward + backward);
+        eta.copy_from_slice(prefix);
+        for (later, &coefficient) in candidate.iter().enumerate().skip(col) {
+            add_column(eta, input.x.column(later), coefficient);
+        }
         let mut roundoff = 0.0;
         let centered = (0..input.x.nrows())
             .try_fold(0.0, |difference, sample| {
-                let term = beta_log2_sample_loss_change(
-                    input,
-                    candidate,
-                    col,
-                    sample,
-                    size,
-                    coordinate_change,
-                )?;
+                let term = if ordinary && column[sample] == 0.0 {
+                    0.0
+                } else {
+                    beta_log2_sample_loss_change(
+                        f64::from(input.counts[sample]),
+                        input.nf[sample],
+                        eta[sample],
+                        column[sample] * coordinate_change,
+                        size,
+                    )?
+                };
                 let weight = input.weights.map_or(1.0, |weights| weights[sample]);
                 // The signed sample changes can nearly cancel at an optimum.
                 let increment = weight * term - roundoff;
@@ -381,37 +438,34 @@ pub(super) fn beta_log2_r_centered_gradient_into(
     Ok(gradient)
 }
 
-fn beta_log2_sample_loss_change(
-    input: &BetaOptimInput<'_>,
-    backward: &[f64],
-    col: usize,
-    sample: usize,
-    size: f64,
-    coordinate_change: f64,
-) -> Option<f64> {
-    let eta = backward
-        .iter()
-        .copied()
-        .enumerate()
-        .fold(0.0, |eta, (j, coefficient)| {
-            input.x[(sample, j)].mul_add(coefficient, eta)
-        });
-    let delta = input.x[(sample, col)] * coordinate_change;
+/// The mean and its share of `mean + size`, or `None` outside the range in
+/// which the stencil formula is safe.
+fn stencil_mean(eta: f64, factor: f64, size: f64) -> Option<(f64, f64)> {
     // Leave room for exp2 and the offset product at the other end of the
     // stencil. The direct R objective handles wider steps and extreme means.
-    if eta.abs() > 1020.0 || delta.abs() > 1.0 {
+    if eta.abs() > 1020.0 {
         return None;
     }
-    let mu = input.nf[sample] * 2.0_f64.powf_p(eta);
+    let mu = factor * 2.0_f64.powf_p(eta);
     let total = mu + size;
     if mu < 3.0 * f64::MIN_POSITIVE || mu > f64::MAX / 3.0 || !total.is_finite() {
         return None;
     }
     let share = mu.min(size) / total;
-    if !share.is_normal() {
+    share.is_normal().then_some((mu, share))
+}
+
+fn beta_log2_sample_loss_change(
+    count: f64,
+    factor: f64,
+    eta: f64,
+    delta: f64,
+    size: f64,
+) -> Option<f64> {
+    if delta.abs() > 1.0 {
         return None;
     }
-    let count = f64::from(input.counts[sample]);
+    let (mu, share) = stencil_mean(eta, factor, size)?;
     // The means satisfy mu_forward = mu * exp(delta). Evaluate the change in
     // log(size + mu) after factoring out the larger contribution. Terms that
     // depend only on the count or dispersion cancel exactly.

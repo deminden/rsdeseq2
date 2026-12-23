@@ -794,6 +794,7 @@ fn checked_output_elements(rows: usize, columns: usize) -> Result<usize, DeseqEr
         })
 }
 
+#[derive(Clone, Copy)]
 struct OptimFallbackInput<'a, const SELECTED: bool> {
     rows: IrlsRows<'a, SELECTED>,
     x: &'a DenseMatrix,

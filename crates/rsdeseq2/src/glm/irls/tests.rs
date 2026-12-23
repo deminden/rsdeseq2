@@ -1220,3 +1220,207 @@ struct HardROptimResult {
 struct HardROptimCounts {
     gradient: usize,
 }
+
+/// The gradient evaluated one sample and one full linear predictor at a time.
+fn sample_by_sample_centered_gradient(
+    input: &BetaOptimInput<'_>,
+    beta: &[f64],
+    lower: f64,
+    upper: f64,
+    ndeps: &[f64],
+) -> Result<Vec<f64>, DeseqError> {
+    let ln2 = std::f64::consts::LN_2;
+    let size = input.dispersion.recip();
+    let mut candidate = beta.to_vec();
+    let mut gradient = try_filled_vec(beta.len(), 0.0, "IRLS refit centered gradient")?;
+    for (col, value) in gradient.iter_mut().enumerate() {
+        let forward_step = ndeps[col].min(upper - beta[col]);
+        let backward_step = ndeps[col].min(beta[col] - lower);
+        let denominator = forward_step + backward_step;
+        if lower == upper {
+            continue;
+        }
+        let backward = beta[col] - backward_step;
+        let forward = beta[col] + forward_step;
+        if denominator <= 0.0 || (forward == beta[col] && backward == beta[col]) {
+            return Err(DeseqError::UnsupportedFeature {
+                feature: format!("optim fallback stencil cannot perturb coordinate {col}"),
+            });
+        }
+        candidate[col] = backward;
+        let coordinate_change = (forward - backward) * ln2;
+        let precision = input.ridge_lambda[col] * ln2.powi(2);
+        let ridge_change = (0.5 * precision) * (forward - backward) * (forward + backward);
+        let mut roundoff = 0.0;
+        let centered = (0..input.x.nrows())
+            .try_fold(0.0, |difference, sample| {
+                let term =
+                    sample_loss_change(input, &candidate, col, sample, size, coordinate_change)?;
+                let weight = input.weights.map_or(1.0, |weights| weights[sample]);
+                // The signed sample changes can nearly cancel at an optimum.
+                let increment = weight * term - roundoff;
+                let next = difference + increment;
+                roundoff = (next - difference) - increment;
+                Some(next)
+            })
+            .map(|difference| difference + ridge_change)
+            .filter(|difference| difference.is_finite());
+        let difference = match centered {
+            Some(difference) => difference,
+            None => {
+                // Keep the R objective's behaviour when a stencil leaves the
+                // ordinary floating-point range.
+                let before = beta_log2_r_objective(input, &candidate)?;
+                candidate[col] = forward;
+                beta_log2_r_objective(input, &candidate)? - before
+            }
+        };
+        candidate[col] = beta[col];
+        *value = difference / denominator;
+    }
+    Ok(gradient)
+}
+
+fn sample_loss_change(
+    input: &BetaOptimInput<'_>,
+    backward: &[f64],
+    col: usize,
+    sample: usize,
+    size: f64,
+    coordinate_change: f64,
+) -> Option<f64> {
+    let eta = backward
+        .iter()
+        .copied()
+        .enumerate()
+        .fold(0.0, |eta, (j, coefficient)| {
+            input.x[(sample, j)].mul_add(coefficient, eta)
+        });
+    let delta = input.x[(sample, col)] * coordinate_change;
+    // Leave room for exp2 and the offset product at the other end of the
+    // stencil. The direct R objective handles wider steps and extreme means.
+    if eta.abs() > 1020.0 || delta.abs() > 1.0 {
+        return None;
+    }
+    let mu = input.nf[sample] * 2.0_f64.powf_p(eta);
+    let total = mu + size;
+    if mu < 3.0 * f64::MIN_POSITIVE || mu > f64::MAX / 3.0 || !total.is_finite() {
+        return None;
+    }
+    let share = mu.min(size) / total;
+    if !share.is_normal() {
+        return None;
+    }
+    let count = f64::from(input.counts[sample]);
+    // The means satisfy mu_forward = mu * exp(delta). Evaluate the change in
+    // log(size + mu) after factoring out the larger contribution. Terms that
+    // depend only on the count or dispersion cancel exactly.
+    let term = if mu <= size {
+        let shifted = share * delta.exp_m1_p();
+        (count + size).mul_add(shifted.ln_1p_p(), -count * delta)
+    } else {
+        let shifted = share * (-delta).exp_m1_p();
+        (count + size).mul_add(shifted.ln_1p_p(), size * delta)
+    };
+    Some(term)
+}
+
+#[test]
+fn centered_gradient_equals_the_sample_by_sample_evaluation() {
+    let samples = 57;
+    // Dummy columns, a covariate with zeros and negative values, and a large one.
+    let mut values = Vec::new();
+    let mut counts = Vec::new();
+    let mut factors = Vec::new();
+    let mut weights = Vec::new();
+    for i in 0..samples {
+        let u = ((i * 37 + 11) % 101) as f64 / 101.0;
+        values.extend([
+            1.0,
+            f64::from(i % 3 == 1),
+            f64::from(i % 3 == 2),
+            if i % 5 == 0 { 0.0 } else { u - 0.5 },
+            1600.0 * u,
+            f64::from(i % 2 == 0),
+        ]);
+        counts.push(((i * i * 31) % 900) as u32);
+        factors.push(0.4 + u);
+        weights.push(if i % 7 == 0 { 0.0 } else { u });
+    }
+    let x = DenseMatrix::from_row_major(samples, 6, &values).unwrap();
+    let ridge_lambda = [1e-6, 1e-6, 0.3, 1e-6, 1e-6, 0.0];
+    for weights in [None, Some(weights.as_slice())] {
+        for dispersion in [1e-8, 0.2, 40.0] {
+            for beta in [
+                [3.0, -0.5, 0.7, 1.25, 0.001, -0.3],
+                [-2.0, 0.0, 0.0, -9.0, -0.004, 4.0],
+                // At the bounds, and with predictors beyond the ordinary range.
+                [30.0, -30.0, 30.0, 0.1, 0.01, -30.0],
+                [1.0, 1.0, 1.0, 1.0, 1.5, 1.0],
+                [0.0, 0.0, 0.0, 0.0, -1.5, 0.0],
+            ] {
+                let input = BetaOptimInput {
+                    x: &x,
+                    counts: &counts,
+                    nf: &factors,
+                    dispersion,
+                    weights,
+                    ridge_lambda: &ridge_lambda,
+                };
+                let steps = [1e-3; 6];
+                let expected =
+                    sample_by_sample_centered_gradient(&input, &beta, -30.0, 30.0, &steps).unwrap();
+                let actual =
+                    beta_log2_r_centered_gradient(&input, &beta, -30.0, 30.0, &steps).unwrap();
+                assert!(
+                    expected
+                        .iter()
+                        .zip(&actual)
+                        .all(|(expected, actual)| expected.to_bits() == actual.to_bits()),
+                    "{expected:?} {actual:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn refits_do_not_depend_on_the_workers() {
+    let genes = 24;
+    let samples = 12;
+    let counts: Vec<u32> = (0..genes * samples)
+        .map(|i| ((i * 7919) % 613) as u32 * u32::from(i % 5 != 0) + 1)
+        .collect();
+    let counts = CountMatrix::from_row_major_u32(genes, samples, counts).unwrap();
+    let mut design = Vec::new();
+    for i in 0..samples {
+        design.extend([1.0, f64::from(i % 2 == 0), i as f64 / 4.0]);
+    }
+    let design = DesignMatrix::from_row_major(samples, 3, design, None).unwrap();
+    let factors = vec![1.0; samples];
+    let dispersions: Vec<f64> = (0..genes).map(|gene| 0.1 + gene as f64 / 3.0).collect();
+    let fit = |workers, options: IrlsOptions| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .unwrap()
+            .install(|| {
+                fit_fixed_dispersion_glm(
+                    GlmInput::new(&counts, Offsets::PerSample(&factors), &dispersions),
+                    &design,
+                    options,
+                )
+            })
+    };
+    for precision in [Precision::Compatible, Precision::Converged] {
+        let options = IrlsOptions {
+            force_optim: true,
+            precision,
+            ..Default::default()
+        };
+        assert_eq!(
+            fit(1, options.clone()).unwrap(),
+            fit(4, options.clone()).unwrap()
+        );
+    }
+}
