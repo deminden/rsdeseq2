@@ -2,7 +2,7 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
-## Unreleased
+## 0.11.0
 
 - Genes that leave the main coefficient loop are refitted over the workers
   instead of one after another. This removes a long single-core stretch in

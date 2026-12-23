@@ -1,4 +1,4 @@
-# rsdeseq2 (unreleased)
+# rsdeseq2 0.11.0
 
 * `DESeq()` warns when statistics can be wrong, with the classes
   `rsdeseq2_unscaled_covariates`, `rsdeseq2_not_converged` and

@@ -7,6 +7,17 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.11.0 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.10.1's |
+| Command line on GTEx thyroid (24,682 genes, 683 samples) and TCGA lung (26,074 genes, 998 samples) | Wald tables byte-identical to 0.10.1's |
+| Command line on 2,239 GTEx genes with raw and with scaled covariates, both precisions | Wald tables byte-identical to 0.10.1's |
+| The same genes against DESeq2 1.54.2 | Largest difference in the Wald statistic 0.00007 with raw and 0.006 with scaled covariates |
+| Second fits with one and with eight workers | Results and diagnostics byte-identical |
+| R package on a GTEx contrast | Fit object, `results()` and dataset columns identical to 0.9.3's |
+
 ### 0.10.1 validation
 
 | Check | Result |
