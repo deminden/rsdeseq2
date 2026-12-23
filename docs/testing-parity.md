@@ -7,6 +7,17 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.9.3 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.9.2's |
+| Selected against complete refit | Every field identical with size factors, normalization factors, control genes and formula sample offsets, for the Wald test and the likelihood-ratio test, three trend types and 0 to 7 refitted genes |
+| Dispersion starts of refitted genes | `DESeq()`'s gene-wise dispersions of ten refitted genes equal DESeq2's own fit of those genes alone, bit for bit; the R package's agree with `DESeq()`'s to 1e-7. [Spec](provenance/specs/replacement_refit_start.md) |
+| `wald-batch` | Every block equals a separate `wald` run, including weights, t tests, replacement settings and missing values, and on a GTEx design with four contrasts |
+| Command line on eleven GTEx contrasts | Wald and likelihood-ratio tables at default settings byte-identical to 0.9.2's |
+| R package with normalization factors against DESeq2 on eleven GTEx contrasts | Same missing values and same genes below adjusted p-values of 0.05 and 0.1 in every contrast |
+
 ### 0.9.2 validation
 
 | Check | Result |
@@ -162,7 +173,7 @@ Use the pinned environment and its restored dependencies. From the repository ro
 mkdir -p results/checks/r
 scripts/release/build_r_source.sh results/checks/r
 (cd results/checks/r && \
-  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.2.tar.gz)
+  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.3.tar.gz)
 cargo build --release --locked -p rsdeseq2 --example evaluate_r_interface
 Rscript --vanilla scripts/validation/check_rust_r_identity.R \
   target/release/examples/evaluate_r_interface results/checks/r/rsdeseq2.Rcheck \

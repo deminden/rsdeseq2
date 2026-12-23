@@ -1,5 +1,24 @@
 # Benchmark procedure
 
+## 0.9.3: the R package with normalization factors
+
+The rsdeseq2 0.9.3 R package against DESeq2 1.54.2, measured like the
+[0.9.2 comparison](#092-the-r-package-against-deseq2) below, with gene and
+sample specific normalization factors on every dataset. The factors combine
+size factors with simulated transcript-length factors (log-normal, standard
+deviation 0.15), the shape a tximport dataset gives `DESeq()`.
+
+| | rsdeseq2 | DESeq2 | DESeq2 / rsdeseq2 |
+| --- | ---: | ---: | ---: |
+| Total time | 38.8 s | 158.3 s | 4.1× |
+| Peak memory of the R process | 1,198 MiB | 1,942 MiB | 1.6× |
+
+In every pair both tools had the same missing values and the same genes below
+adjusted p-values of 0.05 and 0.1.
+[Raw timings](data/benchmark_r_factors_0.9.3_deseq2_1.54.2_timings.tsv) ·
+[Script](../scripts/benchmarks/benchmark_gtex_r_package.py), with
+`--normalization factors`
+
 ## 0.9.2: the R package against DESeq2
 
 The rsdeseq2 0.9.2 R package against DESeq2 1.54.2, inside R 4.6.2, on the

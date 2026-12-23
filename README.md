@@ -92,7 +92,7 @@ Rtools on Windows). Install the source package attached to the release:
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.2/rsdeseq2_0.9.2.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.9.3/rsdeseq2_0.9.3.tar.gz",
   repos = NULL, type = "source"
 )
 ```
@@ -105,7 +105,7 @@ install.packages(
 ```sh
 cargo install --path crates/rsdeseq2 --locked   # command line
 scripts/release/build_r_source.sh .             # R source package
-R CMD INSTALL rsdeseq2_0.9.2.tar.gz
+R CMD INSTALL rsdeseq2_0.9.3.tar.gz
 ```
 
 ## Compare treated and control samples
@@ -197,6 +197,8 @@ For the same workflow from the command line, see the [CLI guide](docs/cli.md).
   normalization factors.
 - Estimate dispersions and run negative-binomial Wald or likelihood-ratio
   tests. Test coefficients or contrasts and compute adjusted p-values.
+- Test several contrasts from one fit, with `rsdeseq2 wald-batch` or R's
+  `resultsList()`.
 - Apply Cook’s distance diagnostics, outlier replacement and refitting, and
   independent filtering.
 - Run variance-stabilizing (VST) and regularized log (rlog) transformations,
@@ -297,7 +299,7 @@ variance, DESeq2's adjusted p-values match rsdeseq2's to 1.71e-6, with
 
 ## Documentation
 
-- [0.9.2 release notes](docs/releases/0.9.2.md)
+- [0.9.3 release notes](docs/releases/0.9.3.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

@@ -1,3 +1,13 @@
+# rsdeseq2 0.9.3
+
+* `DESeq()` refits only the genes changed by outlier replacement when the
+  dataset has normalization factors, for example from tximport. Fits with
+  observation weights or `precision = "converged"` still refit every gene.
+* Those refits start the dispersion search from the normalization factors of
+  the refitted genes, as DESeq2 does. Dispersions of refitted genes, and
+  results that depend on them, move towards DESeq2's, usually by less than
+  1e-5. Results without normalization factors are unchanged.
+
 # rsdeseq2 0.9.2
 
 * `DESeq()` is faster on data with outlier counts: after replacing them it
