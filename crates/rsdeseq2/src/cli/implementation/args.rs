@@ -15,6 +15,7 @@ pub(super) use crate::design::{
     ExpandedFactorSpec, ExpandedNumericSpec, expanded_additive_design,
     expanded_additive_factor_design, expanded_factor_design,
 };
+pub(super) use crate::dispersion::CoxReidDeterminant;
 pub(super) use crate::errors::DeseqError;
 pub(super) use crate::glm::{
     BetaPriorRefitOptions, ExpandedModelBetaPriorDesignInput, WaldAlternative,
@@ -380,7 +381,8 @@ pub(super) struct WaldBatchArgs {
     pub(super) test: WaldTestArgs,
     #[command(flatten)]
     pub(super) filtering: ResultFilteringArgs,
-    /// Fitting precision for the shared model.
+    /// Fitting precision for the shared model. deseq2 reproduces DESeq2 in designs with about 80
+    /// coefficients or more too.
     #[arg(
         long,
         value_enum,
@@ -428,7 +430,8 @@ pub(super) struct LrtArgs {
 #[derive(Clone, Copy, Debug, clap::Args)]
 #[command(next_help_heading = "Test and contrast")]
 pub(super) struct AnalysisModeArgs {
-    /// Fitting precision. Use converged for numerical validation and investigating unusual fits.
+    /// Fitting precision. Use converged for numerical validation and investigating unusual fits,
+    /// and deseq2 to reproduce DESeq2 in designs with about 80 coefficients or more too.
     #[arg(long, value_enum, default_value = "compatible")]
     pub(super) precision: PrecisionArg,
     /// Include natural log p-value and adjusted p-value columns.
@@ -440,12 +443,22 @@ pub(super) struct AnalysisModeArgs {
 pub(super) enum PrecisionArg {
     Compatible,
     Converged,
+    Deseq2,
+}
+
+impl PrecisionArg {
+    pub(super) fn determinant(self) -> CoxReidDeterminant {
+        match self {
+            Self::Deseq2 => CoxReidDeterminant::Deseq2,
+            Self::Compatible | Self::Converged => CoxReidDeterminant::Logarithm,
+        }
+    }
 }
 
 impl From<PrecisionArg> for Precision {
     fn from(value: PrecisionArg) -> Self {
         match value {
-            PrecisionArg::Compatible => Self::Compatible,
+            PrecisionArg::Compatible | PrecisionArg::Deseq2 => Self::Compatible,
             PrecisionArg::Converged => Self::Converged,
         }
     }

@@ -13,7 +13,8 @@ pub(super) fn run_wald_batch(args: WaldBatchArgs) -> Result<(), DeseqError> {
         .ok_or_else(|| invalid_options("expected at least one contrast row"))?;
     let min_replicates = args.filtering.min_replicates_for_replace.0;
     let warn_outliers_fraction = args.filtering.warn_outliers_fraction;
-    let builder = run_wald::wald_builder(&counts, args.normalization, args.test, args.filtering)?;
+    let builder = run_wald::wald_builder(&counts, args.normalization, args.test, args.filtering)?
+        .cox_reid_determinant(args.precision.determinant());
     let replacement = cli_replacement_options(&design, min_replicates)?;
     let mut analysis = Analysis::new(&counts, &design)
         .replacement(Replacement::Off)

@@ -54,7 +54,9 @@ pub(super) fn armijo_search(
 
         let theta_kappa = -dispersion_log_posterior_objective(objective, proposed_log_alpha)?;
         let theta_hat_kappa = -lp - kappa * epsilon * dlp * dlp;
-        if !theta_hat_kappa.is_finite() {
+        // The objective is infinite only under CoxReidDeterminant::Deseq2. The
+        // comparisons below then follow IEEE arithmetic, as DESeq2's do.
+        if !theta_hat_kappa.is_finite() && lp.is_finite() {
             return Err(DeseqError::NonFiniteValue {
                 context: "dispersion line-search Armijo bound".to_string(),
                 index: Some(0),
@@ -62,11 +64,13 @@ pub(super) fn armijo_search(
             });
         }
         let mut lp_new = -theta_kappa;
+        let finite = lp.is_finite() && lp_new.is_finite();
         let rounded_acceptance = theta_kappa <= theta_hat_kappa;
         let roundoff = f64::EPSILON * lp.abs().max(lp_new.abs());
         // On short steps, integrating the score avoids subtracting two
         // large rounded posterior values near the optimum.
         let (accepted, recovered) = if recheck_map_gain
+            && finite
             && (theta_kappa - theta_hat_kappa).abs() <= 4.0 * roundoff
             && (proposed_log_alpha - log_alpha).abs() <= 0.001
         {
@@ -117,6 +121,7 @@ pub(super) fn armijo_search(
             log_alpha = proposed_log_alpha;
             last_change = match recovered {
                 Some((_, gain)) => gain,
+                None if !finite => lp_new - lp,
                 None => checked::try_sub(lp_new, lp)
                     .nonfinite_at("dispersion line-search accepted objective change", Some(0))?,
             };
@@ -125,6 +130,7 @@ pub(super) fn armijo_search(
             // resolve convergence from the two rounded posterior values.
             let cutoff_band = 2.0 * roundoff;
             let unresolved_cutoff = recheck_map_gain
+                && finite
                 && recovered.is_none()
                 && last_change > 0.0
                 && options.disp_tol - last_change <= cutoff_band;

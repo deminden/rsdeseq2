@@ -125,18 +125,20 @@ pub(super) fn dispersion_log_posterior_objective(
                 feature: "Cox-Reid dispersion objective requires a design matrix".to_string(),
             });
         };
-        posterior = checked::try_add(
-            posterior,
-            cox_reid_adjustment_weighted_with_threshold_prepared(
-                design,
-                input.mu,
-                log_alpha,
-                input.weights,
-                input.weight_threshold,
-                input.prepared_cox,
-            )?,
-        )
-        .nonfinite_at("dispersion log posterior Cox-Reid sum", Some(0))?;
+        let adjustment = cox_reid_adjustment_weighted_with_threshold_prepared(
+            design,
+            input.mu,
+            log_alpha,
+            input.weights,
+            input.weight_threshold,
+            input.prepared_cox,
+        )?;
+        // Only CoxReidDeterminant::Deseq2 returns an infinite adjustment.
+        if adjustment.is_infinite() {
+            return Ok(adjustment);
+        }
+        posterior = checked::try_add(posterior, adjustment)
+            .nonfinite_at("dispersion log posterior Cox-Reid sum", Some(0))?;
     }
     if let Some(prior) = input.prior {
         Ok(

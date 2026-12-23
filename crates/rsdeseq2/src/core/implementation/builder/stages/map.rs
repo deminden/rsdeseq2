@@ -97,7 +97,7 @@ impl DeseqBuilder {
                 &prior_variance,
             );
         }
-        let map = estimate_map_dispersions(
+        let map = crate::dispersion::map::estimate_map_dispersions_with_determinant(
             MapDispersionInput {
                 counts,
                 design,
@@ -110,6 +110,7 @@ impl DeseqBuilder {
                 var_log_disp_estimates: prior_variance.var_log_disp_estimates,
             },
             MapDispersionOptions::from(self.gene_wise_dispersion_options),
+            self.cox_reid_determinant,
         )?;
         fit.disp_prior_var = Some(prior_variance.disp_prior_var);
         fit.var_log_disp_estimates = Some(prior_variance.var_log_disp_estimates);

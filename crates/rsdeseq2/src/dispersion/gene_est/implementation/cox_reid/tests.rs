@@ -198,15 +198,10 @@ fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
         });
         let mut second_factors = factors.clone();
         let (actual_curvature, after) = test_allocations::count(|| {
-            wide_inverse_product(
-                &mut factors,
-                &derivative,
-                &mut DenseMatrix::default(),
-                order,
-            )
-            .unwrap();
+            wide_inverse_product(&mut factors, &derivative, &mut DenseMatrix::default(), 0.1)
+                .unwrap();
             let mut inverse = DenseMatrix::default();
-            wide_inverse_product(&mut second_factors, &derivative, &mut inverse, order).unwrap();
+            wide_inverse_product(&mut second_factors, &derivative, &mut inverse, 0.1).unwrap();
             curvature_traces(
                 &inverse,
                 &derivative,
@@ -238,9 +233,9 @@ fn cox_reid_derivatives_reuse_the_lu_factors_as_product_storage() {
     let mut singular = DenseMatrix::zeros(5, 5).unwrap();
     let derivative = DenseMatrix::identity(5).unwrap();
     assert!(matches!(
-        wide_inverse_product(&mut singular, &derivative, &mut DenseMatrix::default(), 5),
-        Err(DeseqError::InvalidDimensions { context, expected: 5, actual: 0 })
-            if context == "Cox-Reid weighted design inverse"
+        wide_inverse_product(&mut singular, &derivative, &mut DenseMatrix::default(), 0.1),
+        Err(DeseqError::InvalidCalculation { message, .. })
+            if message.contains("crossproduct is singular at dispersion 1e-1")
     ));
 }
 
@@ -517,4 +512,121 @@ fn cox_reid_matrix_workspace_reuses_all_buffers_across_orders() {
             assert_eq!((before, after), (9, 0));
         }
     }
+}
+
+/// With an identity design the crossproduct is diagonal, so the adjustment is
+/// exactly `-0.5 * sum(ln(w_i))` with `w_i = 1 / (1 / mu_i + alpha)`.
+fn identity_design(order: usize) -> DesignMatrix {
+    let mut values = vec![0.0; order * order];
+    for i in 0..order {
+        values[i * order + i] = 1.0;
+    }
+    DesignMatrix::from_row_major(order, order, values, None).unwrap()
+}
+
+fn exact_identity_adjustment(mu: &[f64], alpha: f64) -> f64 {
+    -0.5 * mu
+        .iter()
+        .map(|mu| (1.0 / (1.0 / mu + alpha)).ln())
+        .sum::<f64>()
+}
+
+fn adjustment(
+    design: &DesignMatrix,
+    mu: &[f64],
+    alpha: f64,
+    determinant: CoxReidDeterminant,
+) -> Result<f64, DeseqError> {
+    cox_reid_adjustment_weighted_with_threshold_prepared(
+        design,
+        mu,
+        alpha.ln(),
+        None,
+        0.0,
+        CoxReidPreparation {
+            determinant,
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn log_determinant_is_exact_when_the_determinant_leaves_the_range() {
+    let design = identity_design(100);
+    let mu = |scale: f64| {
+        (0..100)
+            .map(|i| scale * (1.0 + i as f64))
+            .collect::<Vec<_>>()
+    };
+    // In range, overflow, underflow.
+    for (mu, alpha, deseq2) in [
+        (mu(0.1), 0.1, None),
+        (mu(1.0e4), 1e-8, Some(f64::NEG_INFINITY)),
+        (mu(1.0), 2.0e4, Some(f64::INFINITY)),
+    ] {
+        let expected = exact_identity_adjustment(&mu, alpha);
+        let actual = adjustment(&design, &mu, alpha, CoxReidDeterminant::Logarithm).unwrap();
+        assert!((actual - expected).abs() <= 1e-12 * expected.abs());
+        let reproduced = adjustment(&design, &mu, alpha, CoxReidDeterminant::Deseq2).unwrap();
+        assert_eq!(reproduced, deseq2.unwrap_or(actual));
+    }
+}
+
+#[test]
+fn log_determinant_keeps_precision_through_a_subnormal_partial_product() {
+    // Working weights near 1e-4, then near 1e4: the product passes through the
+    // subnormal range and returns to a normal number.
+    let design = identity_design(100);
+    let mu: Vec<f64> = (0..100)
+        .map(|i| if i < 81 { 1.1e-4 } else { 1.3e4 })
+        .collect();
+    let alpha = 1e-8;
+    let partial: f64 = mu[..81].iter().map(|mu| 1.0 / (1.0 / mu + alpha)).product();
+    assert!(partial.is_subnormal());
+    let expected = exact_identity_adjustment(&mu, alpha);
+    let actual = adjustment(&design, &mu, alpha, CoxReidDeterminant::Logarithm).unwrap();
+    assert!((actual - expected).abs() <= 1e-13 * expected.abs());
+    let reproduced = adjustment(&design, &mu, alpha, CoxReidDeterminant::Deseq2).unwrap();
+    assert!((reproduced - expected).abs() > 1e-10);
+}
+
+#[test]
+fn unusable_crossproducts_are_errors_that_name_the_problem() {
+    let message = |values: &[f64], order: usize, determinant| {
+        let mut matrix = DenseMatrix::from_row_major(order, order, values).unwrap();
+        ln_determinant_in_place(&mut matrix, 0.5, determinant)
+            .unwrap_err()
+            .to_string()
+    };
+    let diagonal = |entries: &[f64]| {
+        let order = entries.len();
+        let mut values = vec![0.0; order * order];
+        for (i, entry) in entries.iter().enumerate() {
+            values[i * order + i] = *entry;
+        }
+        values
+    };
+    for determinant in [CoxReidDeterminant::Logarithm, CoxReidDeterminant::Deseq2] {
+        for order in [2, 5] {
+            let mut entries = vec![1e200; order];
+            entries[order - 1] = 0.0;
+            let singular = message(&diagonal(&entries), order, determinant);
+            assert!(singular.contains("crossproduct is singular at dispersion 5e-1"));
+            entries[order - 1] = -1e200;
+            let negative = message(&diagonal(&entries), order, determinant);
+            assert!(negative.contains("is not positive definite"));
+            entries[order - 1] = f64::NAN;
+            let nan = message(&diagonal(&entries), order, determinant);
+            assert!(nan.contains("is not finite"));
+        }
+    }
+    let error = name_cox_reid_gene(crossproduct_error("singular", 0.5, 0.0), 7);
+    assert!(error.to_string().ends_with("(gene row 7)"));
+}
+
+#[test]
+fn closed_form_orders_also_leave_the_range() {
+    let mut matrix = DenseMatrix::from_row_major(2, 2, &[1e200, 0.0, 0.0, 1e200]).unwrap();
+    let value = ln_determinant_in_place(&mut matrix, 0.5, CoxReidDeterminant::Logarithm).unwrap();
+    assert!((value - 400.0 * std::f64::consts::LN_10).abs() < 1e-12 * value);
 }

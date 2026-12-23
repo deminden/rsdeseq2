@@ -42,7 +42,9 @@ the results are bit-identical for any worker count. `--precision compatible`
 is the default and follows DESeq2's stopping rules. `--precision converged`
 solves the fitting equations to tighter tolerances for numerical validation
 and unusual fits, at about ten times the run time
-([benchmark](benchmarks.md#both-precision-modes)).
+([benchmark](benchmarks.md#both-precision-modes)). `--precision deseq2` is
+`compatible` plus DESeq2's behaviour in designs with about 80 coefficients or
+more, where [its dispersions can be wrong](deseq2-quirks.md#where-the-default-differs-from-deseq2).
 [Fitting precision](compatibility.md#fitting-precision)
 
 ## Commands

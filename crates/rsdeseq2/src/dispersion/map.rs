@@ -1,8 +1,9 @@
 use crate::design::DesignMatrix;
 use crate::dispersion::gene_est::{
-    DispersionFitInput, DispersionPrior, DispersionRootDiagnostics, DispersionWorkspace,
-    GeneWiseDispersionFitMethod, GeneWiseDispersionOptions, estimate_dispersion,
-    grid_search_dispersion_with_scratch, map_dispersion_rows,
+    CoxReidDeterminant, DispersionFitInput, DispersionPrior, DispersionRootDiagnostics,
+    DispersionWorkspace, GeneWiseDispersionFitMethod, GeneWiseDispersionOptions,
+    estimate_dispersion, grid_search_dispersion_with_scratch, map_dispersion_rows,
+    name_cox_reid_gene,
 };
 use crate::errors::{DeseqError, invalid_dimensions, validate_matrix_shape};
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
@@ -137,6 +138,14 @@ pub fn estimate_map_dispersions(
     input: MapDispersionInput<'_>,
     options: MapDispersionOptions,
 ) -> Result<MapDispersionOutput, DeseqError> {
+    estimate_map_dispersions_with_determinant(input, options, CoxReidDeterminant::default())
+}
+
+pub(crate) fn estimate_map_dispersions_with_determinant(
+    input: MapDispersionInput<'_>,
+    options: MapDispersionOptions,
+    determinant: CoxReidDeterminant,
+) -> Result<MapDispersionOutput, DeseqError> {
     validate_map_inputs(&input, options)?;
     let max_disp = max_dispersion(options, input.counts.n_samples());
     let optimizer_options = optimizer_options(options);
@@ -179,7 +188,8 @@ pub fn estimate_map_dispersions(
             optimizer_options,
             input.counts.n_samples(),
         )
-        .prior(prior);
+        .prior(prior)
+        .determinant(determinant);
         if let Some(weights) = weight_row {
             fit_input = fit_input.weights(weights);
         }
@@ -229,7 +239,7 @@ pub fn estimate_map_dispersions(
     )
     .collect::<Vec<_>>();
     for (gene, fit) in fits.into_iter().enumerate() {
-        let Some(fit) = fit? else {
+        let Some(fit) = fit.map_err(|error| name_cox_reid_gene(error, gene))? else {
             continue;
         };
         disp_init[gene] = fit.initial;

@@ -26,6 +26,7 @@ impl DeseqBuilder {
             model_frame: None,
             irls_options: IrlsOptions::default(),
             gene_wise_dispersion_options: GeneWiseDispersionOptions::default(),
+            cox_reid_determinant: crate::dispersion::CoxReidDeterminant::default(),
             automatic_dispersion_means: false,
             wald_test_options: WaldTestOptions::default(),
             cooks_cutoff: CooksCutoff::default(),
@@ -224,6 +225,19 @@ impl DeseqBuilder {
     pub fn gene_wise_dispersion_options(mut self, options: GeneWiseDispersionOptions) -> Self {
         self.observation_weight_options.weight_threshold = options.weight_threshold;
         self.gene_wise_dispersion_options = options;
+        self
+    }
+
+    /// Choose how Compatible dispersion fits treat a Cox-Reid determinant
+    /// outside the `f64` range, which designs of roughly 80 coefficients or
+    /// more can reach. The default computes its logarithm correctly;
+    /// [`CoxReidDeterminant::Deseq2`](crate::dispersion::CoxReidDeterminant::Deseq2)
+    /// reproduces DESeq2.
+    pub fn cox_reid_determinant(
+        mut self,
+        determinant: crate::dispersion::CoxReidDeterminant,
+    ) -> Self {
+        self.cox_reid_determinant = determinant;
         self
     }
 

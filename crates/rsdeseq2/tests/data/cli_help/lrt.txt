@@ -57,7 +57,7 @@ Test and contrast:
       --contrast-sample-levels <CONTRAST_SAMPLE_LEVELS>
           Sample x level TSV required for DESeq2-style factor-level contrast handling
       --precision <PRECISION>
-          Fitting precision. Use converged for numerical validation and investigating unusual fits [default: compatible] [possible values: compatible, converged]
+          Fitting precision. Use converged for numerical validation and investigating unusual fits, and deseq2 to reproduce DESeq2 in designs with about 80 coefficients or more too [default: compatible] [possible values: compatible, converged, deseq2]
       --log-probabilities
           Include natural log p-value and adjusted p-value columns
 

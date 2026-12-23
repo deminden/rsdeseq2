@@ -36,6 +36,7 @@ impl DeseqBuilder {
                 input,
                 self.gene_wise_dispersion_options,
                 self.moments_scale,
+                self.cox_reid_determinant,
             )?
         } else {
             estimate_gene_wise_dispersions_for_workflow(
@@ -44,6 +45,7 @@ impl DeseqBuilder {
                 self.irls_options.clone(),
                 self.automatic_dispersion_means,
                 self.moments_scale,
+                self.cox_reid_determinant,
             )?
         };
         let (base, normalized) = stages.into_base_fit_and_normalized();

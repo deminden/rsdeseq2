@@ -1,5 +1,6 @@
 // Wald/LRT fitting export, replacement and fitted output buffers.
 use super::*;
+use rsdeseq2::dispersion::CoxReidDeterminant;
 
 /// # Safety
 ///
@@ -26,7 +27,7 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
     min_replicates_for_replace: usize,
     cooks_replacement_cutoff: f64,
     threads: usize,
-    converged_precision: u8,
+    precision: u8,
     result_output: *mut f64,
     beta_output: *mut f64,
     beta_se_output: *mut f64,
@@ -84,13 +85,15 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
             1 => TestType::Lrt,
             _ => return Err("test must be Wald or LRT".into()),
         };
-        let precision = match converged_precision {
-            0 => rsdeseq2::Precision::Compatible,
-            1 => rsdeseq2::Precision::Converged,
+        let (precision, determinant) = match precision {
+            0 => (rsdeseq2::Precision::Compatible, CoxReidDeterminant::Logarithm),
+            1 => (rsdeseq2::Precision::Converged, CoxReidDeterminant::Logarithm),
+            2 => (rsdeseq2::Precision::Compatible, CoxReidDeterminant::Deseq2),
             _ => return Err("invalid precision selector".into()),
         };
         let mut builder = DeseqBuilder::new()
             .automatic_dispersion_means()
+            .cox_reid_determinant(determinant)
             .fit_type(selected_fit_type)
             .threads(threads.max(1));
         if !size_factors_values.is_null() {

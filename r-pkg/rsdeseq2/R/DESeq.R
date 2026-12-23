@@ -46,7 +46,7 @@ DESeq <- function(object,
                   quiet = FALSE,
                   warnOutliersFraction = 0.01,
                   ...,
-                  precision = c("compatible", "converged")) {
+                  precision = c("compatible", "converged", "deseq2")) {
   explicitSize <- !missing(sizeFactors)
   explicitFactors <- !missing(normalizationFactors)
   explicitWeights <- !missing(weights)
@@ -202,7 +202,7 @@ DESeq <- function(object,
     if (disableReplacement) 0L else as.integer(minReplicatesForReplace),
     .rsdeseq2_default_cooks_cutoff(design) %||% NA_real_,
     as.integer(nproc),
-    precision == "converged",
+    switch(precision, compatible = 0L, converged = 1L, deseq2 = 2L),
     as.double(warnOutliersFraction),
     PACKAGE = "rsdeseq2"
   )

@@ -30,20 +30,6 @@ pub fn initial_dispersion_estimates(
         .collect())
 }
 
-pub(super) fn fit_dispersion_for_gene_detailed(
-    counts: &[u32],
-    mu: &[f64],
-    design: &DesignMatrix,
-    initial_dispersion: f64,
-    options: GeneWiseDispersionOptions,
-    n_samples: usize,
-) -> Result<GeneDispersionFitDiagnostics, DeseqError> {
-    fit_dispersion_for_gene_with_scratch(
-        DispersionFitInput::new(counts, mu, initial_dispersion, options, n_samples).design(design),
-        None,
-    )
-}
-
 pub(super) fn fit_dispersion_for_gene_with_scratch(
     input: DispersionFitInput<'_>,
     mut scratch: Option<&mut DispersionWorkspace>,
@@ -62,7 +48,10 @@ pub(super) fn fit_dispersion_for_gene_with_scratch(
                     prior: None,
                     weights: input.weights,
                     weight_threshold: options.weight_threshold,
-                    prepared_cox: CoxReidPreparation::default(),
+                    prepared_cox: CoxReidPreparation {
+                        determinant: input.effective_determinant(),
+                        ..CoxReidPreparation::default()
+                    },
                     count_cache: None,
                 },
                 dispersion.ln_p(),
@@ -119,6 +108,8 @@ pub struct DispersionFitInput<'a> {
     pub prior: Option<DispersionPrior>,
     /// Optional observation weights.
     pub weights: Option<&'a [f64]>,
+    /// Treatment of a Cox-Reid determinant outside the `f64` range.
+    pub determinant: CoxReidDeterminant,
 }
 
 impl<'a> DispersionFitInput<'a> {
@@ -139,6 +130,7 @@ impl<'a> DispersionFitInput<'a> {
             n_samples,
             prior: None,
             weights: None,
+            determinant: CoxReidDeterminant::default(),
         }
     }
 
@@ -157,6 +149,21 @@ impl<'a> DispersionFitInput<'a> {
     /// Weight the observations.
     pub fn weights(mut self, weights: &'a [f64]) -> Self {
         self.weights = Some(weights);
+        self
+    }
+
+    /// Converged fits always use the logarithm.
+    pub(super) fn effective_determinant(&self) -> CoxReidDeterminant {
+        if self.options.precision == Precision::Converged {
+            CoxReidDeterminant::Logarithm
+        } else {
+            self.determinant
+        }
+    }
+
+    /// Choose how to treat a Cox-Reid determinant outside the `f64` range.
+    pub fn determinant(mut self, determinant: CoxReidDeterminant) -> Self {
+        self.determinant = determinant;
         self
     }
 }
@@ -292,6 +299,7 @@ fn solve_dispersion<T>(
             products: products.as_deref(),
             subset,
             dense: Some(&workspace.dense),
+            determinant: input.effective_determinant(),
         },
         count_cache: None,
     };

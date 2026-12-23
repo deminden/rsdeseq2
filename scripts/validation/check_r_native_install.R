@@ -41,7 +41,7 @@ counts <- matrix(as.double(stats::rnbinom(320L, mu = 50, size = 5)), 40L, 8L)
 design <- cbind(1, rep(c(0, 1), each = 4L))
 fit <- function(workers) {
   .Call(routines$rsdeseq2_fit, counts, design, NULL, rep(1, 8L), NULL, NULL,
-    2L, 0L, 0L, 10, workers, FALSE, 0.01)
+    2L, 0L, 0L, 10, workers, 0L, 0.01)
 }
 single <- fit(1L)
 parallel <- fit(2L)

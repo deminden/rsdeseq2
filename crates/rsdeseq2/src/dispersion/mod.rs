@@ -8,11 +8,12 @@ pub mod prior;
 pub mod trend;
 
 pub use gene_est::{
-    DispersionFitInput, DispersionLineSearchOutput, DispersionPrior, GeneWiseDispersionFitMethod,
-    GeneWiseDispersionInput, GeneWiseDispersionOptions, GeneWiseDispersionOutput,
-    cox_reid_adjustment, cox_reid_adjustment_derivative, cox_reid_adjustment_derivative_weighted,
-    cox_reid_adjustment_second_derivative, cox_reid_adjustment_second_derivative_weighted,
-    cox_reid_adjustment_weighted, design_uses_linear_dispersion_means, dispersion_log_posterior,
+    CoxReidDeterminant, DispersionFitInput, DispersionLineSearchOutput, DispersionPrior,
+    GeneWiseDispersionFitMethod, GeneWiseDispersionInput, GeneWiseDispersionOptions,
+    GeneWiseDispersionOutput, cox_reid_adjustment, cox_reid_adjustment_derivative,
+    cox_reid_adjustment_derivative_weighted, cox_reid_adjustment_second_derivative,
+    cox_reid_adjustment_second_derivative_weighted, cox_reid_adjustment_weighted,
+    design_uses_linear_dispersion_means, dispersion_log_posterior,
     dispersion_log_posterior_derivative, dispersion_log_posterior_derivative_with_prior,
     dispersion_log_posterior_derivative_with_prior_and_weights,
     dispersion_log_posterior_second_derivative,

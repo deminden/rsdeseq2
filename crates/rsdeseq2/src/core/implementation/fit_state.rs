@@ -155,6 +155,7 @@ pub struct DeseqBuilder {
     pub(super) model_frame: Option<FormulaModelFrame>,
     pub(super) irls_options: IrlsOptions,
     pub(super) gene_wise_dispersion_options: GeneWiseDispersionOptions,
+    pub(super) cox_reid_determinant: crate::dispersion::CoxReidDeterminant,
     pub(super) automatic_dispersion_means: bool,
     pub(super) wald_test_options: WaldTestOptions,
     pub(super) cooks_cutoff: CooksCutoff,

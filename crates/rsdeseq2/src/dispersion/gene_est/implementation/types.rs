@@ -13,6 +13,23 @@ pub(super) use crate::matrix::CountMatrix;
 pub(super) use crate::matrix::RowMajorMatrix;
 pub(super) use crate::normalization::Offsets;
 
+/// How the Cox-Reid adjustment treats a determinant outside the `f64` range.
+///
+/// The determinant of a design with tens of coefficients can overflow or
+/// underflow although its logarithm is an ordinary number, for example in a
+/// paired design of about 80 pairs. Within the range both choices agree. Only
+/// [`Precision::Compatible`] fits use this setting.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum CoxReidDeterminant {
+    /// Compute the logarithm from the pivots, so it is correct at any size.
+    #[default]
+    Logarithm,
+    /// Reproduce DESeq2, which continues with an infinite adjustment. Its
+    /// dispersions can then be far from the maximum of the objective.
+    Deseq2,
+}
+
 /// Options for the initial gene-wise dispersion estimator.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GeneWiseDispersionOptions {

@@ -68,6 +68,12 @@ tolerances; standard errors and significance calls can then differ from
 DESeq2's, and the fit takes about ten times as long. Use it for numerical
 validation, not to reproduce a DESeq2 analysis.
 
+In designs with about 80 coefficients or more, such as 80 pairs, the default
+departs from DESeq2 on purpose, because
+[DESeq2's dispersions can be wrong there](deseq2-quirks.md#where-the-default-differs-from-deseq2).
+`precision = "deseq2"` is `"compatible"` with DESeq2's behaviour in those
+designs too; use it to reproduce a DESeq2 analysis.
+
 ## Threads
 
 `nproc` sets the number of worker threads. Results are the same for any value.

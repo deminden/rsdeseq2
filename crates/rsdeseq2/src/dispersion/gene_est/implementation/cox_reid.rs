@@ -1,8 +1,10 @@
 use super::*;
-use crate::errors::{ErrorKind, Requirement, invalid_parameter};
+use crate::errors::{
+    CalculationLocation, ErrorKind, Requirement, invalid_calculation, invalid_parameter,
+};
 use crate::matrix::try_alloc_matrix;
 use crate::numeric::math::ProfileMath;
-use rcompat_numeric::math::dense::{lu_solve_in_place, matmul_to};
+use rcompat_numeric::math::dense::{Lu, lu_solve_in_place, matmul_to};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -16,6 +18,7 @@ pub(super) struct CoxReidPreparation<'a> {
     pub(super) products: Option<&'a PreparedCoxReidDesign>,
     pub(super) subset: Option<&'a CoxReidSubset>,
     pub(super) dense: Option<&'a RefCell<CoxReidDenseWorkspace>>,
+    pub(super) determinant: CoxReidDeterminant,
 }
 
 #[derive(Default)]
@@ -272,16 +275,105 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
             prepared,
             &mut workspace.crossproducts,
         )?;
-        let determinant = determinant_in_place(&mut workspace.crossproducts.xtwx)?;
-        if !determinant.is_finite() || determinant <= 0.0 {
-            return Err(DeseqError::InvalidDimensions {
-                context: "Cox-Reid weighted design determinant".to_string(),
-                expected: design.n_coefficients(),
-                actual: 0,
-            });
-        }
-        Ok(-0.5 * determinant.ln_p())
+        let log_determinant = ln_determinant_in_place(
+            &mut workspace.crossproducts.xtwx,
+            alpha,
+            prepared.determinant,
+        )?;
+        Ok(-0.5 * log_determinant)
     })
+}
+
+/// Largest order whose determinant has a closed form, which leaves the
+/// matrix unfactored.
+const CLOSED_FORM_ORDER: usize = 3;
+
+/// Logarithm of the determinant of the crossproduct, which is overwritten by
+/// its LU factors above order three.
+///
+/// With tens of coefficients the determinant can leave the `f64` range while
+/// its logarithm is an ordinary number. The plain product is used as long as it
+/// and every partial product are normal numbers; otherwise the logarithms of
+/// the pivots are summed, or `range` asks for DESeq2's infinite logarithm.
+fn ln_determinant_in_place(
+    xtwx: &mut DenseMatrix,
+    alpha: f64,
+    range: CoxReidDeterminant,
+) -> Result<f64, DeseqError> {
+    let mut determinant = determinant_in_place(xtwx)?;
+    let order = xtwx.nrows();
+    if order <= CLOSED_FORM_ORDER {
+        if determinant.is_normal() && determinant > 0.0 {
+            return Ok(determinant.ln_p());
+        }
+        let factorization = Lu::new(xtwx.clone())?;
+        determinant = factorization.determinant();
+        xtwx.clone_from(factorization.factors());
+    }
+    // An overflowed or underflowed product keeps its sign, as infinity or zero.
+    // Infinity times a zero pivot is NaN.
+    let mut partial = 1.0_f64;
+    let mut in_range = true;
+    let mut singular = false;
+    for k in 0..order {
+        let pivot = xtwx[(k, k)];
+        singular |= pivot == 0.0;
+        partial *= pivot;
+        in_range &= partial.is_normal();
+    }
+    if singular || determinant.is_nan() || determinant.is_sign_negative() {
+        let reason = if singular {
+            "singular"
+        } else if determinant.is_nan() {
+            "not finite"
+        } else {
+            "not positive definite"
+        };
+        return Err(crossproduct_error(reason, alpha, determinant));
+    }
+    if in_range {
+        return Ok(determinant.ln_p());
+    }
+    if range == CoxReidDeterminant::Deseq2 {
+        return Ok(determinant.ln());
+    }
+    let log_determinant: f64 = (0..order).map(|k| xtwx[(k, k)].abs().ln_p()).sum();
+    if !log_determinant.is_finite() {
+        return Err(crossproduct_error("not finite", alpha, log_determinant));
+    }
+    Ok(log_determinant)
+}
+
+const CROSSPRODUCT: &str = "Cox-Reid weighted design crossproduct";
+
+fn crossproduct_error(reason: &str, alpha: f64, value: f64) -> DeseqError {
+    invalid_calculation(
+        ErrorKind::Dispersion,
+        CROSSPRODUCT,
+        None,
+        value,
+        format!("the {CROSSPRODUCT} is {reason} at dispersion {alpha:e}"),
+    )
+}
+
+/// Name the gene in an error about its Cox-Reid crossproduct.
+pub(crate) fn name_cox_reid_gene(error: DeseqError, gene: usize) -> DeseqError {
+    match error {
+        DeseqError::InvalidCalculation {
+            domain,
+            operation,
+            location: None,
+            value,
+            message,
+        } if operation == CROSSPRODUCT => DeseqError::InvalidCalculation {
+            domain,
+            operation,
+            location: Some(CalculationLocation::Gene(gene)),
+            value,
+            message: format!("{message} (gene row {gene})"),
+        },
+        other => other,
+    }
 }
 
 #[derive(Default)]
@@ -699,15 +791,15 @@ fn first_inverse_product<'a>(
     crossproduct: &'a mut DenseMatrix,
     derivative: &DenseMatrix,
     work: &'a mut DenseMatrix,
-    coefficients: usize,
+    alpha: f64,
 ) -> Result<(&'a DenseMatrix, &'a mut DenseMatrix), DeseqError> {
     let order = crossproduct.nrows();
     if order > 4 {
-        wide_inverse_product(crossproduct, derivative, work, coefficients)?;
+        wide_inverse_product(crossproduct, derivative, work, alpha)?;
         Ok((work, crossproduct))
     } else {
         if !try_inverse_in_place(crossproduct)? {
-            return Err(singular_crossproduct(coefficients));
+            return Err(crossproduct_error("singular", alpha, 0.0));
         }
         work.try_reset_zeros(order, order, "matrix product")?;
         matmul_to(crossproduct, derivative, work)?;
@@ -720,7 +812,7 @@ fn wide_inverse_product(
     crossproduct: &mut DenseMatrix,
     derivative: &DenseMatrix,
     inverse: &mut DenseMatrix,
-    coefficients: usize,
+    alpha: f64,
 ) -> Result<(), DeseqError> {
     let order = crossproduct.nrows();
     inverse.try_reset_zeros(order, order, "LU inverse")?;
@@ -728,18 +820,10 @@ fn wide_inverse_product(
         inverse[(column, column)] = 1.0;
     }
     if !lu_solve_in_place(crossproduct, inverse.as_mut_slice()) {
-        return Err(singular_crossproduct(coefficients));
+        return Err(crossproduct_error("singular", alpha, 0.0));
     }
     matmul_to(inverse, derivative, crossproduct)?;
     Ok(())
-}
-
-fn singular_crossproduct(coefficients: usize) -> DeseqError {
-    DeseqError::InvalidDimensions {
-        context: "Cox-Reid weighted design inverse".to_string(),
-        expected: coefficients,
-        actual: 0,
-    }
 }
 
 fn matrix_trace(product: &DenseMatrix, context: &str) -> Result<f64, DeseqError> {
@@ -817,7 +901,7 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
             &mut workspace.crossproducts.xtwx,
             &workspace.crossproducts.d_xtwx,
             &mut workspace.product,
-            design.n_coefficients(),
+            alpha,
         )?;
         let trace = matrix_trace(product, "Cox-Reid trace product")?;
         Ok(-0.5 * trace * alpha)
@@ -893,7 +977,7 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
             &mut matrices.xtwx,
             &matrices.d_xtwx,
             &mut workspace.product,
-            design.n_coefficients(),
+            alpha,
         )?;
         let (second_trace, curvature_trace, first_trace) = curvature_traces(
             inverse,

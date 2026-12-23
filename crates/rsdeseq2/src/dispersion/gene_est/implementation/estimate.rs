@@ -14,7 +14,12 @@ pub fn estimate_gene_wise_dispersions_linear_mu(
     input: GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
-    estimate_gene_wise_dispersions_linear_mu_with_moments(input, options, MomentsScale::Input)
+    estimate_gene_wise_dispersions_linear_mu_with_moments(
+        input,
+        options,
+        MomentsScale::Input,
+        CoxReidDeterminant::default(),
+    )
 }
 
 /// Mean inverse normalization factor used by the moments dispersion starts.
@@ -53,6 +58,7 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
     input: GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
     scale: MomentsScale,
+    determinant: CoxReidDeterminant,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     validate_gene_est_inputs(&input, options)?;
     let max_disp = max_dispersion(options, input.counts.n_samples());
@@ -86,14 +92,19 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
         for (value, factor) in row_mu.iter_mut().zip(factors) {
             *value = (*value * factor).max(options.min_mu);
         }
-        let fit = fit_dispersion_for_gene_detailed(
-            input.counts.row(gene)?,
-            row_mu,
-            input.design,
-            initial_disp[gene],
-            options,
-            input.counts.n_samples(),
-        )?;
+        let fit = fit_dispersion_for_gene_with_scratch(
+            DispersionFitInput::new(
+                input.counts.row(gene)?,
+                row_mu,
+                initial_disp[gene],
+                options,
+                input.counts.n_samples(),
+            )
+            .design(input.design)
+            .determinant(determinant),
+            None,
+        )
+        .map_err(|error| name_cox_reid_gene(error, gene))?;
         disp_gene_est[gene] = fit.estimate.clamp(options.min_disp, max_disp);
         disp_iter[gene] = fit.iterations;
         converged[gene] = fit.converged;
@@ -139,6 +150,7 @@ pub fn estimate_gene_wise_dispersions_glm_mu(
         irls_options,
         false,
         MomentsScale::Input,
+        CoxReidDeterminant::default(),
     )
 }
 
@@ -159,6 +171,7 @@ pub fn estimate_gene_wise_dispersions_auto(
         irls_options,
         true,
         MomentsScale::Input,
+        CoxReidDeterminant::default(),
     )
 }
 
@@ -168,11 +181,19 @@ pub(crate) fn estimate_gene_wise_dispersions_for_workflow(
     irls_options: IrlsOptions,
     automatic_means: bool,
     scale: MomentsScale,
+    determinant: CoxReidDeterminant,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     let linear_mu = automatic_means
         && input.observation_weights.is_none()
         && design_uses_linear_dispersion_means(input.design)?;
-    estimate_gene_wise_dispersions_with_mean_fit(input, options, irls_options, linear_mu, scale)
+    estimate_gene_wise_dispersions_with_mean_fit(
+        input,
+        options,
+        irls_options,
+        linear_mu,
+        scale,
+        determinant,
+    )
 }
 
 /// Whether the design is saturated across its distinct sample groups.
@@ -197,6 +218,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
     irls_options: IrlsOptions,
     linear_mu: bool,
     scale: MomentsScale,
+    determinant: CoxReidDeterminant,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     validate_gene_est_inputs(&input, options)?;
     let max_disp = max_dispersion(options, input.counts.n_samples());
@@ -303,9 +325,11 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
                         n_samples: input.counts.n_samples(),
                         prior: None,
                         weights: weight_row,
+                        determinant,
                     },
                     scratch,
-                )?;
+                )
+                .map_err(|error| name_cox_reid_gene(error, gene))?;
                 Ok((gene, fit_mu, diagnostics))
             },
         )
@@ -357,7 +381,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
     let converged = finalize_gene_wise_dispersions(
         &input,
         options,
-        max_disp,
+        (max_disp, determinant),
         &mu_values,
         &disp_iter,
         &mut disp_gene_est,
@@ -430,7 +454,7 @@ fn prepare_dispersion_means(
 fn finalize_gene_wise_dispersions(
     input: &GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
-    max_disp: f64,
+    (max_disp, determinant): (f64, CoxReidDeterminant),
     means: &[f64],
     iterations: &[usize],
     dispersions: &mut [f64],
@@ -462,9 +486,11 @@ fn finalize_gene_wise_dispersions(
                         n_samples: input.counts.n_samples(),
                         prior: None,
                         weights: weight_row,
+                        determinant,
                     },
                     scratch,
-                )?
+                )
+                .map_err(|error| name_cox_reid_gene(error, gene))?
                 .0;
             }
             Ok((gene, estimate.clamp(options.min_disp, max_disp), converged))

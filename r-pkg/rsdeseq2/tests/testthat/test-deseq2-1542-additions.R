@@ -74,3 +74,29 @@ testthat::test_that("lfcShrink useReplaced and the sign warning follow DESeq2 1.
     testthat::expect_equal(unname(run$value$log2FoldChange), expected, tolerance = tolerance, info = label)
   }
 })
+
+testthat::test_that("precision = \"deseq2\" reproduces DESeq2 when the Cox-Reid determinant underflows", {
+  testthat::skip_if_not_installed("DESeq2")
+  # The simulation of scripts/provenance/probe_cox_reid_determinant_range.R.
+  pairs <- 80L
+  set.seed(33)
+  mean <- 500 * exp(rnorm(10, 0, 1.2))
+  subject <- exp(matrix(rnorm(10 * pairs, 0, 0.3), 10, pairs))
+  mu <- mean * cbind(subject, subject)
+  counts <- matrix(rnbinom(length(mu), mu = mu, size = 10), 10)
+  storage.mode(counts) <- "integer"
+  dimnames(counts) <- list(paste0("g", 1:10), paste0("s", seq_len(2 * pairs)))
+  info <- data.frame(row.names = colnames(counts), pair = factor(rep(seq_len(pairs), 2)),
+                     condition = factor(rep(c("r", "t"), each = pairs)))
+  design <- stats::model.matrix(~ pair + condition, info)
+  reference <- DESeq2::DESeq(
+    DESeq2::DESeqDataSetFromMatrix(counts, info, ~ pair + condition),
+    fitType = "mean", quiet = TRUE
+  )
+  expected <- unname(DESeq2::dispersions(reference))
+  reproduced <- rsdeseq2::DESeq(counts, design = design, fitType = "mean", quiet = TRUE, precision = "deseq2")
+  default <- rsdeseq2::DESeq(counts, design = design, fitType = "mean", quiet = TRUE)
+  testthat::expect_equal(unname(reproduced$dispersions), expected, tolerance = 1e-6)
+  testthat::expect_equal(unname(default$dispersions), expected, tolerance = 0.02)
+  testthat::expect_gt(max(abs(default$dispersions / reproduced$dispersions - 1)), 1e-5)
+})

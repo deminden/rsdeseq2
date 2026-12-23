@@ -57,6 +57,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
             products: products.as_deref(),
             subset,
             dense: Some(&workspace.dense),
+            determinant: input.effective_determinant(),
         },
         count_cache: None,
     };

@@ -61,6 +61,8 @@ mod cooks_policy_reference;
 mod cooks_reference;
 #[path = "count_likelihood.rs"]
 mod count_likelihood;
+#[path = "cox_reid_determinant_range.rs"]
+mod cox_reid_determinant_range;
 #[path = "design.rs"]
 mod design;
 #[path = "design_rank.rs"]

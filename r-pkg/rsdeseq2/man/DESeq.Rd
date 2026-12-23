@@ -15,7 +15,7 @@ DESeq(object, fitType = c("parametric", "local", "mean"),
   normalizationFactors = NULL, weights = NULL,
   minReplicatesForReplace = 7L, quiet = FALSE,
   warnOutliersFraction = 0.01, ...,
-  precision = c("compatible", "converged"))
+  precision = c("compatible", "converged", "deseq2"))
 
 fitRust(object, fitType = c("parametric", "local", "mean"),
   test = c("Wald", "LRT"), engine = "rust",
@@ -23,7 +23,7 @@ fitRust(object, fitType = c("parametric", "local", "mean"),
   normalizationFactors = NULL, weights = NULL,
   minReplicatesForReplace = 7L, quiet = FALSE,
   warnOutliersFraction = 0.01, ...,
-  precision = c("compatible", "converged"))
+  precision = c("compatible", "converged", "deseq2"))
 }
 \arguments{
 \item{object}{A count matrix (genes in rows, samples in columns), a list with
@@ -55,7 +55,10 @@ DESeq2 1.54.2.}
 fitting and stopping rules. \code{"converged"} solves the fitting equations to
 tighter tolerances for numerical validation and unusual fits; it can give
 different standard errors and significance calls and takes about ten times as
-long.}
+long. \code{"deseq2"} is \code{"compatible"} plus DESeq2's arithmetic where
+the Cox-Reid determinant leaves the double range, as in paired designs of about
+80 pairs or more. DESeq2's dispersions can be wrong there, so use it only to
+reproduce DESeq2.}
 }
 \details{
 For matrix and list input the result is an \code{rsdeseq2RustFit} list. For a

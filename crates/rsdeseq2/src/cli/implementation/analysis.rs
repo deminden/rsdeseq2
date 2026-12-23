@@ -69,6 +69,9 @@ pub(super) fn run_cli_model(
     (min_replicates, warn_outliers_fraction): (Option<usize>, f64),
     (mode, table_only): (AnalysisModeArgs, bool),
 ) -> Result<CliAnalysisOutput, DeseqError> {
+    let builder = &builder
+        .clone()
+        .cox_reid_determinant(mode.precision.determinant());
     let factor_contrast = contrast.has_factor();
     let ResultTargetArgs {
         coefficient,

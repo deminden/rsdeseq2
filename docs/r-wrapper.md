@@ -16,7 +16,9 @@ translated in R; expressions and design values are computed in Rust.
 
 Fitting defaults to `precision = "compatible"`. Use
 `precision = "converged"` for numerical validation and investigating
-unusual fits. [Fitting precision](compatibility.md#fitting-precision)
+unusual fits, and `precision = "deseq2"` to reproduce DESeq2 also in
+[designs with about 80 coefficients or more](deseq2-quirks.md#where-the-default-differs-from-deseq2).
+[Fitting precision](compatibility.md#fitting-precision)
 
 Matrix/list inputs return `rsdeseq2RustFit`, retaining counts, design, coefficients,
 covariance, normalization, test and result state. Dataset fits return the dataset

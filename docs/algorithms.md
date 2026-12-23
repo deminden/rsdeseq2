@@ -367,6 +367,11 @@ selected = { j | obs_weight_j > weightThreshold }
 W_jj = (1 / mu_j + alpha)^-1 for j in selected
 ```
 
+With about 80 coefficients or more the determinant can leave the `f64` range.
+Its logarithm is then summed over the LU pivots. DESeq2 continues with an
+infinite value there; `CoxReidDeterminant::Deseq2` reproduces that.
+[Spec](provenance/specs/cox_reid_determinant_range.md)
+
 The Rust objective can also add DESeq2's normal prior kernel on the
 log-dispersion scale:
 
