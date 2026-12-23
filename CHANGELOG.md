@@ -2,6 +2,22 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.10.1
+
+- Fixed: runs on designs with about 80 coefficients or more, such as large
+  paired designs, stopped with "invalid dimensions for Cox-Reid weighted design
+  determinant". The logarithm of the determinant is now computed from its
+  pivots when the determinant leaves the `f64` range. Other results are
+  unchanged.
+- DESeq2 continues with an infinite value there, so the default differs from it
+  in such designs. `--precision deseq2`, `precision = "deseq2"` in R's
+  `DESeq()`, `DeseqBuilder::cox_reid_determinant` and
+  `DispersionFitInput::determinant` with the new `CoxReidDeterminant::Deseq2`
+  reproduce DESeq2.
+- A singular or non-finite Cox-Reid crossproduct is reported as
+  `DeseqError::InvalidCalculation`, with the dispersion and the gene row,
+  instead of `InvalidDimensions`.
+
 ## 0.10.0
 
 - Fits of large cohorts are much faster. The linear fitted means behind the

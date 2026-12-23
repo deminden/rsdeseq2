@@ -1,3 +1,10 @@
+# rsdeseq2 0.10.1
+
+* `DESeq()` no longer stops on designs with about 80 coefficients or more, such
+  as large paired designs. DESeq2's dispersions can be wrong there; the default
+  computes them correctly, and the new `precision = "deseq2"` reproduces
+  DESeq2. Other results are unchanged.
+
 # rsdeseq2 0.10.0
 
 * `DESeq()` is much faster on datasets with hundreds of samples, most of all

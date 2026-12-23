@@ -7,6 +7,17 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.10.1 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.10.0's |
+| Simulated paired designs where 0.10.0 finished, 40 to 75 pairs | Result tables byte-identical to 0.10.0's |
+| Simulated paired designs where 0.10.0 failed, 80 to 120 pairs | All finish. Against DESeq2: same missing values, no change of significance at 0.05 or 0.1, gene-wise dispersions within 7% |
+| `--precision deseq2` on designs of 80 to 200 pairs | Every gene-wise dispersion within a relative 4e-8 of DESeq2's |
+| Recorded designs of 60, 80, 90 and 150 pairs | Dispersions, fold changes, standard errors and p-values of the reproduction mode within a relative 1e-6 of DESeq2 1.54.2's. [Spec](provenance/specs/cox_reid_determinant_range.md) |
+| Run time | No measurable change on a GTEx contrast and on 60 pairs |
+
 ### 0.10.0 validation
 
 | Check | Result |
