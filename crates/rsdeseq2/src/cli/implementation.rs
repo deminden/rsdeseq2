@@ -16,6 +16,7 @@ mod run;
 pub use run::run_cli;
 mod run_lrt;
 mod run_wald;
+mod run_wald_batch;
 
 // CLI result adapters and beta-prior analysis builders.
 #[path = "implementation/analysis.rs"]

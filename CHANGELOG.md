@@ -2,6 +2,12 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.9.3
+
+- CLI: `rsdeseq2 wald-batch` tests several labelled numeric contrasts from one
+  fit and writes one table. Every contrast keeps its own filtering and
+  adjusted p-values, equal to those of a separate `wald` run.
+
 ## 0.9.2
 
 - R: `DESeq()` refits only the genes whose counts outlier replacement changed,

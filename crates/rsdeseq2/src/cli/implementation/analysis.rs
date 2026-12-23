@@ -589,7 +589,7 @@ pub(super) fn cli_replacement_options(
 
 /// Print the diagnostics DESeq2 1.54.2 reports after fitting
 /// (`docs/provenance/specs/deseq2_1542_additions.md`) to standard error.
-fn report_fit_diagnostics(
+pub(super) fn report_fit_diagnostics(
     counts: &crate::matrix::CountMatrix,
     design: &crate::design::DesignMatrix,
     output: &RunOutput,

@@ -17,21 +17,9 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
     let counts = read_count_matrix_tsv(counts)?;
     let design = read_cli_design_matrix(design, &counts)?;
     let prior_normalization = (beta_prior.supplied_count() > 0).then(|| normalization.clone());
-    let mut builder = DeseqBuilder::new()
-        .automatic_dispersion_means()
-        .size_factor_method(normalization.method.into())
-        .fit_type(normalization.fit_type.into())
-        .wald_lfc_threshold(test.lfc_threshold, test.alternative.into());
-    builder = apply_cli_wald_t_options(
-        builder,
-        &counts,
-        test.use_t,
-        test.t_degrees_of_freedom,
-        test.t_degrees_of_freedom_file,
-    )?;
     let min_replicates = filtering.min_replicates_for_replace.0;
     let warn_outliers_fraction = filtering.warn_outliers_fraction;
-    builder = configure_cli_results(builder, &counts, normalization, filtering)?;
+    let builder = wald_builder(&counts, normalization, test, filtering)?;
     validate_cli_result_target("Wald", &target, &contrast)?;
     let analysis = if let Some(normalization) = prior_normalization {
         run_supplied_beta_prior(
@@ -55,6 +43,27 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
         )?
     };
     write_cli_analysis_outputs(outputs, &counts, &analysis)
+}
+
+pub(super) fn wald_builder(
+    counts: &crate::matrix::CountMatrix,
+    normalization: NormalizationArgs,
+    test: WaldTestArgs,
+    filtering: ResultFilteringArgs,
+) -> Result<DeseqBuilder, DeseqError> {
+    let mut builder = DeseqBuilder::new()
+        .automatic_dispersion_means()
+        .size_factor_method(normalization.method.into())
+        .fit_type(normalization.fit_type.into())
+        .wald_lfc_threshold(test.lfc_threshold, test.alternative.into());
+    builder = apply_cli_wald_t_options(
+        builder,
+        counts,
+        test.use_t,
+        test.t_degrees_of_freedom,
+        test.t_degrees_of_freedom_file,
+    )?;
+    configure_cli_results(builder, counts, normalization, filtering)
 }
 
 fn run_supplied_beta_prior(

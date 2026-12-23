@@ -94,6 +94,65 @@ fn read_count_matrix_tsv_records<R: Read>(
     )
 }
 
+// Unlike a sample matrix, a batch table must use exactly the model's
+// coefficient names, in order, without matching or reordering aliases.
+#[cfg(feature = "cli")]
+pub(crate) fn read_numeric_contrasts_tsv(
+    path: &Path,
+    design: &DesignMatrix,
+) -> Result<Vec<(String, Vec<f64>)>, DeseqError> {
+    use crate::contrasts::{ContrastSpec, resolve_contrast};
+    use crate::errors::invalid_options;
+
+    let names = design
+        .coefficient_names()
+        .ok_or_else(|| invalid_options("batch contrasts require named design coefficients"))?;
+    let mut unique = HashSet::new();
+    if names
+        .iter()
+        .any(|name| name.trim().is_empty() || !unique.insert(name))
+    {
+        return Err(invalid_options(
+            "batch contrasts require unique, nonempty design coefficient names",
+        ));
+    }
+    let mut reader = tsv_from_path(path)?;
+    let header = reader.next_record()?.unwrap_or_default();
+    if !header
+        .iter()
+        .eq(std::iter::once("contrast").chain(names.iter().map(String::as_str)))
+    {
+        return Err(invalid_options(
+            "expected a contrast column followed by the design coefficient names in order",
+        ));
+    }
+    let mut labels = HashSet::new();
+    let mut contrasts = Vec::new();
+    while let Some(record) = reader.next_record()? {
+        let label = record.get(0).unwrap_or_default();
+        if label.is_empty() || label != label.trim() || label.chars().any(char::is_control) {
+            return Err(invalid_options(format!(
+                "invalid contrast label in row {} (expected nonempty text without surrounding whitespace or control characters)",
+                contrasts.len() + 1
+            )));
+        }
+        if !labels.insert(label.to_owned()) {
+            return Err(invalid_options(format!(
+                "duplicate contrast label '{label}'"
+            )));
+        }
+        let values = record
+            .iter()
+            .skip(1)
+            .enumerate()
+            .map(|(i, field)| parse_finite_float_field(field, path, i, "contrast coefficient"))
+            .collect::<Result<Vec<_>, _>>()?;
+        let numeric = resolve_contrast(design, &ContrastSpec::Numeric(values))?;
+        contrasts.push((label.to_owned(), numeric));
+    }
+    Ok(contrasts)
+}
+
 /// Read a tab-delimited numeric design matrix with sample IDs in the first column.
 ///
 /// The first column is treated as row labels and ignored by the primitive Rust
