@@ -299,6 +299,23 @@ two-column gene/value TSV and `--rlog-prior-variance` runs the frozen-intercept
 rlog transform after fitting the dispersion state, aligning intercept rows by
 gene label.
 
+## Warnings about the fit
+
+`wald`, `wald-batch` and `lrt` print a warning on standard error when results
+can be wrong. The first two causes affect DESeq2 in the same way.
+
+- **Covariates in raw units.** The design's condition number exceeds 40, and
+  centring and scaling its numeric columns would at least halve it. Scale the
+  named columns, or use `--precision converged`. Scaling does not change the
+  tests of the other coefficients.
+- **Dispersion search at its lower bound.** The final dispersion of some genes is
+  more than ten times below both their own estimate and the trend, so their
+  standard errors are too small. Check them with `--precision converged`.
+- **Genes that did not converge.** The count of rows with `converged` equal to
+  `FALSE`.
+
+[Measurements](reports/covariate-scaling-0.11.0.md)
+
 ## Multiple Wald contrasts from one fit
 
 Use `wald-batch` when comparisons share the same samples, design, normalization

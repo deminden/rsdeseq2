@@ -72,6 +72,9 @@ pub(super) fn run_cli_model(
     let builder = &builder
         .clone()
         .cox_reid_determinant(mode.precision.determinant());
+    if !matches!(mode.precision, PrecisionArg::Converged) {
+        report_unscaled_covariates(design);
+    }
     let factor_contrast = contrast.has_factor();
     let ResultTargetArgs {
         coefficient,
@@ -590,6 +593,29 @@ pub(super) fn cli_replacement_options(
     )
 }
 
+/// Warn before fitting when the units of the covariates spoil the design.
+pub(super) fn report_unscaled_covariates(design: &crate::design::DesignMatrix) {
+    let Some(found) = crate::diagnostics::unscaled_covariates(design) else {
+        return;
+    };
+    let names: Vec<String> = found
+        .columns
+        .iter()
+        .map(|&column| match design.coefficient_names() {
+            Some(names) => names[column].clone(),
+            None => format!("column {}", column + 1),
+        })
+        .collect();
+    eprintln!(
+        "warning: the design is badly conditioned (condition number {:.0}; {:.0} with centred and \
+         scaled covariates), so genes may not converge. Centre and scale {}, or use --precision \
+         converged. Scaling does not change the tests of the other coefficients.",
+        found.condition_number,
+        found.standardized_condition_number,
+        names.join(", ")
+    );
+}
+
 /// Print the diagnostics DESeq2 1.54.2 reports after fitting
 /// (`docs/provenance/specs/deseq2_1542_additions.md`) to standard error.
 pub(super) fn report_fit_diagnostics(
@@ -613,6 +639,32 @@ pub(super) fn report_fit_diagnostics(
                 rows.outlier, rows.nonzero
             );
         }
+    }
+    if let Some(results) = output.results() {
+        let fitted = results.rows.iter().filter(|row| row.converged.is_some());
+        let (genes, failed) = fitted.fold((0_usize, 0_usize), |(genes, failed), row| {
+            (
+                genes + 1,
+                failed + usize::from(row.converged == Some(false)),
+            )
+        });
+        if failed > 0 {
+            eprintln!(
+                "warning: {failed} of {genes} genes did not converge (converged = FALSE); their \
+                 statistics can be wrong. Centre and scale numeric covariates, or use --precision \
+                 converged."
+            );
+        }
+    }
+    if let Some(rows) = output.original_fit().overshot_dispersion_rows()
+        && !rows.is_empty()
+    {
+        eprintln!(
+            "warning: the dispersion search of {} genes stopped at its lower bound, far below their \
+             own estimates, as DESeq2's does. Their standard errors are too small; check them with \
+             --precision converged.",
+            rows.len()
+        );
     }
     if design.n_samples() > 50 && design.n_coefficients() <= 2 {
         eprintln!(

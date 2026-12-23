@@ -232,6 +232,10 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     int fit_type_used_value = Rf_asInteger(fit_type);
     size_t outlier_rows_value = 0, nonzero_rows_value = 0;
     uint8_t many_outliers_value = 0;
+    size_t not_converged_value = 0, overshot_dispersions_value = 0;
+    SEXP condition_numbers_out = PROTECT(Rf_allocVector(REALSXP, 2));
+    SEXP unscaled_columns_out = PROTECT(Rf_allocVector(LGLSXP, n_coefficients));
+    uint8_t *unscaled_columns_values = (uint8_t *)R_alloc(n_coefficients, sizeof(uint8_t));
     check_rust_backend(rsdeseq2_r_fit(n_genes, n_samples, REAL(counts),
         size_factors_input == R_NilValue ? NULL : REAL(size_factors_input),
         normalization_factors == R_NilValue ? NULL : REAL(normalization_factors),
@@ -245,7 +249,10 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
         replace_values, replaceable_values, refit_rows_values, new_all_zero_values, &n_refit_value, REAL(size_factors_out),
         REAL(dispersions_out), REAL(disp_fit_out), REAL(base_var_out), LOGICAL(all_zero_out), &lrt_df_value,
         &fit_type_used_value, Rf_asReal(warn_outliers_fraction), &outlier_rows_value,
-        &nonzero_rows_value, &many_outliers_value));
+        &nonzero_rows_value, &many_outliers_value, &not_converged_value,
+        &overshot_dispersions_value, REAL(condition_numbers_out), unscaled_columns_values));
+    for (size_t column = 0; column < n_coefficients; ++column)
+        LOGICAL(unscaled_columns_out)[column] = unscaled_columns_values[column] ? TRUE : FALSE;
     SEXP replace_counts_out = PROTECT(rsdeseq2_finish_replacement(
         &replacement_owner, n_genes, n_samples, replacement_continuation));
     INTEGER(n_refit_out)[0] = (int)n_refit_value;
@@ -321,7 +328,7 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
         if (replace_counts_out != R_NilValue)
             Rf_setAttrib(replace_counts_out, R_DimNamesSymbol, count_dimnames);
     }
-    SEXP fit = PROTECT(Rf_allocVector(VECSXP, 22));
+    SEXP fit = PROTECT(Rf_allocVector(VECSXP, 26));
     SET_VECTOR_ELT(fit, 0, out);
     SET_VECTOR_ELT(fit, 1, beta);
     SET_VECTOR_ELT(fit, 2, beta_se);
@@ -344,7 +351,11 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     SET_VECTOR_ELT(fit, 19, Rf_ScalarReal((double)outlier_rows_value));
     SET_VECTOR_ELT(fit, 20, Rf_ScalarReal((double)nonzero_rows_value));
     SET_VECTOR_ELT(fit, 21, Rf_ScalarLogical(many_outliers_value ? TRUE : FALSE));
-    SEXP fit_names = PROTECT(Rf_allocVector(STRSXP, 22));
+    SET_VECTOR_ELT(fit, 22, Rf_ScalarReal((double)not_converged_value));
+    SET_VECTOR_ELT(fit, 23, Rf_ScalarReal((double)overshot_dispersions_value));
+    SET_VECTOR_ELT(fit, 24, condition_numbers_out);
+    SET_VECTOR_ELT(fit, 25, unscaled_columns_out);
+    SEXP fit_names = PROTECT(Rf_allocVector(STRSXP, 26));
     SET_STRING_ELT(fit_names, 0, Rf_mkChar("results"));
     SET_STRING_ELT(fit_names, 1, Rf_mkChar("beta"));
     SET_STRING_ELT(fit_names, 2, Rf_mkChar("betaSE"));
@@ -367,8 +378,12 @@ SEXP rsdeseq2_fit(SEXP counts, SEXP design, SEXP reduced_design, SEXP size_facto
     SET_STRING_ELT(fit_names, 19, Rf_mkChar("outlierRows"));
     SET_STRING_ELT(fit_names, 20, Rf_mkChar("nonzeroRows"));
     SET_STRING_ELT(fit_names, 21, Rf_mkChar("manyOutliers"));
+    SET_STRING_ELT(fit_names, 22, Rf_mkChar("notConverged"));
+    SET_STRING_ELT(fit_names, 23, Rf_mkChar("overshotDispersions"));
+    SET_STRING_ELT(fit_names, 24, Rf_mkChar("conditionNumbers"));
+    SET_STRING_ELT(fit_names, 25, Rf_mkChar("unscaledColumns"));
     Rf_setAttrib(fit, R_NamesSymbol, fit_names);
-    UNPROTECT(27);
+    UNPROTECT(29);
     return fit;
 }
 

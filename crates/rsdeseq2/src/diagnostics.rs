@@ -10,6 +10,7 @@ pub struct DiagnosticSummary {
 }
 
 use crate::core::DeseqFit;
+use crate::design::DesignMatrix;
 
 /// Typed values for one DESeq2-shaped fit diagnostic column.
 #[derive(Clone, Debug, PartialEq)]
@@ -243,5 +244,198 @@ impl DeseqFit {
             deviance: self.full_deviance.as_deref(),
             max_cooks: self.max_cooks.as_deref(),
         }
+    }
+}
+
+impl DeseqFit {
+    /// Rows whose MAP dispersion search jumped over its optimum.
+    ///
+    /// The optimum of the dispersion posterior lies between the gene-wise
+    /// estimate and the fitted trend. With hundreds of samples DESeq2's first
+    /// step can pass it and stop at the lower bound, more than ten times below
+    /// both. Compatible reproduces that; the standard errors of such genes are
+    /// too small. Dispersion outliers keep their gene-wise estimate and are not
+    /// affected. `None` without a MAP fit.
+    #[must_use]
+    pub fn overshot_dispersion_rows(&self) -> Option<Vec<usize>> {
+        let gene_wise = self.disp_gene_est.as_ref()?;
+        let trend = self.disp_fit.as_ref()?;
+        let map = self.disp_map.as_ref()?;
+        let outlier = self.disp_outlier.as_ref()?;
+        Some(
+            (0..map.len())
+                .filter(|&gene| {
+                    !outlier[gene] && map[gene] * 10.0 < gene_wise[gene].min(trend[gene])
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Numeric covariates whose units make a design badly conditioned.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct UnscaledCovariates {
+    /// Condition number of the design as given.
+    pub condition_number: f64,
+    /// Condition number after centring and scaling the numeric covariates.
+    pub standardized_condition_number: f64,
+    /// Zero-based design columns of the numeric covariates.
+    pub columns: Vec<usize>,
+}
+
+/// Condition number from which the coefficient fallback starts to fail
+/// (`docs/reports/covariate-scaling-0.11.0.md`).
+const CONDITION_LIMIT: f64 = 40.0;
+
+/// Check whether centring and scaling the numeric covariates would make a
+/// badly conditioned design a good one.
+///
+/// Columns with more than two distinct values count as numeric covariates.
+/// Returns `None` if there are none, if the condition number is at most 40, or
+/// if standardizing would not at least halve it: a design with many pairs has a
+/// large condition number from its indicator columns alone.
+#[must_use]
+pub fn unscaled_covariates(design: &DesignMatrix) -> Option<UnscaledCovariates> {
+    let (samples, coefficients) = (design.n_samples(), design.n_coefficients());
+    let values = design.matrix().as_slice();
+    let mut columns: Vec<Vec<f64>> = (0..coefficients)
+        .map(|column| {
+            values[column..]
+                .iter()
+                .step_by(coefficients)
+                .copied()
+                .collect()
+        })
+        .collect();
+    let numeric: Vec<usize> = (0..coefficients)
+        .filter(|&column| {
+            let values = &columns[column];
+            let first = values.first();
+            let second = values.iter().find(|value| Some(*value) != first);
+            values
+                .iter()
+                .any(|value| Some(value) != first && Some(value) != second)
+        })
+        .collect();
+    if numeric.is_empty() || samples == 0 {
+        return None;
+    }
+    let condition_number = condition_number(columns.clone());
+    if condition_number <= CONDITION_LIMIT {
+        return None;
+    }
+    for &column in &numeric {
+        let values = &mut columns[column];
+        let mean = values.iter().sum::<f64>() / samples as f64;
+        let deviation = (values
+            .iter()
+            .map(|value| (value - mean).powi(2))
+            .sum::<f64>()
+            / samples as f64)
+            .sqrt();
+        for value in values.iter_mut() {
+            *value = (*value - mean) / deviation;
+        }
+    }
+    let standardized_condition_number = self::condition_number(columns);
+    (standardized_condition_number * 2.0 <= condition_number).then_some(UnscaledCovariates {
+        condition_number,
+        standardized_condition_number,
+        columns: numeric,
+    })
+}
+
+/// Ratio of the extreme singular values, by one-sided Jacobi rotations
+/// (Golub and Van Loan 2013, section 8.6.3).
+fn condition_number(mut columns: Vec<Vec<f64>>) -> f64 {
+    let dot = |left: &[f64], right: &[f64]| left.iter().zip(right).map(|(a, b)| a * b).sum::<f64>();
+    for _sweep in 0..30 {
+        let mut rotated = false;
+        for right in 1..columns.len() {
+            let (head, tail) = columns.split_at_mut(right);
+            let second = &mut tail[0];
+            for first in head {
+                let (alpha, beta) = (dot(first, first), dot(second, second));
+                let gamma = dot(first, second);
+                if gamma.abs() <= 1e-10 * (alpha * beta).sqrt() {
+                    continue;
+                }
+                rotated = true;
+                let zeta = (beta - alpha) / (2.0 * gamma);
+                let tangent = zeta.signum() / (zeta.abs() + (1.0 + zeta * zeta).sqrt());
+                let cosine = 1.0 / (1.0 + tangent * tangent).sqrt();
+                let sine = cosine * tangent;
+                for (a, b) in first.iter_mut().zip(second.iter_mut()) {
+                    (*a, *b) = (cosine * *a - sine * *b, sine * *a + cosine * *b);
+                }
+            }
+        }
+        if !rotated {
+            break;
+        }
+    }
+    let norms = columns.iter().map(|column| dot(column, column).sqrt());
+    let (smallest, largest) = norms.fold((f64::INFINITY, 0.0_f64), |(low, high), norm| {
+        (low.min(norm), high.max(norm))
+    });
+    if smallest > 0.0 {
+        largest / smallest
+    } else {
+        f64::INFINITY
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn design(columns: &[Vec<f64>]) -> DesignMatrix {
+        let samples = columns[0].len();
+        let values = (0..samples)
+            .flat_map(|sample| columns.iter().map(move |column| column[sample]))
+            .collect();
+        DesignMatrix::from_row_major(samples, columns.len(), values, None).unwrap()
+    }
+
+    #[test]
+    fn condition_numbers_of_known_matrices() {
+        assert_eq!(condition_number(vec![vec![3.0, 0.0], vec![0.0, 6.0]]), 2.0);
+        // Singular values of [[1, 1], [0, 1]] are the golden ratio and its inverse.
+        let golden = (1.0 + 5.0_f64.sqrt()) / 2.0;
+        let value = condition_number(vec![vec![1.0, 0.0], vec![1.0, 1.0]]);
+        assert!((value - golden * golden).abs() < 1e-12);
+        assert!(condition_number(vec![vec![1.0, 2.0], vec![2.0, 4.0]]) > 1e15);
+    }
+
+    #[test]
+    fn only_designs_that_standardizing_repairs_are_reported() {
+        let samples = 200;
+        let ones = vec![1.0; samples];
+        let group: Vec<f64> = (0..samples).map(|i| f64::from(i % 2 == 0)).collect();
+        let z: Vec<f64> = (0..samples)
+            .map(|i| ((i * 37) % 101) as f64 / 29.0 - 1.7)
+            .collect();
+        let scaled = |factor: f64, shift: f64| z.iter().map(|z| z * factor + shift).collect();
+        assert_eq!(
+            unscaled_covariates(&design(&[ones.clone(), group.clone(), z.clone()])),
+            None
+        );
+        for (factor, shift) in [(400.0, 700.0), (1.5, 2018.0), (0.01, 0.0)] {
+            let columns = [ones.clone(), scaled(factor, shift), group.clone()];
+            let found = unscaled_covariates(&design(&columns)).unwrap();
+            assert_eq!(found.columns, [1]);
+            assert!(found.condition_number > 40.0);
+            assert!(found.standardized_condition_number < 5.0);
+        }
+        // 100 pairs: a large condition number without a covariate to scale.
+        let mut paired = vec![ones, group.clone()];
+        for pair in 1..100 {
+            paired.push((0..samples).map(|i| f64::from(i / 2 == pair)).collect());
+        }
+        assert!(condition_number(paired.clone()) > 40.0);
+        assert_eq!(unscaled_covariates(&design(&paired)), None);
+        paired[2] = z;
+        assert_eq!(unscaled_covariates(&design(&paired)), None);
     }
 }

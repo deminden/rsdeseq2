@@ -207,6 +207,7 @@ DESeq <- function(object,
     PACKAGE = "rsdeseq2"
   )
   .rsdeseq2_fit_diagnostics(results, ncol(counts), ncol(design), warnOutliersFraction, quiet)
+  .rsdeseq2_fit_warnings(results, colnames(design))
   fitType <- .rsdeseq2_note_fit_type_used(fitType, results$fitTypeUsed)
   rawPvalue <- results$results$rawPvalue
   rawStat <- results$results$rawStat
@@ -340,6 +341,35 @@ fitRust <- DESeq
 
 # Diagnostics that DESeq2 1.54.2 reports after fitting
 # (docs/provenance/specs/deseq2_1542_additions.md). Rust counts the rows.
+.rsdeseq2_fit_warning <- function(class, message) {
+  warning(structure(class = c(class, "warning", "condition"),
+                    list(message = message, call = NULL)))
+}
+
+.rsdeseq2_fit_warnings <- function(results, coefficients) {
+  if (any(results$unscaledColumns)) {
+    .rsdeseq2_fit_warning("rsdeseq2_unscaled_covariates", sprintf(paste0(
+      "The design is badly conditioned (condition number %.0f; %.0f with centred and scaled ",
+      "covariates), so genes may not converge. Centre and scale %s, or use ",
+      "precision = \"converged\". Scaling does not change the tests of the other coefficients."),
+      results$conditionNumbers[[1L]], results$conditionNumbers[[2L]],
+      paste(coefficients[results$unscaledColumns], collapse = ", ")))
+  }
+  if (results$notConverged > 0) {
+    .rsdeseq2_fit_warning("rsdeseq2_not_converged", sprintf(paste0(
+      "%d of %d genes did not converge (converged = FALSE); their statistics can be wrong. ",
+      "Centre and scale numeric covariates, or use precision = \"converged\"."),
+      as.integer(results$notConverged), as.integer(results$nonzeroRows)))
+  }
+  if (results$overshotDispersions > 0) {
+    .rsdeseq2_fit_warning("rsdeseq2_overshot_dispersions", sprintf(paste0(
+      "The dispersion search of %d genes stopped at its lower bound, far below their own ",
+      "estimates, as DESeq2's does. Their standard errors are too small; check them with ",
+      "precision = \"converged\"."), as.integer(results$overshotDispersions)))
+  }
+  invisible(NULL)
+}
+
 .rsdeseq2_fit_diagnostics <- function(results, samples, coefficients, fraction, quiet) {
   if (isTRUE(results$manyOutliers)) {
     message <- sprintf(paste0(

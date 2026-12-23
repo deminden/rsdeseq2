@@ -55,10 +55,20 @@ for them rather than match text:
 
 - `rsdeseq2_many_outliers` from `DESeq()`, when more than
   `warnOutliersFraction` of genes have an outlier;
+- `rsdeseq2_unscaled_covariates` from `DESeq()`, when numeric covariates in raw
+  units make the design badly conditioned;
+- `rsdeseq2_not_converged` from `DESeq()`, with the number of genes whose fit did
+  not converge;
+- `rsdeseq2_overshot_dispersions` from `DESeq()`, with the number of genes whose
+  dispersion search stopped at its lower bound;
 - `rsdeseq2_replaced_sign_disagreement` from `lfcShrink()`, when a significant
   replaced gene changes sign after shrinkage;
 - `rsdeseq2_shrinkage_warning`, plus one class per kind, from ashr and apeglm
   shrinkage. The [R guide](r-wrapper.md#shrinkage-warnings) lists the kinds.
+
+The unscaled-covariate, convergence and dispersion warnings concern fits that
+[DESeq2 gets wrong too](reports/covariate-scaling-0.11.0.md). Centre and scale
+numeric covariates, as with `scale()`, or use `precision = "converged"`.
 
 ## Precision
 

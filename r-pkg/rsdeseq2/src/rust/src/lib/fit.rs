@@ -51,6 +51,10 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
     outlier_rows_output: *mut usize,
     nonzero_rows_output: *mut usize,
     many_outliers_output: *mut u8,
+    not_converged_output: *mut usize,
+    overshot_dispersions_output: *mut usize,
+    condition_numbers_output: *mut f64,
+    unscaled_columns_output: *mut u8,
 ) -> i32 {
     let mut pending = None;
     let status = run_backend(|| {
@@ -168,6 +172,37 @@ pub unsafe extern "C" fn rsdeseq2_r_fit(
         }
         let (fit, replacement) = (output.fit, output.replacement);
         let results = output.results.ok_or("the fit run returned no results")?;
+        let not_converged = results
+            .rows
+            .iter()
+            .filter(|row| row.converged == Some(false))
+            .count();
+        let overshot = fit.overshot_dispersion_rows().map_or(0, |rows| rows.len());
+        let unscaled = match precision {
+            rsdeseq2::Precision::Compatible => rsdeseq2::diagnostics::unscaled_covariates(&design),
+            rsdeseq2::Precision::Converged => None,
+        };
+        // SAFETY: the C caller passes writable buffers of these lengths, uniquely borrowed for this call (see the export's safety contract).
+        unsafe {
+            output_slice(not_converged_output, 1, "genes without convergence")?[0]
+                .write(not_converged);
+            output_slice(overshot_dispersions_output, 1, "overshot dispersions")?[0]
+                .write(overshot);
+            let condition = output_slice(condition_numbers_output, 2, "condition numbers")?;
+            let columns = output_slice(unscaled_columns_output, n_coefficients, "unscaled columns")?;
+            let (given, standardized) = unscaled.as_ref().map_or((f64::NAN, f64::NAN), |found| {
+                (found.condition_number, found.standardized_condition_number)
+            });
+            condition[0].write(given);
+            condition[1].write(standardized);
+            for (index, column) in columns.iter_mut().enumerate() {
+                column.write(u8::from(
+                    unscaled
+                        .as_ref()
+                        .is_some_and(|found| found.columns.contains(&index)),
+                ));
+            }
+        }
         fit_type_used[0].write(fit_type_code(fit.dispersion_trend.as_ref(), fit_type));
         lrt_df[0].write(
             fit.lrt

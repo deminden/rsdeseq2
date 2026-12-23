@@ -24,6 +24,9 @@ pub(super) fn run_wald_batch(args: WaldBatchArgs) -> Result<(), DeseqError> {
     if let Some(options) = &replacement {
         analysis = analysis.cooks_replacement(options);
     }
+    if !matches!(args.precision, PrecisionArg::Converged) {
+        report_unscaled_covariates(&design);
+    }
     let output = builder.run_selected_refit(&analysis)?;
     report_fit_diagnostics(&counts, &design, &output, warn_outliers_fraction)?;
     let (fit, results, plan) = match output {

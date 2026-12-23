@@ -23,7 +23,8 @@ extern int rsdeseq2_r_fit(
     double *factors_out, double *dispersions, double *disp_fit,
     double *base_var, int *all_zero, int *lrt_df, int *fit_type_used,
     double warn_outliers_fraction, size_t *outlier_rows, size_t *nonzero_rows,
-    uint8_t *many_outliers);
+    uint8_t *many_outliers, size_t *not_converged, size_t *overshot_dispersions,
+    double *condition_numbers, uint8_t *unscaled_columns);
 
 /* Shape/copy require a live owner returned by fit. Output allocations must be
  * validated by C; copy also checks that the requested shape matches the owner.

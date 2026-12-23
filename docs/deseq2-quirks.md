@@ -10,6 +10,8 @@ below. [Compatibility measurements](reports/precision-deseq2-1.54.0.md)
 | Geometric means for ratio and poscounts size factors use a compensated sum of logs to reproduce the observed `rowMeans(log(x))` accuracy and optimizer routes near a boundary. | `estimateSizeFactorsForMatrix()` | `crates/rsdeseq2/src/normalization.rs` | `tests/size_factors.rs`, GTEx compact panel |
 | Local VST uses the mean of inverse size factors when normalization factors are supplied. | `varianceStabilizingTransformation()` with a local trend | `crates/rsdeseq2/src/transform/vst.rs` | `tests/transform.rs` |
 | Cook's replacement refits combine the replaced counts with the original normalization. | `DESeq()` with Cook's replacement | `crates/rsdeseq2/src/core/implementation/builder/workflows/replacement.rs` | `tests/replacement_execution.rs` |
+| With several hundred samples, the final dispersion search can jump to its lower bound (1e-8) in its first step and stop there, far below the gene's own estimate. `compatible` reproduces this and warns; `converged` does not have it. | `estimateDispersionsMAP()` | `crates/rsdeseq2/src/diagnostics.rs` | `tests/cli/fit_warnings.rs`, [report](reports/covariate-scaling-0.11.0.md) |
+| Numeric covariates in raw units can stop the coefficient fit before it converges, and move statistics by up to 20. `compatible` reproduces this and warns; `converged` does not have it. | `nbinomWaldTest()` | `crates/rsdeseq2/src/diagnostics.rs` | `tests/cli/fit_warnings.rs`, [report](reports/covariate-scaling-0.11.0.md) |
 
 ## Where the default differs from DESeq2
 

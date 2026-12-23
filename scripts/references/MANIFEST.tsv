@@ -10,6 +10,7 @@ crates/rcompat-numeric/tests/data/log_probability_oracle.tsv	scripts/oracle/log_
 crates/rcompat-shrinkage/tests/data/truncated_normal_moments.tsv	scripts/oracle/truncated_normal_moments.py	cargo test --locked -p rcompat-shrinkage --lib truncated_standard::	Arbitrary-precision truncated Gaussian moments.
 crates/rsdeseq2/tests/data/converged_apeglm_oracle.tsv	scripts/oracle/negative_binomial_posterior.py	cargo test --locked -p rsdeseq2 --test integration converged_negative_binomial_posteriors	Arbitrary-precision posterior modes and Laplace standard deviations.
 crates/rsdeseq2/tests/data/README.md	-	-	index of this directory
+crates/rsdeseq2/tests/data/covariate_scaling/*	-	cargo test --locked -p rsdeseq2 --test integration cli::fit_warnings::	Frozen inputs: 45 genes of 683 GTEx v11 thyroid samples. No expected output is stored.
 crates/rsdeseq2/tests/data/cli_help/*.txt	crates/rsdeseq2/tests/cli_help.rs	cargo test --locked -p rsdeseq2 --test integration cli_help::	written by the test itself with RSDESEQ2_UPDATE_HELP=1
 crates/rsdeseq2/tests/data/breadth/*/reference_results_beta_prior.tsv	scripts/references/generate_beta_prior_references.R	cargo test --locked -p rsdeseq2 --test integration beta_prior_run::	-
 crates/rsdeseq2/tests/data/breadth/*/reference_beta_prior_variance.tsv	scripts/references/generate_beta_prior_references.R	cargo test --locked -p rsdeseq2 --test integration beta_prior_run::	-

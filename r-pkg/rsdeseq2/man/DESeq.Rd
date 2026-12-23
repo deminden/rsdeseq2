@@ -73,6 +73,12 @@ error; \code{fitType = "glmGamPoi"} is not supported. Messages and warnings use
 rsdeseq2's own wording and classes. With more than 50 samples and at most two
 coefficients a note suggests modelling technical variation, as DESeq2 1.54.2
 does.
+
+Three warnings mark statistics that can be wrong, in DESeq2 as well:
+\code{rsdeseq2_unscaled_covariates} names numeric covariates to centre and
+scale, \code{rsdeseq2_not_converged} counts genes whose fit did not converge, and
+\code{rsdeseq2_overshot_dispersions} counts genes whose dispersion search stopped
+at its lower bound. \code{precision = "converged"} avoids all three.
 }
 \value{
 An \code{rsdeseq2RustFit} list for matrix and list input, or the fitted

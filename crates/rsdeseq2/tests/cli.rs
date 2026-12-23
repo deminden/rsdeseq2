@@ -24,6 +24,8 @@ mod filter_options;
 #[path = "cli/statistical_options.rs"]
 mod statistical_options;
 
+#[path = "cli/fit_warnings.rs"]
+mod fit_warnings;
 #[path = "cli/wald_batch.rs"]
 mod wald_batch;
 
