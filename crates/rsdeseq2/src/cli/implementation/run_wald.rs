@@ -19,6 +19,7 @@ pub(super) fn run_wald(args: WaldArgs) -> Result<(), DeseqError> {
     let prior_normalization = (beta_prior.supplied_count() > 0).then(|| normalization.clone());
     let min_replicates = filtering.min_replicates_for_replace.0;
     let warn_outliers_fraction = filtering.warn_outliers_fraction;
+    check_replacement_outputs(&outputs, &design, min_replicates)?;
     let builder = wald_builder(&counts, normalization, test, filtering)?;
     validate_cli_result_target("Wald", &target, &contrast)?;
     let analysis = if let Some(normalization) = prior_normalization {

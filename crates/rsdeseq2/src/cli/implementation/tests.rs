@@ -64,7 +64,7 @@ fn write_cli_fit_summary_distinguishes_nonfinite_and_unavailable_covariance() {
 }
 
 #[test]
-fn write_cli_result_sidecars_rejects_missing_refit_diagnostics() {
+fn refit_outputs_hold_only_a_header_when_no_gene_was_refitted() {
     let path = temp_tsv_path("missing_refit_diagnostics");
     let paths = CliResultSidecarPaths {
         column_metadata: None,
@@ -73,7 +73,7 @@ fn write_cli_result_sidecars_rejects_missing_refit_diagnostics() {
         independent_filter_num_rej: None,
         independent_filter_lowess: None,
         fit_diagnostics: None,
-        refit_diagnostics: Some(path),
+        refit_diagnostics: Some(path.clone()),
         fit_beta: None,
         fit_beta_se: None,
         fit_beta_optim_start: None,
@@ -89,14 +89,12 @@ fn write_cli_result_sidecars_rejects_missing_refit_diagnostics() {
         refit_plan: None,
     };
 
-    let err = write_cli_result_sidecars(&paths, None, &analysis).unwrap_err();
+    write_cli_result_sidecars(&paths, None, &analysis).unwrap();
 
-    assert!(matches!(
-        err,
-        DeseqError::MissingPrerequisite { ref operation, ref prerequisite, .. }
-            if operation == "replacement refit diagnostics sidecar output"
-                && prerequisite == "rows to be refit"
-    ));
+    let got = fs::read_to_string(&path).unwrap();
+    fs::remove_file(&path).unwrap();
+    assert_eq!(got.lines().count(), 1);
+    assert!(got.starts_with("gene\t"));
 }
 
 fn one_gene_fit(dispersion: f64) -> DeseqFit {

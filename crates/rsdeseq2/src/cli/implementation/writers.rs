@@ -65,6 +65,42 @@ pub(super) fn write_cli_analysis_outputs(
     write_deseq_results_tsv(output, &analysis.results)
 }
 
+/// Replacement outputs need a design with enough replicates and replacement
+/// switched on. Both are known before the fit, so the check runs first.
+pub(super) fn check_replacement_outputs(
+    outputs: &DiagnosticOutputArgs,
+    design: &crate::design::DesignMatrix,
+    min_replicates: Option<usize>,
+) -> Result<(), DeseqError> {
+    let requested = [
+        &outputs.cooks_replacement_metadata_output,
+        &outputs.cooks_replacement_row_metadata_output,
+        &outputs.cooks_replaced_counts_output,
+        &outputs.cooks_candidate_replacement_counts_output,
+        &outputs.cooks_outlier_cells_output,
+    ];
+    if requested.into_iter().any(Option::is_some)
+        && cli_replacement_options(design, min_replicates)?.is_none()
+    {
+        return Err(missing_prerequisite(
+            ErrorKind::Options,
+            "Cook's replacement sidecar output",
+            "Cook's replacement/refit to run",
+        ));
+    }
+    Ok(())
+}
+
+fn write_header<'a>(
+    path: &std::path::Path,
+    columns: impl Iterator<Item = &'a str>,
+) -> Result<(), DeseqError> {
+    let mut writer = crate::io::TsvWriter::from_path(path)?;
+    writer.write_record(std::iter::once("gene").chain(columns))?;
+    writer.flush()?;
+    Ok(())
+}
+
 pub(super) fn write_cli_fit_diagnostics_summary(
     path: &std::path::Path,
     analysis: &CliAnalysisOutput,
@@ -185,14 +221,23 @@ pub(super) fn write_cli_result_sidecars(
         write_deseq_mcols_diagnostics_tsv(path, gene_names, &fit.deseq2_mcols_diagnostics())?;
     }
     if let Some(path) = &paths.refit_diagnostics {
-        let refit = analysis.refit.as_ref().ok_or_else(|| {
-            missing_prerequisite(
-                ErrorKind::Options,
-                "replacement refit diagnostics sidecar output",
-                "rows to be refit",
-            )
-        })?;
-        write_deseq_mcols_diagnostics_tsv(path, gene_names, &refit.deseq2_mcols_diagnostics())?;
+        match &analysis.refit {
+            Some(refit) => write_deseq_mcols_diagnostics_tsv(
+                path,
+                gene_names,
+                &refit.deseq2_mcols_diagnostics(),
+            )?,
+            None => {
+                let fit =
+                    require_cli_fit(analysis, "replacement refit diagnostics sidecar output")?;
+                write_header(
+                    path,
+                    fit.deseq2_mcols_diagnostics()
+                        .columns()
+                        .map(|(name, _)| name),
+                )?;
+            }
+        }
     }
     if let Some(path) = &paths.fit_beta {
         let fit = require_cli_fit(analysis, "fit beta sidecar output")?;
@@ -232,8 +277,28 @@ pub(super) fn write_cli_result_sidecars(
             beta_optim_start,
         )?;
     }
+    let Some(refit) = &analysis.refit else {
+        // Whether any gene is refitted depends on the counts, so it must not
+        // cost the user the results of a finished run.
+        let requested = [
+            &paths.refit_beta,
+            &paths.refit_beta_se,
+            &paths.refit_beta_optim_start,
+        ];
+        for path in requested.into_iter().flatten() {
+            let fit = require_cli_fit(analysis, "replacement refit coefficient sidecar output")?;
+            let names = fit_coefficient_names(fit).unwrap_or_default();
+            write_header(path, names.iter().map(String::as_str))?;
+        }
+        if paths.refit_diagnostics.is_some() || requested.into_iter().any(Option::is_some) {
+            eprintln!(
+                "note: no gene was refitted after outlier replacement, so the refit output files \
+                 contain only their header."
+            );
+        }
+        return Ok(());
+    };
     if let Some(path) = &paths.refit_beta {
-        let refit = require_cli_refit(analysis, "replacement refit beta sidecar output")?;
         let beta = refit.beta.as_ref().ok_or_else(|| {
             missing_prerequisite(
                 ErrorKind::Options,
@@ -244,10 +309,6 @@ pub(super) fn write_cli_result_sidecars(
         write_optional_numeric_matrix_tsv(path, gene_names, fit_coefficient_names(refit), beta)?;
     }
     if let Some(path) = &paths.refit_beta_se {
-        let refit = require_cli_refit(
-            analysis,
-            "replacement refit beta standard-error sidecar output",
-        )?;
         let beta_se = refit.beta_se.as_ref().ok_or_else(|| {
             missing_prerequisite(
                 ErrorKind::Options,
@@ -258,10 +319,6 @@ pub(super) fn write_cli_result_sidecars(
         write_optional_numeric_matrix_tsv(path, gene_names, fit_coefficient_names(refit), beta_se)?;
     }
     if let Some(path) = &paths.refit_beta_optim_start {
-        let refit = require_cli_refit(
-            analysis,
-            "replacement refit optimizer-start beta sidecar output",
-        )?;
         let beta_optim_start = refit.beta_optim_start.as_ref().ok_or_else(|| {
             missing_prerequisite(
                 ErrorKind::Options,

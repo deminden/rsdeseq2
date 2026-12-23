@@ -17,16 +17,6 @@ pub(super) fn require_cli_fit<'a>(
         .ok_or_else(|| missing_prerequisite(ErrorKind::Options, context, "a native fit workflow"))
 }
 
-pub(super) fn require_cli_refit<'a>(
-    analysis: &'a CliAnalysisOutput,
-    context: &str,
-) -> Result<&'a DeseqFit, DeseqError> {
-    analysis
-        .refit
-        .as_ref()
-        .ok_or_else(|| missing_prerequisite(ErrorKind::Options, context, "rows to be refit"))
-}
-
 pub(super) fn fit_coefficient_names(fit: &DeseqFit) -> Option<&[String]> {
     fit.design
         .as_ref()
