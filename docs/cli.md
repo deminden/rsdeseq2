@@ -310,7 +310,8 @@ can be wrong. The first two causes affect DESeq2 in the same way.
   tests of the other coefficients.
 - **Dispersion search at its lower bound.** The final dispersion of some genes is
   more than ten times below both their own estimate and the trend, so their
-  standard errors are too small. Check them with `--precision converged`.
+  standard errors are too small. Their `dispersion` in the results is near 1e-8.
+  Check them with `--precision converged`.
 - **Genes that did not converge.** The count of rows with `converged` equal to
   `FALSE`.
 

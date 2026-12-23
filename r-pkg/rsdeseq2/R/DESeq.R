@@ -364,8 +364,9 @@ fitRust <- DESeq
   if (results$overshotDispersions > 0) {
     .rsdeseq2_fit_warning("rsdeseq2_overshot_dispersions", sprintf(paste0(
       "The dispersion search of %d genes stopped at its lower bound, far below their own ",
-      "estimates, as DESeq2's does. Their standard errors are too small; check them with ",
-      "precision = \"converged\"."), as.integer(results$overshotDispersions)))
+      "estimates, as DESeq2's does. Their standard errors are too small. They have a fitted ",
+      "dispersion near 1e-8; check them with precision = \"converged\"."),
+      as.integer(results$overshotDispersions)))
   }
   invisible(NULL)
 }

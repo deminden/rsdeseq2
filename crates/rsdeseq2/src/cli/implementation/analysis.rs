@@ -661,8 +661,8 @@ pub(super) fn report_fit_diagnostics(
     {
         eprintln!(
             "warning: the dispersion search of {} genes stopped at its lower bound, far below their \
-             own estimates, as DESeq2's does. Their standard errors are too small; check them with \
-             --precision converged.",
+             own estimates, as DESeq2's does. Their standard errors are too small. They have a \
+             dispersion near 1e-8 in the results; check them with --precision converged.",
             rows.len()
         );
     }
