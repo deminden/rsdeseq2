@@ -1,5 +1,6 @@
 use super::*;
 use crate::contrasts::resolve_factor_level_alias;
+use crate::dispersion::gene_est::MomentsScale;
 use crate::errors::{FactorLevelRole, invalid_formula};
 use std::sync::Arc;
 impl Default for DeseqBuilder {
@@ -15,7 +16,7 @@ impl DeseqBuilder {
             fit_type: FitType::default(),
             size_factor_options: SizeFactorOptions::default(),
             normalization_factors: None,
-            formula_sample_factors: false,
+            moments_scale: MomentsScale::Input,
             observation_weights: None,
             observation_weight_options: ObservationWeightOptions::default(),
             threads: None,
@@ -462,7 +463,7 @@ impl DeseqBuilder {
                 counts.n_samples(),
             )?);
         builder.size_factor_options.control_genes = None;
-        builder.formula_sample_factors = true;
+        builder.moments_scale = MomentsScale::SampleFactorColumnMeans;
         Ok(builder)
     }
 }

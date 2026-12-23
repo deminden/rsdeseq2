@@ -1,5 +1,5 @@
 use super::*;
-use crate::dispersion::gene_est::DispersionRootDiagnostics;
+use crate::dispersion::gene_est::{DispersionRootDiagnostics, MomentsScale};
 use crate::errors::{ErrorKind, missing_prerequisite};
 use crate::transform::rlog::{rlog_frozen_for_rows, rlog_with_estimated_prior_for_rows};
 use std::sync::Arc;
@@ -143,8 +143,9 @@ pub struct DeseqBuilder {
     pub(super) fit_type: FitType,
     pub(super) size_factor_options: SizeFactorOptions,
     pub(super) normalization_factors: Option<Arc<RowMajorMatrix<f64>>>,
-    // Formula sample offsets use normalization-factor column means for dispersion starts.
-    pub(super) formula_sample_factors: bool,
+    // Formula sample offsets use normalization-factor column means for dispersion
+    // starts; a replacement refit fixes the value over the refitted genes.
+    pub(super) moments_scale: MomentsScale,
     pub(super) observation_weights: Option<Arc<RowMajorMatrix<f64>>>,
     pub(super) observation_weight_options: ObservationWeightOptions,
     pub(super) threads: Option<usize>,

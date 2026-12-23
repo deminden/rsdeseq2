@@ -35,7 +35,7 @@ impl DeseqBuilder {
             estimate_gene_wise_dispersions_linear_mu_with_moments(
                 input,
                 self.gene_wise_dispersion_options,
-                self.formula_sample_factors,
+                self.moments_scale,
             )?
         } else {
             estimate_gene_wise_dispersions_for_workflow(
@@ -43,7 +43,7 @@ impl DeseqBuilder {
                 self.gene_wise_dispersion_options,
                 self.irls_options.clone(),
                 self.automatic_dispersion_means,
-                self.formula_sample_factors,
+                self.moments_scale,
             )?
         };
         let (base, normalized) = stages.into_base_fit_and_normalized();

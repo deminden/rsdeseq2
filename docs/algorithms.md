@@ -1346,7 +1346,9 @@ moments_i = (baseVar_i - xim * baseMean_i) / baseMean_i^2
 ```
 
 All-zero rows are excluded from the normalization-factor column means, matching
-the `objectNZ` subset used before DESeq2 calls `momentsDispEstimate`.
+the `objectNZ` subset used before DESeq2 calls `momentsDispEstimate`. A refit after
+outlier replacement averages over the refitted genes alone
+([spec](provenance/specs/replacement_refit_start.md)).
 
 The bounded starting value is:
 

@@ -12,6 +12,7 @@ genes below adjusted p-values of 0.05 and 0.1 must agree, or the run fails.
 
   benchmark_gtex_r_package.py --fixture-root DIR --rscript R --output TSV 
       [--contrasts NAME ...] [--repetitions 1 2 3]
+      [--normalization size|factors]
 
 R_LIBS must provide DESeq2 1.54.2 and the rsdeseq2 package under test.
 """
@@ -44,6 +45,16 @@ if (ncol(design) == 4L) {
 }
 stopifnot(all(model.matrix(formula, samples) == as.matrix(design)))
 dds <- DESeqDataSetFromMatrix(counts, samples, formula)
+if (args[[4]] == "factors") {
+  # Simulated transcript-length factors on top of the size factors, the shape
+  # that a tximport dataset gives DESeq().
+  set.seed(1)
+  lengths <- matrix(exp(rnorm(length(counts), 0, 0.15)), nrow(counts))
+  lengths <- lengths / exp(rowMeans(log(lengths)))
+  factors <- t(t(lengths) * estimateSizeFactorsForMatrix(counts / lengths))
+  normalizationFactors(dds) <- factors / exp(rowMeans(log(factors)))
+  rm(lengths, factors)
+}
 rm(counts); invisible(gc())
 seconds <- system.time({
   if (tool == "rsdeseq2") {
@@ -84,6 +95,8 @@ def main():
     parser.add_argument('--repetitions', type=int, nargs='+', default=[1, 2, 3],
                         help='numbers of the repetitions to run; DESeq2 goes first in even ones')
     parser.add_argument('--contrasts', nargs='+', help='measure only these contrasts')
+    parser.add_argument('--normalization', choices=('size', 'factors'), default='size',
+                        help='estimated size factors, or simulated length factors as from tximport')
     args = parser.parse_args()
     contrasts = sorted({path.parent for path in args.fixture_root.glob('*/design_matrix.tsv')}, key=lambda p: p.name)
     if len(contrasts) != 11:
@@ -107,12 +120,12 @@ def main():
                 for tool in order:
                     output = Path(work)/f'{tool}.tsv'
                     run = subprocess.run([*timer, args.rscript, '--vanilla', str(script), tool, str(contrast),
-                                          str(output)], env=environment, text=True, capture_output=True)
+                                          str(output), args.normalization], env=environment, text=True, capture_output=True)
                     if run.returncode:
                         raise SystemExit(f'{contrast.name} {tool}: {run.stderr[-2000:]}')
                     _, seconds, version = re.search(r'^(SECONDS) (\S+) (\S+)$', run.stdout, re.M).groups()
                     tables[tool] = significant(output)
-                    rows.append(dict(contrast=contrast.name, tool=tool, version=version, repetition=repetition,
+                    rows.append(dict(contrast=contrast.name, normalization=args.normalization, tool=tool, version=version, repetition=repetition,
                                      elapsed_s=seconds, peak_rss_mib=f'{peak_mib(run.stderr):.2f}'))
                     print(rows[-1], flush=True)
                 if tables['rsdeseq2'] != tables['DESeq2']:

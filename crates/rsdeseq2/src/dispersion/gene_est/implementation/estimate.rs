@@ -14,13 +14,45 @@ pub fn estimate_gene_wise_dispersions_linear_mu(
     input: GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
-    estimate_gene_wise_dispersions_linear_mu_with_moments(input, options, false)
+    estimate_gene_wise_dispersions_linear_mu_with_moments(input, options, MomentsScale::Input)
+}
+
+/// Mean inverse normalization factor used by the moments dispersion starts.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum MomentsScale {
+    /// Taken from the input's size factors or normalization factors.
+    #[default]
+    Input,
+    /// Per-sample factors averaged over genes, as for formula sample offsets.
+    SampleFactorColumnMeans,
+    /// Known in advance: a refit after outlier replacement averages the
+    /// refitted genes alone, whichever rows the fit holds.
+    Fixed(f64),
+}
+
+/// The moments scale over the genes not `excluded`, when it averages
+/// normalization factors over genes; `None` when it depends on the sample
+/// factors alone.
+pub(crate) fn subset_moments_scale(
+    normalization_factors: Option<&RowMajorMatrix<f64>>,
+    size_factors: &[f64],
+    scale: MomentsScale,
+    excluded: &[bool],
+) -> Result<Option<f64>, DeseqError> {
+    let factors = match (normalization_factors, scale) {
+        (_, MomentsScale::Fixed(xim)) => return Ok(Some(xim)),
+        (Some(factors), _) => Offsets::PerCell(factors),
+        (None, MomentsScale::SampleFactorColumnMeans) => Offsets::PerSample(size_factors),
+        (None, MomentsScale::Input) => return Ok(None),
+    };
+    let samples = size_factors.len();
+    normalization_factor_moments_xim(factors, excluded.len(), samples, Some(excluded)).map(Some)
 }
 
 pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
     input: GeneWiseDispersionInput<'_>,
     options: GeneWiseDispersionOptions,
-    sample_factor_column_means: bool,
+    scale: MomentsScale,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     validate_gene_est_inputs(&input, options)?;
     let max_disp = max_dispersion(options, input.counts.n_samples());
@@ -28,7 +60,7 @@ pub(crate) fn estimate_gene_wise_dispersions_linear_mu_with_moments(
     let residual_df = rough_dispersion_residual_df(input.design)?;
     let rough_disp =
         rough_dispersion_from_means(input.normalized_counts, &normalized_mu, residual_df)?;
-    let moments_disp = gene_wise_moments(&input, sample_factor_column_means)?;
+    let moments_disp = gene_wise_moments(&input, scale)?;
     let initial_disp =
         initial_dispersion_estimates(&rough_disp, &moments_disp, options.min_disp, max_disp)?;
 
@@ -101,7 +133,13 @@ pub fn estimate_gene_wise_dispersions_glm_mu(
     options: GeneWiseDispersionOptions,
     irls_options: IrlsOptions,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
-    estimate_gene_wise_dispersions_for_workflow(input, options, irls_options, false, false)
+    estimate_gene_wise_dispersions_for_workflow(
+        input,
+        options,
+        irls_options,
+        false,
+        MomentsScale::Input,
+    )
 }
 
 /// Estimate dispersions with DESeq2's automatic fitted-mean selection.
@@ -115,7 +153,13 @@ pub fn estimate_gene_wise_dispersions_auto(
     options: GeneWiseDispersionOptions,
     irls_options: IrlsOptions,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
-    estimate_gene_wise_dispersions_for_workflow(input, options, irls_options, true, false)
+    estimate_gene_wise_dispersions_for_workflow(
+        input,
+        options,
+        irls_options,
+        true,
+        MomentsScale::Input,
+    )
 }
 
 pub(crate) fn estimate_gene_wise_dispersions_for_workflow(
@@ -123,18 +167,12 @@ pub(crate) fn estimate_gene_wise_dispersions_for_workflow(
     options: GeneWiseDispersionOptions,
     irls_options: IrlsOptions,
     automatic_means: bool,
-    sample_factor_column_means: bool,
+    scale: MomentsScale,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     let linear_mu = automatic_means
         && input.observation_weights.is_none()
         && design_uses_linear_dispersion_means(input.design)?;
-    estimate_gene_wise_dispersions_with_mean_fit(
-        input,
-        options,
-        irls_options,
-        linear_mu,
-        sample_factor_column_means,
-    )
+    estimate_gene_wise_dispersions_with_mean_fit(input, options, irls_options, linear_mu, scale)
 }
 
 /// Whether the design is saturated across its distinct sample groups.
@@ -158,7 +196,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
     options: GeneWiseDispersionOptions,
     irls_options: IrlsOptions,
     linear_mu: bool,
-    sample_factor_column_means: bool,
+    scale: MomentsScale,
 ) -> Result<GeneWiseDispersionOutput, DeseqError> {
     validate_gene_est_inputs(&input, options)?;
     let max_disp = max_dispersion(options, input.counts.n_samples());
@@ -167,13 +205,7 @@ fn estimate_gene_wise_dispersions_with_mean_fit(
         moments_disp,
         initial_disp,
         linear_means,
-    } = prepare_dispersion_means(
-        &input,
-        options,
-        max_disp,
-        linear_mu,
-        sample_factor_column_means,
-    )?;
+    } = prepare_dispersion_means(&input, options, max_disp, linear_mu, scale)?;
 
     let mut alpha_hat = initial_disp.clone();
     let mut alpha_hat_new = initial_disp.clone();
@@ -359,7 +391,7 @@ fn prepare_dispersion_means(
     options: GeneWiseDispersionOptions,
     max_disp: f64,
     linear_mu: bool,
-    sample_factor_column_means: bool,
+    scale: MomentsScale,
 ) -> Result<DispersionMeanPreparation, DeseqError> {
     let (rough_disp, linear_means) = if linear_mu {
         let means = linear_model_mu(input.normalized_counts, input.design)?;
@@ -384,7 +416,7 @@ fn prepare_dispersion_means(
             None,
         )
     };
-    let moments_disp = gene_wise_moments(input, sample_factor_column_means)?;
+    let moments_disp = gene_wise_moments(input, scale)?;
     let initial_disp =
         initial_dispersion_estimates(&rough_disp, &moments_disp, options.min_disp, max_disp)?;
     Ok(DispersionMeanPreparation {
@@ -676,8 +708,11 @@ pub(super) fn moments_dispersion_estimates_with_xim(
 
 fn gene_wise_moments(
     input: &GeneWiseDispersionInput<'_>,
-    sample_factor_column_means: bool,
+    scale: MomentsScale,
 ) -> Result<Vec<f64>, DeseqError> {
+    if let MomentsScale::Fixed(xim) = scale {
+        return moments_dispersion_estimates_with_xim(input.base_mean, input.base_var, xim);
+    }
     match input.normalization_factors {
         Some(factors) => moments_dispersion_estimates_with_normalization_factors(
             input.base_mean,
@@ -685,7 +720,7 @@ fn gene_wise_moments(
             factors,
             Some(input.all_zero),
         ),
-        None if sample_factor_column_means => {
+        None if scale == MomentsScale::SampleFactorColumnMeans => {
             let xim = normalization_factor_moments_xim(
                 Offsets::PerSample(input.size_factors),
                 input.counts.n_genes(),

@@ -7,6 +7,14 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - CLI: `rsdeseq2 wald-batch` tests several labelled numeric contrasts from one
   fit and writes one table. Every contrast keeps its own filtering and
   adjusted p-values, equal to those of a separate `wald` run.
+- Refits after outlier replacement with normalization factors start the
+  dispersion search from the factors of the refitted genes, as DESeq2 does,
+  instead of those of all genes. Their dispersions, and results that depend
+  on them, move towards DESeq2's, usually by less than 1e-5.
+- R, `run_merged` and table-only `wald` and `lrt` runs refit only the genes
+  whose counts outlier replacement changed when normalization factors (as from
+  tximport), control genes or formula sample offsets are used too. All genes
+  are still refitted with observation weights or Converged precision.
 
 ## 0.9.2
 

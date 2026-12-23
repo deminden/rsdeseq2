@@ -182,3 +182,36 @@ test_that("results() masks remaining outliers of refitted genes as DESeq2 does",
     }
   }
 })
+
+test_that("refits with normalization factors start where DESeq2's do", {
+  skip_if_not_installed("DESeq2")
+  set.seed(20261223)
+  planted <- 1:10
+  mean <- exp(stats::runif(400, log(20), log(2000)))
+  factors <- matrix(exp(stats::rnorm(400 * 14, 0, 0.1)), 400, 14)
+  # Factors of the refitted genes vary far more than those of the others.
+  factors[planted, ] <- factors[planted, ] * rep(rep(exp(seq(-1.5, 1.5, length.out = 7)), 2), each = 10)
+  factors <- factors / exp(rowMeans(log(factors)))
+  counts <- matrix(stats::rnbinom(400 * 14, mu = mean * factors, size = 1 / (0.02 + 2 / mean)), 400, 14)
+  counts[planted, 1] <- 200000L
+  storage.mode(counts) <- "integer"
+  dimnames(counts) <- dimnames(factors) <- list(paste0("g", 1:400), paste0("s", 1:14))
+  samples <- data.frame(condition = factor(rep(c("A", "B"), each = 7)), row.names = colnames(counts))
+  dds <- DESeq2::DESeqDataSetFromMatrix(counts, samples, ~condition)
+  DESeq2::normalizationFactors(dds) <- factors
+  for (test in c("Wald", "LRT")) {
+    arguments <- list(dds, quiet = TRUE, test = test)
+    if (test == "LRT") arguments$reduced <- ~1
+    reference <- suppressWarnings(do.call(DESeq2::DESeq, arguments))
+    fit <- suppressWarnings(do.call(DESeq, arguments))
+    expect_true(all(S4Vectors::mcols(fit)$replace[planted]))
+    expect_equal(unname(S4Vectors::mcols(fit)$dispersion[planted]),
+                 DESeq2::dispersions(reference)[planted], tolerance = 1e-7)
+    expected <- as.data.frame(DESeq2::results(reference))
+    actual <- as.data.frame(results(fit))
+    for (column in c("log2FoldChange", "pvalue", "padj")) {
+      expect_identical(is.na(actual[[column]]), is.na(expected[[column]]))
+      expect_equal(actual[[column]], expected[[column]], tolerance = 1e-6)
+    }
+  }
+})

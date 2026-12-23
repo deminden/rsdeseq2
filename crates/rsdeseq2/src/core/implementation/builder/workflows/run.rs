@@ -100,9 +100,7 @@ impl DeseqBuilder {
     /// [`into_merged_fit`](crate::core::CooksReplacementTestOutput::into_merged_fit),
     /// bit for bit, but only the genes that replacement changed are refitted,
     /// which about halves the time when few genes have outliers. All genes are
-    /// refitted when a refitted gene could depend on the others or needs
-    /// row-aligned input: with normalization factors, observation weights,
-    /// control genes, formula sample factors, t tests, supplied dispersions,
+    /// refitted with observation weights, t tests, supplied dispersions,
     /// Converged precision or log probabilities.
     ///
     /// ```
