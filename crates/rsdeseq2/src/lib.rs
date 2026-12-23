@@ -51,6 +51,7 @@ pub(crate) use rcompat_numeric::numeric;
 /// Shared option enums (dispersion trend type, test type, size-factor method).
 pub mod options;
 pub use options::Precision;
+mod parallel;
 pub mod prelude;
 pub(crate) use rcompat_numeric::probability;
 pub mod results;

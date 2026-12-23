@@ -177,13 +177,18 @@ pub unsafe extern "C" fn rsdeseq2_r_transform(
                             input_slice(size_factors_values, n_samples, "size factors")?.to_vec()
                         }
                     } else {
-                        estimate_size_factors_with_options(
-                            &counts,
-                            SizeFactorMethod::Ratio,
-                            None,
-                            None,
-                        )
-                        .map_err(|error| error.to_string())?
+                        // Keep the work within the caller's thread limit.
+                        builder
+                            .with_execution_context(|| {
+                                estimate_size_factors_with_options(
+                                    &counts,
+                                    SizeFactorMethod::Ratio,
+                                    None,
+                                    None,
+                                )
+                            })
+                            .and_then(|result| result)
+                            .map_err(|error| error.to_string())?
                     };
                     let normalization_factors = if normalization_factors_values.is_null() {
                         None

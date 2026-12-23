@@ -13,8 +13,7 @@ use crate::glm::NbinomGlmFit;
 use crate::glm::beta::{GlmInput, fit_intercept_only_glm};
 use crate::glm::fallback::requires_optim_fallback;
 use crate::glm::nb::{
-    FixedDispersionLikelihood, nbinom_log_likelihood_matrix, nbinom_log_likelihood_selected_rows,
-    visit_nbinom_log_likelihood_rows,
+    FixedDispersionLikelihood, log_likelihood_rows, nbinom_log_likelihood_matrix,
 };
 use crate::glm::r_arithmetic::{nbinom_log, normal_log};
 use crate::math::optim::BoundedOptimizationOutput;
@@ -696,13 +695,13 @@ fn fit_irls_rows<const SELECTED: bool>(
     let mu = RowMajorMatrix::from_row_major(genes, samples, mu_values)?;
     let Some(diagnostics) = diagnostics else {
         // Evaluate likelihoods in the same order, including after an optimizer refit.
-        visit_nbinom_log_likelihood_rows(
+        log_likelihood_rows(
             rows.input.counts,
             &mu,
             rows.input.dispersions,
             rows.input.weights,
-            (0..genes).map(|gene| rows.source(gene)),
-            |_| {},
+            genes,
+            |gene| rows.source(gene),
         )?;
         return match requirements {
             OutputRequirements::Means => Ok(IrlsOutput::Matrix(mu)),
@@ -711,12 +710,13 @@ fn fit_irls_rows<const SELECTED: bool>(
         };
     };
     let mut log_like = if SELECTED {
-        nbinom_log_likelihood_selected_rows(
+        log_likelihood_rows(
             rows.input.counts,
             &mu,
             rows.input.dispersions,
             rows.input.weights,
-            rows.selection,
+            genes,
+            |gene| rows.source(gene),
         )?
     } else {
         nbinom_log_likelihood_matrix(

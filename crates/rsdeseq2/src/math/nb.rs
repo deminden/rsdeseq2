@@ -1,12 +1,13 @@
 //! DESeq2-parameterized negative-binomial likelihoods.
 
 use crate::errors::{DeseqError, NegativeBinomialStage, invalid_dimensions, validate_matrix_shape};
-use crate::matrix::{CountMatrix, RowMajorMatrix, try_alloc_matrix};
+use crate::matrix::{CountMatrix, RowMajorMatrix};
 use crate::numeric::checked;
 use crate::numeric::gamma_difference::ln_gamma_diff;
 use crate::numeric::math::ProfileMath;
 use crate::numeric::special::ln_gamma;
 use crate::options::Precision;
+use crate::parallel::try_map_rows;
 
 /// Negative-binomial log PMF using DESeq2's `mu` and dispersion parameterization.
 ///
@@ -228,60 +229,32 @@ pub fn nbinom_log_likelihood_matrix(
         )?;
     }
 
-    let mut out = try_alloc_matrix(counts.n_genes(), 1, "NB log likelihoods")?;
-    visit_nbinom_log_likelihood_rows(
-        counts,
-        mu,
-        dispersions,
-        weights,
-        0..counts.n_genes(),
-        |value| out.push(value),
-    )?;
-    Ok(out)
+    log_likelihood_rows(counts, mu, dispersions, weights, counts.n_genes(), |gene| {
+        gene
+    })
 }
 
-/// Log likelihoods for selected source rows, indexed in compact fit order.
-pub(crate) fn nbinom_log_likelihood_selected_rows(
+/// Log likelihoods of already aligned inputs in fit order: row `gene` of `mu`
+/// holds the means of row `source(gene)` of the other inputs.
+pub(crate) fn log_likelihood_rows(
     counts: &CountMatrix,
     mu: &RowMajorMatrix<f64>,
     dispersions: &[f64],
     weights: Option<&RowMajorMatrix<f64>>,
-    genes: &[usize],
+    genes: usize,
+    source: impl Fn(usize) -> usize + Sync,
 ) -> Result<Vec<f64>, DeseqError> {
-    let mut result = try_alloc_matrix(genes.len(), 1, "selected NB log likelihoods")?;
-    visit_nbinom_log_likelihood_rows(
-        counts,
-        mu,
-        dispersions,
-        weights,
-        genes.iter().copied(),
-        |value| result.push(value),
-    )?;
-    Ok(result)
-}
-
-/// Evaluate likelihoods on already aligned inputs in fit order.
-pub(crate) fn visit_nbinom_log_likelihood_rows(
-    counts: &CountMatrix,
-    mu: &RowMajorMatrix<f64>,
-    dispersions: &[f64],
-    weights: Option<&RowMajorMatrix<f64>>,
-    source_genes: impl Iterator<Item = usize>,
-    mut write: impl FnMut(f64),
-) -> Result<(), DeseqError> {
-    for (gene, source_gene) in source_genes.enumerate() {
-        let count_row = counts.row(source_gene)?;
-        let weight_row = weights.map(|matrix| matrix.row(source_gene)).transpose()?;
-        write(nbinom_log_likelihood_with_cached_gamma(
-            count_row,
+    try_map_rows(genes, |gene| {
+        let source_gene = source(gene);
+        nbinom_log_likelihood_with_cached_gamma(
+            counts.row(source_gene)?,
             mu.row(gene)?,
             dispersions[source_gene],
-            weight_row,
+            weights.map(|matrix| matrix.row(source_gene)).transpose()?,
             Some(gene),
             None,
-        )?);
-    }
-    Ok(())
+        )
+    })
 }
 
 fn nbinom_log_pmf_unchecked(count: u32, mu: f64, dispersion: f64) -> f64 {

@@ -153,7 +153,9 @@ pub(crate) fn fit_intercept_only_glm_rows(
     let hat_diagonal = RowMajorMatrix::from_row_major(n_genes, counts.n_samples(), hat_values)?;
     let log_like = match genes {
         Some(genes) => {
-            nbinom_log_likelihood_selected_rows(counts, &mu, dispersions, weights, genes)?
+            log_likelihood_rows(counts, &mu, dispersions, weights, genes.len(), |row| {
+                genes[row]
+            })?
         }
         None => nbinom_log_likelihood_matrix(counts, &mu, dispersions, weights)?,
     };

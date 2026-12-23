@@ -2,6 +2,7 @@ use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::matrix::try_alloc_matrix;
 use crate::numeric::checked::{self, CheckedExt};
 use crate::numeric::math::ProfileMath;
+use crate::parallel::try_map_rows;
 mod offsets;
 pub use offsets::normalization_factors_with_offsets;
 pub(crate) use offsets::sample_factors_with_offsets;
@@ -419,12 +420,10 @@ pub(crate) fn validate_normalization_factor_value(
 /// Calculate per-gene base means from normalized counts.
 pub fn base_mean(normalized_counts: &RowMajorMatrix<f64>) -> Result<Vec<f64>, DeseqError> {
     normalized_counts.validate_finite("normalized counts")?;
-    let mut means = Vec::with_capacity(normalized_counts.n_rows());
-    for gene in 0..normalized_counts.n_rows() {
+    try_map_rows(normalized_counts.n_rows(), |gene| {
         let row = normalized_counts.row(gene)?;
-        means.push(checked::try_mean(row).nonfinite_at("baseMean", Some(gene))?);
-    }
-    Ok(means)
+        Ok(checked::try_mean(row).nonfinite_at("baseMean", Some(gene))?)
+    })
 }
 
 /// Calculate DESeq2-style weighted base means.
@@ -457,23 +456,18 @@ pub fn base_mean_with_weights(
 pub fn base_variance(normalized_counts: &RowMajorMatrix<f64>) -> Result<Vec<f64>, DeseqError> {
     normalized_counts.validate_finite("normalized counts")?;
     let n_samples = normalized_counts.n_cols();
-    let mut variances = Vec::with_capacity(normalized_counts.n_rows());
-    for gene in 0..normalized_counts.n_rows() {
+    try_map_rows(normalized_counts.n_rows(), |gene| {
         let row = normalized_counts.row(gene)?;
         if n_samples < 2 {
-            variances.push(f64::NAN);
-            continue;
+            return Ok(f64::NAN);
         }
         let mean = checked::try_mean(row).nonfinite_at("baseVar mean", Some(gene))?;
-        variances.push(checked_sample_variance(row, mean).map_err(|error| {
-            DeseqError::NonFiniteValue {
-                context: "baseVar".to_string(),
-                index: Some(gene),
-                value: error.value,
-            }
-        })?);
-    }
-    Ok(variances)
+        checked_sample_variance(row, mean).map_err(|error| DeseqError::NonFiniteValue {
+            context: "baseVar".to_string(),
+            index: Some(gene),
+            value: error.value,
+        })
+    })
 }
 
 /// Calculate DESeq2-style weighted base variances.
@@ -709,7 +703,11 @@ fn validate_base_weights(
 
 // Keep native row slices available to the owned-count path while sharing
 // geometric means and the median pass with strided foreign input.
-trait SizeFactorCounts: Copy {
+trait SizeFactorCounts: Copy + Sync {
+    /// Whether to spread the work over the current worker pool. Views come
+    /// from callers without one, such as R's `estimateSizeFactors()`.
+    const PARALLEL: bool;
+
     fn n_genes(self) -> usize;
     fn n_samples(self) -> usize;
     fn row(self, gene: usize) -> impl Iterator<Item = u32>;
@@ -721,6 +719,8 @@ trait SizeFactorCounts: Copy {
 }
 
 impl SizeFactorCounts for &CountMatrix {
+    const PARALLEL: bool = true;
+
     fn n_genes(self) -> usize {
         CountMatrix::n_genes(self)
     }
@@ -739,6 +739,8 @@ impl SizeFactorCounts for &CountMatrix {
 }
 
 impl SizeFactorCounts for CountView<'_> {
+    const PARALLEL: bool = false;
+
     fn n_genes(self) -> usize {
         CountView::n_genes(&self)
     }
@@ -753,52 +755,60 @@ impl SizeFactorCounts for CountView<'_> {
     }
 }
 
+fn map_rows<C: SizeFactorCounts, T: Clone + Default + Send>(
+    _counts: C,
+    rows: usize,
+    f: impl Fn(usize) -> Result<T, DeseqError> + Sync,
+) -> Result<Vec<T>, DeseqError> {
+    if C::PARALLEL {
+        try_map_rows(rows, f)
+    } else {
+        (0..rows).map(f).collect()
+    }
+}
+
 fn ratio_log_geo_means(counts: impl SizeFactorCounts) -> Result<Vec<f64>, DeseqError> {
     let samples = counts.n_samples();
-    (0..counts.n_genes())
-        .map(|gene| {
-            if counts.row_contains_zero(gene) {
-                Ok(f64::NEG_INFINITY)
-            } else {
-                // R's rowMeans() accumulates with extended precision. A
-                // compensated sum preserves the same low-order information in
-                // portable f64 arithmetic and prevents near-boundary genes
-                // from changing optimizer routes through size-factor drift.
-                let sum =
-                    checked_compensated_sum(counts.row(gene).map(|count| f64::from(count).ln_p()))
-                        .nonfinite_at("ratio geometric mean log sum", Some(gene))?;
-                checked::try_div(sum, samples as f64).map_err(|error| DeseqError::NonFiniteValue {
-                    context: "ratio geometric mean log mean".to_string(),
-                    index: Some(gene),
-                    value: error.value,
-                })
-            }
-        })
-        .collect()
+    map_rows(counts, counts.n_genes(), |gene| {
+        if counts.row_contains_zero(gene) {
+            Ok(f64::NEG_INFINITY)
+        } else {
+            // R's rowMeans() accumulates with extended precision. A
+            // compensated sum preserves the same low-order information in
+            // portable f64 arithmetic and prevents near-boundary genes
+            // from changing optimizer routes through size-factor drift.
+            let sum =
+                checked_compensated_sum(counts.row(gene).map(|count| f64::from(count).ln_p()))
+                    .nonfinite_at("ratio geometric mean log sum", Some(gene))?;
+            checked::try_div(sum, samples as f64).map_err(|error| DeseqError::NonFiniteValue {
+                context: "ratio geometric mean log mean".to_string(),
+                index: Some(gene),
+                value: error.value,
+            })
+        }
+    })
 }
 
 fn poscounts_log_geo_means(counts: impl SizeFactorCounts) -> Result<Vec<f64>, DeseqError> {
     let samples = counts.n_samples();
-    (0..counts.n_genes())
-        .map(|gene| {
-            if counts.row(gene).all(|count| count == 0) {
-                Ok(f64::NEG_INFINITY)
-            } else {
-                let sum = checked_compensated_sum(
-                    counts
-                        .row(gene)
-                        .filter(|&count| count > 0)
-                        .map(|count| f64::from(count).ln_p()),
-                )
-                .nonfinite_at("poscounts geometric mean log sum", Some(gene))?;
-                checked::try_div(sum, samples as f64).map_err(|error| DeseqError::NonFiniteValue {
-                    context: "poscounts geometric mean log mean".to_string(),
-                    index: Some(gene),
-                    value: error.value,
-                })
-            }
-        })
-        .collect()
+    map_rows(counts, counts.n_genes(), |gene| {
+        if counts.row(gene).all(|count| count == 0) {
+            Ok(f64::NEG_INFINITY)
+        } else {
+            let sum = checked_compensated_sum(
+                counts
+                    .row(gene)
+                    .filter(|&count| count > 0)
+                    .map(|count| f64::from(count).ln_p()),
+            )
+            .nonfinite_at("poscounts geometric mean log sum", Some(gene))?;
+            checked::try_div(sum, samples as f64).map_err(|error| DeseqError::NonFiniteValue {
+                context: "poscounts geometric mean log mean".to_string(),
+                index: Some(gene),
+                value: error.value,
+            })
+        }
+    })
 }
 
 fn supplied_log_geo_means(genes: usize, geo_means: &[f64]) -> Result<Vec<f64>, DeseqError> {
@@ -838,10 +848,8 @@ fn estimate_from_log_geo_means(
     }
     let mut genes = usable_gene_indices(counts.n_genes(), control_genes)?;
     genes.retain(|&gene| log_geo_means[gene].is_finite());
-    let mut size_factors = Vec::with_capacity(counts.n_samples());
-    let mut log_ratios = try_alloc_matrix(genes.len(), 1, "size-factor log ratios")?;
-    for sample in 0..counts.n_samples() {
-        log_ratios.clear();
+    let mut size_factors = map_rows(counts, counts.n_samples(), |sample| {
+        let mut log_ratios = try_alloc_matrix(genes.len(), 1, "size-factor log ratios")?;
         for gene in &genes {
             let log_geo_mean = log_geo_means[*gene];
             let count = counts.at(*gene, sample);
@@ -862,8 +870,8 @@ fn estimate_from_log_geo_means(
                 reason: format!("sample {sample} has no usable positive count ratios"),
             });
         }
-        size_factors.push(median_in_place(&mut log_ratios)?.exp_p());
-    }
+        Ok(median_in_place(&mut log_ratios)?.exp_p())
+    })?;
     validate_size_factors(&size_factors, counts.n_samples())?;
     if stabilize_to_geometric_mean_one {
         stabilize_size_factors(&mut size_factors)?;
