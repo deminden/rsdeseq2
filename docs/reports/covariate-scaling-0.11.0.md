@@ -104,3 +104,14 @@ so such a value marks a failed search. The rule finds:
 - 35 of the 36 genes at the bound in a TCGA lung data set (26,074 genes, 998
   samples);
 - none on the raw design or in the full GTEx table (24,682 genes).
+
+## The remaining differences on the scaled design
+
+Five genes still move by more than 1 between `compatible` and `converged`.
+Three have a bounded dispersion, as above. The other two, ENSG00000288049 and
+ENSG00000289707, are almost absent in one sex: the first has 63 reads in 224
+samples there, a mean of 0.28. DESeq2 raises fitted means below 0.5 to 0.5
+while it fits. That understates both the fold change and its standard error:
+the statistic is -60.1, against -47.3 with `converged`. Both results are
+overwhelming evidence, but the difference is real for genes this rare in one
+group.
