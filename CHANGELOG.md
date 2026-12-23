@@ -2,6 +2,21 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- Genes that leave the main coefficient loop are refitted over the workers
+  instead of one after another. This removes a long single-core stretch in
+  large cohorts. Results are bit-identical.
+- `wald`, `wald-batch`, `lrt` and R's `DESeq()` warn when statistics can be
+  wrong: numeric covariates in raw units, genes that did not converge, and
+  genes whose dispersion search stopped at its lower bound. DESeq2 has the same
+  problems, so the results themselves do not change. The checks are public as
+  `diagnostics::unscaled_covariates` and `DeseqFit::overshot_dispersion_rows`.
+- Fixed: `--refit-diagnostics-output` and the other refit outputs failed after
+  the whole fit when no gene had been refitted. They now contain only the
+  header, and a note says so. Settings that rule out replacement are rejected
+  before the fit.
+
 ## 0.10.1
 
 - Fixed: runs on designs with about 80 coefficients or more, such as large

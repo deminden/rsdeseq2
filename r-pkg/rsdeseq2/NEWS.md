@@ -1,3 +1,12 @@
+# rsdeseq2 (unreleased)
+
+* `DESeq()` warns when statistics can be wrong, with the classes
+  `rsdeseq2_unscaled_covariates`, `rsdeseq2_not_converged` and
+  `rsdeseq2_overshot_dispersions`. DESeq2 has the same problems, so the results
+  themselves do not change.
+* `DESeq()` is faster on large datasets in which some genes need the slower
+  second fit, when `nproc` is above one. Results are bit-identical.
+
 # rsdeseq2 0.10.1
 
 * `DESeq()` no longer stops on designs with about 80 coefficients or more, such
