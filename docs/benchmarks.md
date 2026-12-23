@@ -1,5 +1,72 @@
 # Benchmark procedure
 
+## 0.10.0 comparison with DESeq2
+
+The rsdeseq2 0.10.0 command line, built with Cargo's release profile by Rust
+1.99.0, against DESeq2 1.54.2. The machine, inputs, software and matched
+runner are those of the [0.9.0 comparison](#090-comparison-with-deseq2)
+below: eleven GTEx contrasts, three pairs each, one process at a time, one
+fitting worker and one BLAS thread for both tools. Contrasts ran as jobs of
+one or three pairs; a job was discarded and repeated when other programs
+together used more than two and a half cores. Totals sum the per-contrast
+medians; peak memory is the largest per-process resident set.
+
+| Settings | rsdeseq2 time | DESeq2 time | DESeq2 / rsdeseq2 | rsdeseq2 peak memory | DESeq2 peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 31.4 s | 194.2 s | 6.2× | 224 MiB | 1,852 MiB |
+| Masking, replacement and filtering off | 30.3 s | 178.5 s | 5.9× | 198 MiB | 1,781 MiB |
+
+With four workers, rsdeseq2 took 9.5 s at default settings (peak 228 MiB)
+and 9.3 s with masking, replacement and filtering off (peak 201 MiB).
+DESeq2 was not run with more workers. All result tables equal 0.9.1's byte for
+byte. On macOS the peak resident set includes freed memory that the system
+allocator keeps; with that cache disabled (`MallocLargeCache=0`), 0.10.0 needs
+as much memory as 0.9.3.
+[Raw timings](data/benchmark_0.10.0_deseq2_1.54.2_timings.tsv)
+
+## 0.10.0: large cohorts
+
+The rsdeseq2 0.10.0 command line against DESeq2 1.54.2 by the number of
+samples. Counts of 20,000 genes were simulated from negative-binomial
+distributions, with a group effect in a tenth of the genes and an outlier in
+one gene of a hundred. Each measurement is one whole process at default
+settings, reading and writing included, on the machine of the
+[0.9.0 comparison](#090-comparison-with-deseq2) below. Three rounds per row ran
+one process at a time, with the tools taking turns to go first; DESeq2 used
+one process and one BLAS thread. A round was discarded and repeated when other
+programs together used more than two and a half cores. Times are medians and
+peak memory is the largest of the runs.
+
+Two groups (`~ group`):
+
+| Samples | rsdeseq2, 1 worker | rsdeseq2, 4 workers | DESeq2 | DESeq2 / 1 worker | DESeq2 / 4 workers | rsdeseq2 peak memory | DESeq2 peak memory |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 1.5 s | 0.4 s | 9.6 s | 6.6× | 22.3× | 110 MiB | 1,375 MiB |
+| 250 | 3.4 s | 1.0 s | 16.8 s | 4.9× | 16.9× | 239 MiB | 2,104 MiB |
+| 500 | 6.8 s | 1.9 s | 29.3 s | 4.3× | 15.1× | 455 MiB | 3,198 MiB |
+| 1,000 | 14.2 s | 4.2 s | 55.2 s | 3.9× | 13.2× | 895 MiB | 6,101 MiB |
+
+A continuous covariate, a batch and the group (`~ x + batch + group`):
+
+| Samples | rsdeseq2, 1 worker | rsdeseq2, 4 workers | DESeq2 | DESeq2 / 1 worker | DESeq2 / 4 workers | rsdeseq2 peak memory | DESeq2 peak memory |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 2.1 s | 0.6 s | 9.7 s | 4.6× | 15.7× | 106 MiB | 1,410 MiB |
+| 250 | 4.8 s | 1.3 s | 17.4 s | 3.7× | 13.0× | 222 MiB | 1,933 MiB |
+| 500 | 9.7 s | 2.8 s | 31.8 s | 3.3× | 11.6× | 417 MiB | 2,503 MiB |
+| 1,000 | 19.6 s | 5.6 s | 119.1 s | 6.1× | 21.2× | 816 MiB | 4,393 MiB |
+
+In all eight comparisons both tools had the same missing values and the same
+genes below adjusted p-values of 0.05 and 0.1, 12,460 in total at 0.05.
+[Raw timings](data/benchmark_cohort_0.10.0_deseq2_1.54.2_timings.tsv) ·
+[Agreement](data/benchmark_cohort_0.10.0_deseq2_1.54.2_agreement.tsv) ·
+[Script](../scripts/benchmarks/benchmark_cohort.py) ·
+[Simulation](../scripts/benchmarks/simulate_cohort.R)
+
+Up to 0.9.3 one step took time proportional to the number of samples squared
+on a single thread: the fitted means that start the dispersion search. 0.10.0
+computes them once per distinct design row and spreads them, the likelihoods,
+the base statistics and the size factors over the workers.
+
 ## 0.9.3: the R package with normalization factors
 
 The rsdeseq2 0.9.3 R package against DESeq2 1.54.2, measured like the

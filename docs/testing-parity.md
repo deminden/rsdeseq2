@@ -7,6 +7,17 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.10.0 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay, one and four workers | 8,032 Compatible and 458 Converged fields identical to 0.9.3's |
+| Linear fitted means | Equal to the dense matrix product bit for bit for 4 to 515 samples and 1 to 13 genes, with and without a continuous covariate |
+| Command line on eleven GTEx contrasts | Wald and likelihood-ratio tables at default settings byte-identical to 0.9.3's |
+| Simulated cohorts of 60 to 1,000 samples | Tables byte-identical to 0.9.3's with 1 and 10 workers, for a two-group and a covariate design |
+| Simulated cohorts of 100 to 1,000 samples against DESeq2 | Same missing values and same genes below adjusted p-values of 0.05 and 0.1. [Data](data/benchmark_cohort_0.10.0_deseq2_1.54.2_agreement.tsv) |
+| R package on a GTEx contrast | Fit object, `results()` and dataset columns identical to 0.9.3's |
+
 ### 0.9.3 validation
 
 | Check | Result |
@@ -173,7 +184,7 @@ Use the pinned environment and its restored dependencies. From the repository ro
 mkdir -p results/checks/r
 scripts/release/build_r_source.sh results/checks/r
 (cd results/checks/r && \
-  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.9.3.tar.gz)
+  R CMD check --no-manual --no-build-vignettes rsdeseq2_0.10.0.tar.gz)
 cargo build --release --locked -p rsdeseq2 --example evaluate_r_interface
 Rscript --vanilla scripts/validation/check_rust_r_identity.R \
   target/release/examples/evaluate_r_interface results/checks/r/rsdeseq2.Rcheck \

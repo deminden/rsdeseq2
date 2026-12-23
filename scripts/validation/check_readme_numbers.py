@@ -22,8 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/'docs/data'
-TIMINGS = DATA/'benchmark_0.9.1_deseq2_1.54.2_timings.tsv'
+TIMINGS = DATA/'benchmark_0.10.0_deseq2_1.54.2_timings.tsv'
 R_TIMINGS = DATA/'benchmark_r_0.9.2_deseq2_1.54.2_timings.tsv'
+COHORT = DATA/'benchmark_cohort_0.10.0_deseq2_1.54.2_timings.tsv'
 AGREEMENT = DATA/'defaults_agreement_0.9.0_deseq2_1.54.2.tsv'
 PRECISION = DATA/'precision_1.54.0_compatible.tsv'
 ENVELOPE = DATA/'gtex_reorder_envelope_deseq2_1.54.2.tsv'
@@ -33,10 +34,11 @@ LOW_DF = ROOT/'crates/rsdeseq2/tests/data/low_df_prior_variance.tsv'
 
 # Numbers that are facts about the software or the data rather than results.
 FIXED = {
-    '0.9.0', '0.9.1', '0.9.2', '0.9.3', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
+    '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.10.0', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
     '0.05', '0.1', '0.01',  # cutoffs
     '7', '56,200', '3,745', '61', '50',  # replication minimum, panel sizes, replaced genes
     '1', '4',  # worker counts
+    '20,000', '100', '250', '500', '1,000',  # simulated genes and cohort sizes
     '22,369', '8',  # airway genes with at least ten reads, samples
 }
 CODE = re.compile(r'^```.*?^```', re.MULTILINE | re.DOTALL)
@@ -80,6 +82,27 @@ def timing_figures():
         rss_deseq2 = peaks[(settings, '1', 'DESeq2')]
         figures[f'memory ratio, {settings}'] = (f'{rss_deseq2 / rss_rust:.1f}×', None)
     return {name: text for name, (text, _) in figures.items()}
+
+
+COHORT_SIZES = (100, 250, 500, 1000)
+
+
+def cohort_figures():
+    seconds = defaultdict(list)
+    for row in read(COHORT):
+        if row['design'] == 'group':
+            seconds[int(row['samples']), row['tool'], row['workers']].append(float(row['elapsed_s']))
+    if any(len(values) != 3 for values in seconds.values()):
+        raise ValueError('cohort timings: expected three runs of each cell')
+    figures = {}
+    for samples in COHORT_SIZES:
+        reference = statistics.median(seconds[samples, 'DESeq2', '1'])
+        figures[f'cohort {samples}, DESeq2'] = f'{reference:.1f} s'
+        for workers in ('1', '4'):
+            value = statistics.median(seconds[samples, 'rsdeseq2', workers])
+            figures[f'cohort {samples}, rsdeseq2 {workers} worker'] = f'{value:.1f} s'
+            figures[f'cohort {samples}, ratio {workers} worker'] = f'{reference / value:.1f}×'
+    return figures
 
 
 def r_timing_figures():
@@ -212,7 +235,7 @@ def airway_figures():
 
 
 def figures():
-    return {**timing_figures(), **r_timing_figures(), **agreement_figures(), **precision_figures(), **envelope_figures(),
+    return {**timing_figures(), **r_timing_figures(), **cohort_figures(), **agreement_figures(), **precision_figures(), **envelope_figures(),
             **airway_figures()}
 
 
@@ -257,6 +280,8 @@ REQUIRED = (
     'peak memory, validated rsdeseq2 1 worker', 'peak memory, validated DESeq2 1 worker',
     'peak memory, defaults rsdeseq2 4 worker', 'peak memory, validated rsdeseq2 4 worker',
     'peak memory, defaults rsdeseq2 1 worker', 'peak memory, defaults DESeq2 1 worker',
+    *(f'cohort {samples}, {what}' for samples in COHORT_SIZES for what in (
+        'DESeq2', 'rsdeseq2 1 worker', 'rsdeseq2 4 worker', 'ratio 1 worker', 'ratio 4 worker')),
     'R time, rsdeseq2', 'R time, DESeq2', 'R speed ratio',
     'R peak memory, rsdeseq2', 'R peak memory, DESeq2', 'R memory ratio',
     'full contrasts, largest padj difference',

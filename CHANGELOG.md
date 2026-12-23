@@ -2,6 +2,15 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.10.0
+
+- Fits of large cohorts are much faster. The linear fitted means behind the
+  dispersion starts are computed over the workers, once per distinct design
+  row, instead of as one dense product on one thread. Results are
+  bit-identical.
+- Negative-binomial likelihoods, `base_mean`, `base_variance` and size factors
+  of a `CountMatrix` are computed over the current worker pool.
+
 ## 0.9.3
 
 - CLI: `rsdeseq2 wald-batch` tests several labelled numeric contrasts from one

@@ -1,0 +1,9 @@
+samples	design	missing_mismatches	significant_0.05_deseq2	significant_0.05_in_one_only	significant_0.1_deseq2	significant_0.1_in_one_only	log2FoldChange_max_abs_difference	pvalue_max_abs_difference	padj_max_abs_difference
+100	group	0	1129	0	1268	0	9.043298e-09	9.990347e-06	1.700774e-05
+100	covariates	0	1263	0	1421	0	1.360237e-09	1.031225e-06	4.488202e-07
+250	group	0	1427	0	1545	0	5.610637e-08	5.352976e-06	1.500994e-06
+250	covariates	0	1573	0	1712	0	1.666333e-09	5.291835e-06	1.829583e-06
+500	group	0	1654	0	1774	0	1.070291e-09	8.385492e-06	2.992451e-06
+500	covariates	0	1786	0	1924	0	1.707134e-09	7.915298e-06	3.042578e-05
+1000	group	0	1780	0	1904	0	4.580656e-09	6.217261e-06	2.259218e-05
+1000	covariates	0	1848	0	1981	0	3.584511e-08	6.313696e-05	2.301736e-05

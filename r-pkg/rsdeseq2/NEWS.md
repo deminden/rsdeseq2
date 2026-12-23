@@ -1,3 +1,8 @@
+# rsdeseq2 0.10.0
+
+* `DESeq()` is much faster on datasets with hundreds of samples, most of all
+  with `nproc` above one. Results are bit-identical to 0.9.3's.
+
 # rsdeseq2 0.9.3
 
 * `DESeq()` refits only the genes changed by outlier replacement when the

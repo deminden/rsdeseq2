@@ -12,7 +12,7 @@ authors:
   - family-names: Demin
     given-names: Denis
     email: denisdeminbio@gmail.com
-version: 0.9.3
+version: 0.10.0
 license: MIT
 repository-code: "https://github.com/deminden/rsdeseq2"
 keywords:
