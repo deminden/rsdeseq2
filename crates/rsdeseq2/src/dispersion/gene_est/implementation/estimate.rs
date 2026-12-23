@@ -515,26 +515,113 @@ pub fn linear_model_mu(
     matmul_to(&x, &xtx, &mut left)?;
     let mut hat = try_zero_matrix(samples, samples, "linear mean projection")?;
     matmul_to(&left, &xt, &mut hat)?;
-    let y = try_dense_from_row_major(normalized_counts, "linear mean normalized counts")?;
-    let mut fitted = try_zero_matrix(normalized_counts.n_rows(), samples, "linear fitted means")?;
-    matmul_to(&y, &hat, &mut fitted)?;
-    drop(y);
+    // Samples with the same design row have the same column of `hat`, and so
+    // the same fitted value: compute one column per distinct row.
+    let (distinct, column_of) = distinct_design_rows(design)?;
+    // Row `l` holds the weights of sample `l` in every distinct fitted value,
+    // contiguously.
+    let columns = distinct.len();
+    let mut weights = try_alloc_matrix(samples, columns, "linear mean projection rows")?;
+    for l in 0..samples {
+        weights.extend(distinct.iter().map(|&j| hat[(l, j)]));
+    }
     drop(hat);
-    let mut values = try_alloc_matrix(
-        normalized_counts.n_rows(),
-        normalized_counts.n_cols(),
-        "linear fitted means",
-    )?;
-    for row in 0..normalized_counts.n_rows() {
-        for col in 0..normalized_counts.n_cols() {
-            values.push(fitted[(row, col)]);
+    let genes = normalized_counts.n_rows();
+    let mut values = try_alloc_matrix(genes, samples, "linear fitted means")?;
+    values.resize(genes * samples, 0.0);
+    // `matmul_to` fuses its products when all three dimensions are at least six.
+    let fused = genes >= 6 && samples >= 6;
+    values
+        .par_chunks_mut(samples)
+        .zip(normalized_counts.as_slice().par_chunks(samples))
+        .for_each_init(
+            || (vec![0.0_f64; columns], vec![0.0_f64; columns]),
+            |(entries, partial), (fitted, counts)| {
+                if fused {
+                    project_row_fused(counts, &weights, partial, entries);
+                } else {
+                    project_row(counts, &weights, entries);
+                }
+                for (value, &column) in fitted.iter_mut().zip(&column_of) {
+                    *value = entries[column];
+                }
+            },
+        );
+    Ok(RowMajorMatrix::from_row_major(genes, samples, values)?)
+}
+
+/// The first sample of every distinct design row, and for every sample the
+/// position of its row among them. Rows are compared bit for bit.
+fn distinct_design_rows(design: &DesignMatrix) -> Result<(Vec<usize>, Vec<usize>), DeseqError> {
+    let mut positions = std::collections::HashMap::new();
+    let mut distinct = Vec::new();
+    let mut column_of = Vec::with_capacity(design.n_samples());
+    for sample in 0..design.n_samples() {
+        let row = design.matrix().row(sample)?;
+        let key = row.iter().map(|value| value.to_bits()).collect::<Vec<_>>();
+        column_of.push(*positions.entry(key).or_insert_with(|| {
+            distinct.push(sample);
+            distinct.len() - 1
+        }));
+    }
+    Ok((distinct, column_of))
+}
+
+/// Products that `matmul_to` fuses into one partial sum.
+const PROJECTION_BLOCK: usize = 256;
+
+/// One row of `matmul_to(y, hat)` when it fuses its products: the same
+/// operations per entry in the same order, with all entries of the row
+/// advanced together, four products at a time.
+fn project_row_fused(y: &[f64], weights: &[f64], partial: &mut [f64], entries: &mut [f64]) {
+    let columns = entries.len();
+    let blocks = y
+        .chunks(PROJECTION_BLOCK)
+        .zip(weights.chunks(PROJECTION_BLOCK * columns));
+    for (block, (y, rows)) in blocks.enumerate() {
+        partial.fill(0.0);
+        let (fours, rest) = y.as_chunks::<4>();
+        let (four_rows, rest_rows) = rows.split_at(4 * fours.len() * columns);
+        for (y, rows) in fours.iter().zip(four_rows.chunks_exact(4 * columns)) {
+            let (first, second) = rows.split_at(2 * columns);
+            let (w0, w1) = first.split_at(columns);
+            let (w2, w3) = second.split_at(columns);
+            let w = w0.iter().zip(w1).zip(w2).zip(w3);
+            for (sum, (((&w0, &w1), &w2), &w3)) in partial.iter_mut().zip(w) {
+                let two = y[1].mul_add(w1, y[0].mul_add(w0, *sum));
+                *sum = y[3].mul_add(w3, y[2].mul_add(w2, two));
+            }
+        }
+        for (&count, row) in rest.iter().zip(rest_rows.chunks_exact(columns)) {
+            for (sum, &weight) in partial.iter_mut().zip(row) {
+                *sum = count.mul_add(weight, *sum);
+            }
+        }
+        if block == 0 {
+            entries.copy_from_slice(partial);
+        } else {
+            for (entry, &sum) in entries.iter_mut().zip(partial.iter()) {
+                *entry += sum;
+            }
         }
     }
-    Ok(RowMajorMatrix::from_row_major(
-        normalized_counts.n_rows(),
-        normalized_counts.n_cols(),
-        values,
-    )?)
+}
+
+/// One row of `matmul_to(y, hat)` when it rounds every product separately.
+fn project_row(y: &[f64], weights: &[f64], entries: &mut [f64]) {
+    for (l, (&count, row)) in y
+        .iter()
+        .zip(weights.chunks_exact(entries.len()))
+        .enumerate()
+    {
+        for (entry, &weight) in entries.iter_mut().zip(row) {
+            if l == 0 {
+                *entry = count * weight;
+            } else {
+                *entry += count * weight;
+            }
+        }
+    }
 }
 
 /// DESeq2-style rough dispersion estimates from normalized counts.
@@ -788,4 +875,63 @@ fn normalization_factor_moments_xim(
             Some(0),
         )?,
     )
+}
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    use rcompat_numeric::math::dense::matmul;
+
+    /// The projection as one product with the complete projection matrix.
+    fn product(y: &RowMajorMatrix<f64>, design: &DesignMatrix) -> Vec<f64> {
+        let samples = design.n_samples();
+        let x = try_dense_from_row_major(design.matrix(), "design").unwrap();
+        let transpose = design.matrix().as_slice().to_vec();
+        let xt =
+            DenseMatrix::from_column_major(design.n_coefficients(), samples, transpose).unwrap();
+        let mut inverse = matmul(&xt, &x).unwrap();
+        assert!(try_inverse_in_place(&mut inverse).unwrap());
+        let hat = matmul(&matmul(&x, &inverse).unwrap(), &xt).unwrap();
+        let fitted = matmul(&try_dense_from_row_major(y, "counts").unwrap(), &hat).unwrap();
+        (0..y.n_rows())
+            .flat_map(|gene| (0..samples).map(move |sample| (gene, sample)))
+            .map(|cell| fitted[cell])
+            .collect()
+    }
+
+    #[test]
+    fn projection_equals_the_dense_product_bit_for_bit() {
+        // Around the switch to fused products, the groups of four and the
+        // blocks of 256 products.
+        for samples in [4, 5, 6, 7, 9, 61, 255, 256, 257, 259, 515] {
+            for genes in [1, 5, 6, 13] {
+                let y = (0..genes * samples)
+                    .map(|i| ((i * 7919 + i / 3 * 104_729) % 100_003) as f64 / 17.)
+                    .collect();
+                let y = RowMajorMatrix::from_row_major(genes, samples, y).unwrap();
+                for covariate in [false, true] {
+                    let rows = (0..samples)
+                        .flat_map(|i| {
+                            let group = f64::from(u8::from(i % 3 == 1));
+                            let value = (i * 37 % 101) as f64 / 101. - 0.5;
+                            [1., group].into_iter().chain(covariate.then_some(value))
+                        })
+                        .collect();
+                    let coefficients = 2 + usize::from(covariate);
+                    let design =
+                        DesignMatrix::from_row_major(samples, coefficients, rows, None).unwrap();
+                    let (distinct, _) = distinct_design_rows(&design).unwrap();
+                    assert_eq!(distinct.len() == 2, !covariate);
+                    let fitted = linear_model_mu(&y, &design).unwrap();
+                    let bits =
+                        |values: &[f64]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+                    assert_eq!(
+                        bits(fitted.as_slice()),
+                        bits(&product(&y, &design)),
+                        "{genes} genes, {samples} samples, covariate {covariate}"
+                    );
+                }
+            }
+        }
+    }
 }
