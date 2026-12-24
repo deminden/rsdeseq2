@@ -268,7 +268,7 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
         ));
     }
     prepared.evaluate(|workspace| {
-        workspace.fill_crossproducts::<false>(
+        workspace.fill_crossproducts::<false, false>(
             design,
             mu,
             alpha,
@@ -391,7 +391,7 @@ impl CoxReidDenseWorkspace {
         self.narrow.clear();
     }
 
-    fn fill_crossproducts<const DERIVATIVE: bool>(
+    fn fill_crossproducts<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(
         &mut self,
         design: &DesignMatrix,
         mu: &[f64],
@@ -404,7 +404,7 @@ impl CoxReidDenseWorkspace {
         if prepared.products.is_some()
             && (1e-100..f64::INFINITY).contains(&alpha)
             && design.n_samples() == mu.len()
-            && narrow::fill::<DERIVATIVE>(
+            && narrow::fill::<DERIVATIVE, SECOND_DERIVATIVE>(
                 design,
                 mu,
                 alpha,
@@ -414,7 +414,7 @@ impl CoxReidDenseWorkspace {
         {
             return Ok(());
         }
-        cox_reid_design_matrices_impl::<DERIVATIVE, false>(
+        cox_reid_design_matrices_impl::<DERIVATIVE, SECOND_DERIVATIVE>(
             design,
             mu,
             alpha,
@@ -931,7 +931,7 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
     prepared.evaluate(|workspace| {
-        workspace.fill_crossproducts::<true>(
+        workspace.fill_crossproducts::<true, false>(
             design,
             mu,
             alpha,
@@ -1005,14 +1005,13 @@ pub(super) fn cox_reid_adjustment_second_derivative_weighted_with_threshold_prep
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
     prepared.evaluate(|workspace| {
-        cox_reid_design_matrices_impl::<true, true>(
+        workspace.fill_crossproducts::<true, true>(
             design,
             mu,
             alpha,
             weights,
             weight_threshold,
             prepared,
-            &mut workspace.crossproducts,
         )?;
         let matrices = &mut workspace.crossproducts;
         let (inverse, product) = first_inverse_product(

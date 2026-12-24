@@ -656,7 +656,7 @@ fn narrow_crossproducts_match_checked_sample_order() {
                 let general = |out: &mut _, derivative| {
                     let plain = CoxReidPreparation::default();
                     if derivative {
-                        cox_reid_design_matrices_impl::<true, false>(
+                        cox_reid_design_matrices_impl::<true, true>(
                             &design, &mu, alpha, None, 0.0, plain, out,
                         )
                     } else {
@@ -668,13 +668,16 @@ fn narrow_crossproducts_match_checked_sample_order() {
                 general(&mut expected, order == 1).unwrap();
                 if order == 1 {
                     workspace
-                        .fill_crossproducts::<true>(&design, &mu, alpha, None, 0.0, prepared)
+                        .fill_crossproducts::<true, true>(&design, &mu, alpha, None, 0.0, prepared)
                         .unwrap();
                 } else {
                     workspace
-                        .fill_crossproducts::<false>(&design, &mu, alpha, None, 0.0, prepared)
+                        .fill_crossproducts::<false, false>(
+                            &design, &mu, alpha, None, 0.0, prepared,
+                        )
                         .unwrap();
                     workspace.crossproducts.d_xtwx = DenseMatrix::default();
+                    workspace.crossproducts.d2_xtwx = DenseMatrix::default();
                 }
                 assert_same_crossproducts(expected, std::mem::take(&mut workspace.crossproducts));
             }
@@ -684,7 +687,7 @@ fn narrow_crossproducts_match_checked_sample_order() {
         bad[2] = 0.0;
         workspace.clear();
         let error = workspace
-            .fill_crossproducts::<false>(&design, &bad, 0.25, None, 0.0, prepared)
+            .fill_crossproducts::<false, false>(&design, &bad, 0.25, None, 0.0, prepared)
             .unwrap_err();
         assert!(matches!(
             error,

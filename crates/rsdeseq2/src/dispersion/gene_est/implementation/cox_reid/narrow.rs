@@ -20,6 +20,9 @@ pub(super) struct NarrowCrossproduct {
     /// One sum for every distinct product.
     xtwx: Vec<f64>,
     d_xtwx: Vec<f64>,
+    d2_xtwx: Vec<f64>,
+    /// Whether `d_xtwx` belongs to `alpha` too.
+    has_derivative: bool,
 }
 
 impl NarrowCrossproduct {
@@ -167,13 +170,13 @@ fn tile_sums<const COLUMNS: usize>(
     sums
 }
 
-/// Fill the crossproduct, and its derivative if asked.
+/// Fill the crossproduct, and its derivatives if asked.
 ///
 /// Every entry is summed in sample order. A product with a zero design value
 /// leaves its sum unchanged, so none is skipped. Returns `false`, with the
 /// matrices unspecified, when a mean or a sum is unusable; the general path
 /// then finds the first failure.
-pub(super) fn fill<const DERIVATIVE: bool>(
+pub(super) fn fill<const DERIVATIVE: bool, const SECOND_DERIVATIVE: bool>(
     design: &DesignMatrix,
     mu: &[f64],
     alpha: f64,
@@ -186,13 +189,14 @@ pub(super) fn fill<const DERIVATIVE: bool>(
     if columns == 0 || mu.is_empty() || design.n_samples() * columns * (columns + 1) / 2 > 200_000 {
         return Ok(false);
     }
-    matrices.prepare::<DERIVATIVE, false>(columns)?;
+    matrices.prepare::<DERIVATIVE, SECOND_DERIVATIVE>(columns)?;
     if !state.current {
         state.products.prepare(design)?;
         state.current = true;
     }
     if state.alpha != Some(alpha) {
         state.alpha = None;
+        state.has_derivative = false;
         if !working_weights(mu, alpha, &mut state.weights) {
             return Ok(false);
         }
@@ -206,14 +210,25 @@ pub(super) fn fill<const DERIVATIVE: bool>(
     }
     state.products.store(&state.xtwx, &mut matrices.xtwx);
     if DERIVATIVE {
-        let square = |weight: f64| -(weight * weight);
-        state
-            .products
-            .sum(&state.weights, square, &mut state.d_xtwx);
-        if !finite(&state.d_xtwx) {
-            return Ok(false);
+        if !state.has_derivative {
+            let square = |weight: f64| -(weight * weight);
+            state
+                .products
+                .sum(&state.weights, square, &mut state.d_xtwx);
+            if !finite(&state.d_xtwx) {
+                return Ok(false);
+            }
+            state.has_derivative = true;
         }
         state.products.store(&state.d_xtwx, &mut matrices.d_xtwx);
+    }
+    if SECOND_DERIVATIVE {
+        let cube = |weight: f64| 2.0 * (weight * weight * weight);
+        state.products.sum(&state.weights, cube, &mut state.d2_xtwx);
+        if !finite(&state.d2_xtwx) {
+            return Ok(false);
+        }
+        state.products.store(&state.d2_xtwx, &mut matrices.d2_xtwx);
     }
     Ok(true)
 }
