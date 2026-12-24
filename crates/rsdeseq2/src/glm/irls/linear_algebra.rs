@@ -389,6 +389,34 @@ pub(super) fn validate_unretained_hat(
     }
 }
 
+const LANES: usize = 8;
+
+/// Hat diagonals of one block of samples without a check per operation, or
+/// `None` if one is not finite.
+fn hat_diagonal_lanes(
+    x: &DenseMatrix,
+    block: usize,
+    weights: &[f64; LANES],
+    inverse: &DenseMatrix,
+) -> Option<[f64; LANES]> {
+    let column = |col: usize| &x.column(col).as_chunks::<LANES>().0[block];
+    let mut values = [0.0; LANES];
+    for left in 0..x.ncols() {
+        let left_column = column(left);
+        let weighted: [f64; LANES] = std::array::from_fn(|lane| left_column[lane] * weights[lane]);
+        for (right, &entry) in inverse.column(left).iter().enumerate() {
+            let right_column = column(right);
+            for lane in 0..LANES {
+                values[lane] += weighted[lane] * (right_column[lane] * entry);
+            }
+        }
+    }
+    values
+        .iter()
+        .fold(true, |finite, value| finite & (value.abs() <= f64::MAX))
+        .then_some(values)
+}
+
 fn visit_hat_diagonal(
     x: &DenseMatrix,
     w: &[f64],
@@ -396,7 +424,21 @@ fn visit_hat_diagonal(
     active: &mut Vec<(usize, f64)>,
     mut use_value: impl FnMut(usize, f64),
 ) -> Option<()> {
-    for (sample, &weight) in w.iter().enumerate().take(x.nrows()) {
+    let samples = x.nrows().min(w.len());
+    let mut done = 0;
+    // Wide designs often have few nonzero values per sample.
+    if x.ncols() <= 16 {
+        for (block, weights) in w[..samples].as_chunks::<LANES>().0.iter().enumerate() {
+            let Some(values) = hat_diagonal_lanes(x, block, weights, inverse) else {
+                break;
+            };
+            for value in values {
+                use_value(done, value);
+                done += 1;
+            }
+        }
+    }
+    for (sample, &weight) in w[..samples].iter().enumerate().skip(done) {
         let mut value = 0.0;
         if !weight.is_finite() {
             return None;
@@ -502,6 +544,15 @@ fn fill_xtwx(
     xtwx: &mut DenseMatrix,
     active: &mut Vec<(usize, f64)>,
 ) -> Option<()> {
+    let filled = match x.ncols() {
+        2 => fill_narrow_xtwx::<2>(x, w, xtwx),
+        3 => fill_narrow_xtwx::<3>(x, w, xtwx),
+        4 => fill_narrow_xtwx::<4>(x, w, xtwx),
+        _ => false,
+    };
+    if filled {
+        return Some(());
+    }
     for (sample, &weight) in w.iter().enumerate().take(x.nrows()) {
         fill_active_design_columns(x, sample, active);
         for (left_pos, (row, row_value)) in active.iter().copied().enumerate() {
@@ -517,6 +568,35 @@ fn fill_xtwx(
         }
     }
     Some(())
+}
+
+/// The crossproduct of a narrow design without a check per operation.
+///
+/// Zero design values leave the sums unchanged, so none is skipped. Returns
+/// `false`, with `xtwx` untouched, if a sum is not finite.
+fn fill_narrow_xtwx<const P: usize>(x: &DenseMatrix, w: &[f64], xtwx: &mut DenseMatrix) -> bool {
+    let samples = x.nrows().min(w.len());
+    let columns: [&[f64]; P] = std::array::from_fn(|col| &x.column(col)[..samples]);
+    let mut sums = [[0.0_f64; P]; P];
+    for (sample, &weight) in w[..samples].iter().enumerate() {
+        let row: [f64; P] = std::array::from_fn(|col| columns[col][sample]);
+        for (sums, left) in sums.iter_mut().zip(row) {
+            let weighted = left * weight;
+            for (sum, right) in sums.iter_mut().zip(row) {
+                *sum += weighted * right;
+            }
+        }
+    }
+    if !sums.iter().flatten().all(|sum| sum.is_finite()) {
+        return false;
+    }
+    for left in 0..P {
+        for right in left..P {
+            xtwx[(left, right)] = sums[left][right];
+            xtwx[(right, left)] = sums[left][right];
+        }
+    }
+    true
 }
 
 pub(super) fn fill_active_design_columns(
