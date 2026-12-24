@@ -979,26 +979,6 @@ pub(crate) fn validate_size_factor_values(size_factors: &[f64]) -> Result<(), De
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::checked_compensated_sum;
-
-    #[test]
-    fn compensated_sum_preserves_representable_low_order_terms() {
-        let values = [1.0e16, 1.0, 1.0];
-        let naive = values.into_iter().sum::<f64>();
-        let compensated = checked_compensated_sum(values).ok().unwrap();
-
-        assert_eq!(naive, 1.0e16);
-        assert_eq!(compensated, 1.0e16 + 2.0);
-    }
-
-    #[test]
-    fn compensated_sum_rejects_non_finite_values() {
-        assert_eq!(checked_compensated_sum([1.0, f64::INFINITY]).ok(), None);
-    }
-}
-
 /// Normalization offsets for a fit: per-sample size factors, shared by every
 /// gene, or per-cell normalization factors.
 ///
@@ -1020,5 +1000,25 @@ impl<'a> Offsets<'a> {
             Self::PerSample(factors) => Ok(factors),
             Self::PerCell(matrix) => Ok(matrix.row(gene)?),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::checked_compensated_sum;
+
+    #[test]
+    fn compensated_sum_preserves_representable_low_order_terms() {
+        let values = [1.0e16, 1.0, 1.0];
+        let naive = values.into_iter().sum::<f64>();
+        let compensated = checked_compensated_sum(values).ok().unwrap();
+
+        assert_eq!(naive, 1.0e16);
+        assert_eq!(compensated, 1.0e16 + 2.0);
+    }
+
+    #[test]
+    fn compensated_sum_rejects_non_finite_values() {
+        assert_eq!(checked_compensated_sum([1.0, f64::INFINITY]).ok(), None);
     }
 }
