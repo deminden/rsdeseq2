@@ -111,14 +111,21 @@ fn integral_remainders(
 }
 
 fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
-    difference_with(a, y, kind, |y| recurrence(a, y, kind))
+    difference_with(
+        a,
+        y,
+        kind,
+        |y| recurrence(a, y, kind),
+        |b, n| Stirling::new(b, kind).difference(n),
+    )
 }
 
 fn difference_with(
     a: f64,
     y: u32,
     kind: GammaFamily,
-    mut recurrence: impl FnMut(u32) -> f64,
+    recurrence: impl FnOnce(u32) -> f64,
+    stirling: impl FnOnce(f64, f64) -> f64,
 ) -> f64 {
     if !a.is_finite() || a <= 0.0 {
         return f64::NAN;
@@ -132,7 +139,7 @@ fn difference_with(
     let shift = (STIRLING_START - a).ceil().max(0.0) as u32;
     let b = a + f64::from(shift);
     let n = f64::from(y - shift);
-    let tail = stirling_difference(b, n, kind);
+    let tail = stirling(b, n);
     if shift == 0 {
         return tail;
     }
@@ -151,6 +158,8 @@ fn difference_with(
 pub struct GammaDifferences {
     shape: f64,
     families: [Prefixes; 6],
+    /// Stirling series of every function, once needed.
+    stirling: [Option<Stirling>; 6],
     /// Log-gamma differences that need their product, or NaN.
     products: [f64; RECURRENCE_LIMIT as usize + 1],
 }
@@ -179,6 +188,7 @@ impl GammaDifferences {
         Self {
             shape,
             families: [EMPTY; 6],
+            stirling: [const { None }; 6],
             products: [f64::NAN; RECURRENCE_LIMIT as usize + 1],
         }
     }
@@ -217,7 +227,8 @@ impl GammaDifferences {
         let shape = self.shape;
         let prefixes = &mut self.families[kind as usize];
         let products = &mut self.products;
-        difference_with(shape, y, kind, |y| {
+        let stirling = &mut self.stirling[kind as usize];
+        let recurrence = |y| {
             let value = prefixes.recurrence(shape, y, kind);
             if prefixes.failure.is_some() || !needs_product(shape, y, kind, value) {
                 return value;
@@ -227,7 +238,14 @@ impl GammaDifferences {
                 *product = small_shape_log_product(shape, y);
             }
             *product
-        })
+        };
+        // The start of the series depends on the shape alone.
+        let stirling = |b, n| {
+            stirling
+                .get_or_insert_with(|| Stirling::new(b, kind))
+                .difference(n)
+        };
+        difference_with(shape, y, kind, recurrence, stirling)
     }
 }
 
@@ -392,66 +410,99 @@ fn add_component(expansion: &mut [f64; 3], value: f64) {
     *expansion = [hi, mid, expansion[2] + low];
 }
 
-fn stirling_difference(b: f64, n: f64, kind: GammaFamily) -> f64 {
-    let x = n / b;
-    let log = x.ln_1p_p();
-    let inverse = b.recip();
-    let h = 1.0 / (1.0 + x);
-    let q = n / (b + n);
-    let first_power = match kind {
-        GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => 1,
-        GammaFamily::Digamma | GammaFamily::DigammaIntegral => 2,
-        GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => 3,
-    };
-    let mut power = inverse.powi(first_power);
-    let mut geometric = 1.0;
-    let mut h_power = 1.0;
-    for _ in 1..first_power {
-        h_power *= h;
-        geometric += h_power;
-    }
-    let mut correction = 0.0;
-    for (index, bernoulli) in BERNOULLI.into_iter().enumerate() {
-        let even = 2.0 * (index + 1) as f64;
-        let coefficient = match kind {
-            GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
-                -bernoulli / (even * (even - 1.0))
-            }
-            GammaFamily::Digamma | GammaFamily::DigammaIntegral => bernoulli / even,
-            GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => -bernoulli,
+/// Stirling series of the difference over the counts from `start` on.
+struct Stirling {
+    kind: GammaFamily,
+    start: f64,
+    log_start: f64,
+    inverse: f64,
+    first_power: i32,
+    /// Coefficient and power of `inverse` of every term.
+    terms: [f64; 8],
+}
+
+impl Stirling {
+    fn new(start: f64, kind: GammaFamily) -> Self {
+        let inverse = start.recip();
+        let first_power = match kind {
+            GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => 1,
+            GammaFamily::Digamma | GammaFamily::DigammaIntegral => 2,
+            GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => 3,
         };
-        correction += coefficient * power * geometric;
-        h_power *= h;
-        geometric += h_power;
-        h_power *= h;
-        geometric += h_power;
-        power *= inverse * inverse;
+        let mut power = inverse.powi(first_power);
+        let mut terms = BERNOULLI;
+        for (index, term) in terms.iter_mut().enumerate() {
+            let bernoulli = *term;
+            let even = 2.0 * (index + 1) as f64;
+            let coefficient = match kind {
+                GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
+                    -bernoulli / (even * (even - 1.0))
+                }
+                GammaFamily::Digamma | GammaFamily::DigammaIntegral => bernoulli / even,
+                GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => -bernoulli,
+            };
+            *term = coefficient * power;
+            power *= inverse * inverse;
+        }
+        Self {
+            kind,
+            start,
+            log_start: if kind == GammaFamily::LogGamma {
+                start.ln_p()
+            } else {
+                0.0
+            },
+            inverse,
+            first_power,
+            terms,
+        }
     }
-    correction *= q;
-    match kind {
-        GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
-            let centered_value = (n - 0.5).mul_add(log, b * log1pmx(x)) + correction;
-            if kind == GammaFamily::CenteredLogGamma {
-                centered_value
-            } else {
-                n.mul_add(b.ln_p(), centered_value)
-            }
+
+    fn difference(&self, n: f64) -> f64 {
+        let (b, inverse) = (self.start, self.inverse);
+        let x = n / b;
+        let h = 1.0 / (1.0 + x);
+        let q = n / (b + n);
+        let mut geometric = 1.0;
+        let mut h_power = 1.0;
+        for _ in 1..self.first_power {
+            h_power *= h;
+            geometric += h_power;
         }
-        GammaFamily::Digamma | GammaFamily::DigammaIntegral => {
-            let remainder = (0.5 * inverse).mul_add(q, correction);
-            if kind == GammaFamily::DigammaIntegral {
-                -remainder
-            } else {
-                log + remainder
-            }
+        let mut correction = 0.0;
+        for term in &self.terms {
+            correction += term * geometric;
+            h_power *= h;
+            geometric += h_power;
+            h_power *= h;
+            geometric += h_power;
         }
-        GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => {
-            let second_power = inverse * q * (inverse * (1.0 + h));
-            let remainder = (-0.5_f64).mul_add(second_power, correction);
-            if kind == GammaFamily::TrigammaIntegral {
-                remainder
-            } else {
-                remainder - inverse * q
+        correction *= q;
+        match self.kind {
+            GammaFamily::LogGamma | GammaFamily::CenteredLogGamma => {
+                let centered_value = (n - 0.5).mul_add(x.ln_1p_p(), b * log1pmx(x)) + correction;
+                if self.kind == GammaFamily::CenteredLogGamma {
+                    centered_value
+                } else {
+                    n.mul_add(self.log_start, centered_value)
+                }
+            }
+            GammaFamily::Digamma | GammaFamily::DigammaIntegral => {
+                let remainder = (0.5 * inverse).mul_add(q, correction);
+                if self.kind == GammaFamily::DigammaIntegral {
+                    -remainder
+                } else {
+                    x.ln_1p_p() + remainder
+                }
+            }
+            GammaFamily::Trigamma | GammaFamily::TrigammaIntegral => {
+                let second_power = inverse * q * (inverse * (1.0 + h));
+                let remainder = (-0.5_f64).mul_add(second_power, correction);
+                if self.kind == GammaFamily::TrigammaIntegral {
+                    remainder
+                } else {
+                    remainder - inverse * q
+                }
             }
         }
     }
