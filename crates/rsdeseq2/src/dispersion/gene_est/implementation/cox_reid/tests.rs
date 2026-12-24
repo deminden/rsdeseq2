@@ -509,7 +509,10 @@ fn cox_reid_matrix_workspace_reuses_all_buffers_across_orders() {
                 test_allocations::count(|| evaluate(log_alpha, fresh).unwrap());
             let (actual, after) = test_allocations::count(|| evaluate(log_alpha, reused).unwrap());
             assert_eq!(actual, expected);
-            assert_eq!((before, after), (9, 0));
+            // Up to four columns, a workspace also holds the weights.
+            let narrow = usize::from(order <= 4);
+            let first = usize::from(narrow == 1 && log_alpha == -0.75);
+            assert_eq!((before, after), (9 + 2 * narrow, first));
         }
     }
 }
@@ -629,4 +632,63 @@ fn closed_form_orders_also_leave_the_range() {
     let mut matrix = DenseMatrix::from_row_major(2, 2, &[1e200, 0.0, 0.0, 1e200]).unwrap();
     let value = ln_determinant_in_place(&mut matrix, 0.5, CoxReidDeterminant::Logarithm).unwrap();
     assert!((value - 400.0 * std::f64::consts::LN_10).abs() < 1e-12 * value);
+}
+
+#[test]
+fn narrow_crossproducts_match_checked_sample_order() {
+    let values = [1.0, 0.0, -9.0, 0.125, 3.0, -42.0, 1.0, 0.001];
+    let mu = [1.25, 4.0e3, 0.125, 3.0, 9.0, 1e300];
+    for columns in 1..=5 {
+        let rows: Vec<f64> = (0..mu.len() * columns)
+            .map(|i| values[(i * 5 + i / columns) % values.len()])
+            .collect();
+        let design = DesignMatrix::from_row_major(mu.len(), columns, rows, None).unwrap();
+        let products = prepare_cox_reid_products(&design).unwrap();
+        let prepared = CoxReidPreparation {
+            products: Some(&products),
+            ..CoxReidPreparation::default()
+        };
+        let mut workspace = CoxReidDenseWorkspace::default();
+        for alpha in [1e-100, 0.25, 48.0, 1e10] {
+            // The derivative follows a value at the same and at another dispersion.
+            for (order, alpha) in [(0, alpha), (1, alpha), (1, alpha * 3.0)] {
+                let mut expected = CoxReidDesignMatrices::default();
+                let general = |out: &mut _, derivative| {
+                    let plain = CoxReidPreparation::default();
+                    if derivative {
+                        cox_reid_design_matrices_impl::<true, false>(
+                            &design, &mu, alpha, None, 0.0, plain, out,
+                        )
+                    } else {
+                        cox_reid_design_matrices_impl::<false, false>(
+                            &design, &mu, alpha, None, 0.0, plain, out,
+                        )
+                    }
+                };
+                general(&mut expected, order == 1).unwrap();
+                if order == 1 {
+                    workspace
+                        .fill_crossproducts::<true>(&design, &mu, alpha, None, 0.0, prepared)
+                        .unwrap();
+                } else {
+                    workspace
+                        .fill_crossproducts::<false>(&design, &mu, alpha, None, 0.0, prepared)
+                        .unwrap();
+                    workspace.crossproducts.d_xtwx = DenseMatrix::default();
+                }
+                assert_same_crossproducts(expected, std::mem::take(&mut workspace.crossproducts));
+            }
+        }
+        // An unusable mean is reported by the general path.
+        let mut bad = mu;
+        bad[2] = 0.0;
+        workspace.clear();
+        let error = workspace
+            .fill_crossproducts::<false>(&design, &bad, 0.25, None, 0.0, prepared)
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            DeseqError::NonFiniteValue { index: Some(2), .. }
+        ));
+    }
 }

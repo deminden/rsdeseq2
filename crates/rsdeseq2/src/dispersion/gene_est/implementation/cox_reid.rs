@@ -8,6 +8,7 @@ use rcompat_numeric::math::dense::{Lu, lu_solve_in_place, matmul_to};
 use std::cell::RefCell;
 use std::sync::Arc;
 
+mod narrow;
 #[cfg(test)]
 mod tests;
 // Fixed design products for the unweighted optimizer path.
@@ -267,14 +268,13 @@ pub(super) fn cox_reid_adjustment_weighted_with_threshold_prepared(
         ));
     }
     prepared.evaluate(|workspace| {
-        cox_reid_design_matrices_impl::<false, false>(
+        workspace.fill_crossproducts::<false>(
             design,
             mu,
             alpha,
             weights,
             weight_threshold,
             prepared,
-            &mut workspace.crossproducts,
         )?;
         let log_determinant = ln_determinant_in_place(
             &mut workspace.crossproducts.xtwx,
@@ -382,6 +382,48 @@ pub(super) struct CoxReidDenseWorkspace {
     crossproducts: CoxReidDesignMatrices,
     product: DenseMatrix,
     intermediate: DenseMatrix,
+    narrow: narrow::NarrowCrossproduct,
+}
+
+impl CoxReidDenseWorkspace {
+    /// Forget what belongs to the previous gene.
+    pub(super) fn clear(&mut self) {
+        self.narrow.clear();
+    }
+
+    fn fill_crossproducts<const DERIVATIVE: bool>(
+        &mut self,
+        design: &DesignMatrix,
+        mu: &[f64],
+        alpha: f64,
+        weights: Option<&[f64]>,
+        weight_threshold: f64,
+        prepared: CoxReidPreparation<'_>,
+    ) -> Result<(), DeseqError> {
+        // Below 1e-100 the terms of the weights need their own checks.
+        if prepared.products.is_some()
+            && (1e-100..f64::INFINITY).contains(&alpha)
+            && design.n_samples() == mu.len()
+            && narrow::fill::<DERIVATIVE>(
+                design,
+                mu,
+                alpha,
+                &mut self.narrow,
+                &mut self.crossproducts,
+            )?
+        {
+            return Ok(());
+        }
+        cox_reid_design_matrices_impl::<DERIVATIVE, false>(
+            design,
+            mu,
+            alpha,
+            weights,
+            weight_threshold,
+            prepared,
+            &mut self.crossproducts,
+        )
+    }
 }
 
 impl CoxReidPreparation<'_> {
@@ -889,14 +931,13 @@ pub(super) fn cox_reid_adjustment_derivative_weighted_with_threshold_prepared(
 ) -> Result<f64, DeseqError> {
     let alpha = log_alpha.exp_p();
     prepared.evaluate(|workspace| {
-        cox_reid_design_matrices_impl::<true, false>(
+        workspace.fill_crossproducts::<true>(
             design,
             mu,
             alpha,
             weights,
             weight_threshold,
             prepared,
-            &mut workspace.crossproducts,
         )?;
         let (_, product) = first_inverse_product(
             &mut workspace.crossproducts.xtwx,

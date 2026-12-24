@@ -289,6 +289,7 @@ fn solve_dispersion<T>(
     let mut local = DispersionWorkspace::default();
     let workspace = scratch.unwrap_or(&mut local);
     workspace.log_terms.get_mut().clear();
+    workspace.dense.get_mut().clear();
     let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,

@@ -43,6 +43,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
     let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
     let mut local = DispersionWorkspace::default();
     let workspace = scratch.unwrap_or(&mut local);
+    workspace.dense.get_mut().clear();
     let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
