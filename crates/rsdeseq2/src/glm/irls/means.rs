@@ -144,8 +144,59 @@ pub(super) fn fitted_mu_impl(
     min_mu: Option<f64>,
 ) -> Result<Vec<f64>, DeseqError> {
     let mut output = Vec::with_capacity(x.nrows());
-    fitted_mu_into(x, beta, nf, min_mu, None, None, &mut output)?;
+    fitted_mu_into(
+        x,
+        beta,
+        nf,
+        min_mu,
+        None,
+        SharedMeans::default(),
+        &mut output,
+    )?;
     Ok(output)
+}
+
+/// Samples with equal design rows, which have equal linear predictors.
+pub(super) struct SharedPredictors {
+    /// The first sample of every distinct design row.
+    samples: Vec<usize>,
+    /// The distinct row of every sample.
+    rows: Vec<usize>,
+}
+
+impl SharedPredictors {
+    /// `None` when at most a quarter of the predictors would be saved.
+    pub(super) fn new(design: &DesignMatrix) -> Option<Self> {
+        let columns = design.n_coefficients();
+        if columns == 0 {
+            return None;
+        }
+        let mut distinct = HashMap::new();
+        let mut samples = Vec::new();
+        let rows: Vec<usize> = design
+            .matrix()
+            .as_slice()
+            .chunks_exact(columns)
+            .enumerate()
+            .map(|(sample, row)| {
+                let key: Vec<u64> = row.iter().map(|value| value.to_bits()).collect();
+                *distinct.entry(key).or_insert_with(|| {
+                    samples.push(sample);
+                    samples.len() - 1
+                })
+            })
+            .collect();
+        (samples.len() <= rows.len() / 4 * 3).then_some(Self { samples, rows })
+    }
+
+    /// The predictors of the distinct rows, or `None` if one is not finite.
+    fn evaluate(&self, x: &DenseMatrix, beta: &[f64], values: &mut Vec<f64>) -> Option<()> {
+        values.clear();
+        for &sample in &self.samples {
+            values.push(checked_row_dot_vector(x, sample, beta).ok()?);
+        }
+        Some(())
+    }
 }
 
 pub(super) fn shared_mean_rows(design: &DesignMatrix, offsets: &[f64]) -> Option<Vec<usize>> {
@@ -174,20 +225,37 @@ pub(super) fn shared_mean_rows(design: &DesignMatrix, offsets: &[f64]) -> Option
     repeated.then_some(rows)
 }
 
+/// What fitted means of one row can share between samples.
+#[derive(Default)]
+pub(super) struct SharedMeans<'a> {
+    /// First sample for each repeated design and size-factor pair.
+    pub(super) rows: Option<&'a [usize]>,
+    /// Repeated design rows, with scratch space for their predictors.
+    pub(super) predictors: Option<(&'a SharedPredictors, &'a mut Vec<f64>)>,
+}
+
 pub(super) fn fitted_mu_into(
     x: &DenseMatrix,
     beta: &[f64],
     nf: &[f64],
     min_mu: Option<f64>,
     log_nf: Option<&[f64]>,
-    mean_rows: Option<&[usize]>,
+    shared: SharedMeans<'_>,
     output: &mut Vec<f64>,
 ) -> Result<(), DeseqError> {
     output.clear();
+    // Without them, the loop below reports the first sample that fails.
+    let predictors = shared.predictors.and_then(|(shared, values)| {
+        shared.evaluate(x, beta, values)?;
+        Some((shared.rows.as_slice(), values.as_slice()))
+    });
     let value = |sample, factor| -> Result<f64, DeseqError> {
         validate_positive_finite(factor, "normalization factor", sample)?;
-        let eta = checked_row_dot_vector(x, sample, beta)
-            .nonfinite_at("IRLS linear predictor", Some(sample))?;
+        let eta = match predictors {
+            Some((rows, values)) => values[rows[sample]],
+            None => checked_row_dot_vector(x, sample, beta)
+                .nonfinite_at("IRLS linear predictor", Some(sample))?,
+        };
         let log_factor = log_nf.map(|values| values[sample]);
         let mu = finite_scaled_exp_with_log(factor, eta, log_factor)
             .nonfinite_at("IRLS fitted mean", Some(sample))?;
@@ -201,7 +269,7 @@ pub(super) fn fitted_mu_into(
         Ok(min_mu.map_or(mu, |min_mu| mu.max(min_mu)))
     };
     let samples = nf.iter().copied().take(x.nrows()).enumerate();
-    if let Some(rows) = mean_rows {
+    if let Some(rows) = shared.rows {
         for ((sample, factor), &representative) in samples.zip(rows) {
             let mean = if representative < sample {
                 output[representative]
@@ -279,6 +347,12 @@ impl ScaledSum {
     }
 }
 
+/// `ln(f64::MAX)`.
+const LN_MAX: f64 = 709.782_712_893_384;
+/// `ln(f64::MIN_POSITIVE)`.
+const LN_MIN_POSITIVE: f64 = -708.396_418_532_264_1;
+
+#[inline]
 pub(super) fn finite_scaled_exp_with_log(
     factor: f64,
     eta: f64,
@@ -291,10 +365,10 @@ pub(super) fn finite_scaled_exp_with_log(
         return checked::reject(eta);
     }
     let log_mu = log_factor.unwrap_or_else(|| factor.ln_p()) + eta;
-    if log_mu >= f64::MAX.ln_p() {
+    if log_mu >= LN_MAX {
         return Ok(f64::MAX);
     }
-    if log_mu <= f64::MIN_POSITIVE.ln_p() {
+    if log_mu <= LN_MIN_POSITIVE {
         return Ok(f64::MIN_POSITIVE);
     }
     let mu = log_mu.exp_p();
@@ -303,4 +377,14 @@ pub(super) fn finite_scaled_exp_with_log(
     } else {
         checked::reject(mu)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn exponent_limits_are_the_logarithms_of_the_range() {
+    assert_eq!(LN_MAX.to_bits(), f64::MAX.ln_p().to_bits());
+    assert_eq!(
+        LN_MIN_POSITIVE.to_bits(),
+        f64::MIN_POSITIVE.ln_p().to_bits()
+    );
 }

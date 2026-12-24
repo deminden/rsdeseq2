@@ -13,7 +13,8 @@ use crate::glm::NbinomGlmFit;
 use crate::glm::beta::{GlmInput, fit_intercept_only_glm};
 use crate::glm::fallback::requires_optim_fallback;
 use crate::glm::nb::{
-    FixedDispersionLikelihood, log_likelihood_rows, nbinom_log_likelihood_matrix,
+    FixedDispersionLikelihood, check_log_likelihood_rows, log_likelihood_rows,
+    nbinom_log_likelihood_matrix,
 };
 use crate::glm::r_arithmetic::{nbinom_log, normal_log};
 use crate::math::optim::BoundedOptimizationOutput;
@@ -578,6 +579,7 @@ fn fit_irls_rows<const SELECTED: bool>(
         }
         _ => None,
     };
+    let shared_predictors = SharedPredictors::new(design);
     let shared_log_offsets = match rows.input.offsets {
         Offsets::PerSample(factors) if rows.offset_scales.is_none() => {
             let mut values = try_alloc_matrix(samples, 1, "IRLS shared log offsets")?;
@@ -638,6 +640,7 @@ fn fit_irls_rows<const SELECTED: bool>(
                         gene,
                         shared_log_offsets: shared_log_offsets.as_deref(),
                         mean_rows: mean_rows.as_deref(),
+                        shared_predictors: shared_predictors.as_ref(),
                         rows,
                         x: &x,
                         max_design,
@@ -694,8 +697,7 @@ fn fit_irls_rows<const SELECTED: bool>(
     let beta = RowMajorMatrix::from_row_major(genes, p, beta_values)?;
     let mu = RowMajorMatrix::from_row_major(genes, samples, mu_values)?;
     let Some(diagnostics) = diagnostics else {
-        // Evaluate likelihoods in the same order, including after an optimizer refit.
-        log_likelihood_rows(
+        check_log_likelihood_rows(
             rows.input.counts,
             &mu,
             rows.input.dispersions,
@@ -809,6 +811,8 @@ struct IrlsRowInput<'a, const SELECTED: bool> {
     shared_log_offsets: Option<&'a [f64]>,
     /// First sample for each repeated design and size-factor pair.
     mean_rows: Option<&'a [usize]>,
+    /// Repeated design rows.
+    shared_predictors: Option<&'a SharedPredictors>,
     rows: IrlsRows<'a, SELECTED>,
     x: &'a DenseMatrix,
     max_design: Option<f64>,

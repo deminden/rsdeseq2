@@ -257,6 +257,46 @@ pub(crate) fn log_likelihood_rows(
     })
 }
 
+/// The error [`log_likelihood_rows`] would report, without computing the
+/// likelihoods of ordinary rows.
+pub(crate) fn check_log_likelihood_rows(
+    counts: &CountMatrix,
+    mu: &RowMajorMatrix<f64>,
+    dispersions: &[f64],
+    weights: Option<&RowMajorMatrix<f64>>,
+    genes: usize,
+    source: impl Fn(usize) -> usize + Sync,
+) -> Result<(), DeseqError> {
+    try_map_rows(genes, |gene| {
+        let source_gene = source(gene);
+        let (mu, dispersion) = (mu.row(gene)?, dispersions[source_gene]);
+        let weights = weights.map(|matrix| matrix.row(source_gene)).transpose()?;
+        if likelihood_is_finite(mu, dispersion, weights) {
+            return Ok(());
+        }
+        let counts = counts.row(source_gene)?;
+        nbinom_log_likelihood_with_cached_gamma(counts, mu, dispersion, weights, Some(gene), None)
+            .map(|_| ())
+    })
+    .map(|_: Vec<()>| ())
+}
+
+/// Whether every term and the sum are certain to be finite.
+///
+/// With means and dispersion between 1e-100 and 1e100, the size is in the same
+/// range and `mu * dispersion` and its reciprocal are at most 1e200. The
+/// logarithms are then below 461, the gamma terms below 1e103 and a term below
+/// 1e104. Weights up to 1e100 and any number of samples leave the sum far below
+/// the largest double.
+fn likelihood_is_finite(mu: &[f64], dispersion: f64, weights: Option<&[f64]>) -> bool {
+    const RANGE: std::ops::RangeInclusive<f64> = 1e-100..=1e100;
+    RANGE.contains(&dispersion)
+        && mu
+            .iter()
+            .fold(true, |inside, mu| inside & RANGE.contains(mu))
+        && weights.is_none_or(|weights| weights.iter().all(|w| (0.0..=1e100).contains(w)))
+}
+
 fn nbinom_log_pmf_unchecked(count: u32, mu: f64, dispersion: f64) -> f64 {
     let y = f64::from(count);
     let size = dispersion.recip();
@@ -359,6 +399,40 @@ fn negative_twice_log_likelihood_from_log_like(log_like: f64) -> Result<f64, Des
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unchecked_rows_have_finite_likelihoods() {
+        let counts = CountMatrix::from_row_major_u32(1, 3, vec![0, 7, u32::MAX]).unwrap();
+        let weights = RowMajorMatrix::from_row_major(1, 3, vec![0.0, 1e100, 1e100]).unwrap();
+        for mean in [1e-100, 1.0, 1e100] {
+            let mu = RowMajorMatrix::from_row_major(1, 3, vec![mean, 1.0, mean]).unwrap();
+            for dispersion in [1e-100, 0.1, 1e100] {
+                for weights in [None, Some(&weights)] {
+                    let row = weights.map(|w| w.as_slice());
+                    assert!(likelihood_is_finite(mu.as_slice(), dispersion, row));
+                    let value =
+                        nbinom_log_likelihood_matrix(&counts, &mu, &[dispersion], weights).unwrap();
+                    assert!(value[0].is_finite());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn checking_reports_the_error_of_the_likelihood() {
+        let counts = CountMatrix::from_row_major_u32(2, 2, vec![1, 2, 3, 4]).unwrap();
+        for bad in [0.0, f64::NAN, f64::INFINITY] {
+            let mu = RowMajorMatrix::from_row_major(2, 2, vec![1.0, 2.0, 3.0, bad]).unwrap();
+            let expected = log_likelihood_rows(&counts, &mu, &[0.1; 2], None, 2, |g| g);
+            let actual = check_log_likelihood_rows(&counts, &mu, &[0.1; 2], None, 2, |g| g);
+            assert_eq!(
+                actual.unwrap_err().to_string(),
+                expected.unwrap_err().to_string()
+            );
+        }
+        let mu = RowMajorMatrix::from_row_major(2, 2, vec![1.0; 4]).unwrap();
+        check_log_likelihood_rows(&counts, &mu, &[0.1, 1e-300], None, 2, |g| g).unwrap();
+    }
 
     #[test]
     fn negative_twice_log_likelihood_rejects_nonfinite_scaling() {

@@ -14,6 +14,7 @@ pub(super) struct IrlsScratch {
     previous_coefficients: Vec<f64>,
     least_squares: LeastSquaresScratch,
     covariance: CovarianceScratch,
+    predictors: Vec<f64>,
 }
 
 impl IrlsScratch {
@@ -43,6 +44,7 @@ impl IrlsScratch {
             previous_coefficients: Vec::new(),
             least_squares: LeastSquaresScratch::default(),
             covariance: CovarianceScratch::default(),
+            predictors: Vec::new(),
         })
     }
 }
@@ -79,6 +81,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         previous_coefficients: previous_beta,
         least_squares,
         covariance: covariance_scratch,
+        predictors,
     } = scratch;
     y.clear();
     y.extend(count_row.iter().copied().map(f64::from));
@@ -93,24 +96,21 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     };
     let weight_row = input.rows.weights(source_gene)?;
     let dispersion = input.rows.input.dispersions[source_gene];
-    let fitted_from = |beta: &[f64], mu: &mut Vec<f64>| {
-        fitted_mu_into(
-            input.x,
-            beta,
-            nf,
-            Some(input.options.min_mu),
-            Some(log_nf),
-            input.mean_rows,
-            mu,
-        )
+    let mut fitted_from = |beta: &[f64], min_mu: Option<f64>, mu: &mut Vec<f64>| {
+        let shared = SharedMeans {
+            rows: input.mean_rows,
+            predictors: input.shared_predictors.map(|rows| (rows, &mut *predictors)),
+        };
+        fitted_mu_into(input.x, beta, nf, min_mu, Some(log_nf), shared, mu)
     };
+    let min_mu = Some(input.options.min_mu);
     let seeded =
         input
             .rows
             .initialize_from_previous(source_gene, input.options.max_beta_abs, beta)?;
-    if !seeded || fitted_from(beta, mu).is_err() {
+    if !seeded || fitted_from(beta, min_mu, mu).is_err() {
         input.initial_beta.initialize(y, nf, z, beta)?;
-        fitted_from(beta, mu)?;
+        fitted_from(beta, min_mu, mu)?;
     }
     let refine = input.options.precision == Precision::Converged;
     let likelihood = FixedDispersionLikelihood::new(
@@ -154,15 +154,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             iter = input.options.maxit;
             break;
         }
-        fitted_mu_into(
-            input.x,
-            beta,
-            nf,
-            Some(input.options.min_mu),
-            Some(log_nf),
-            input.mean_rows,
-            mu,
-        )?;
+        fitted_from(beta, min_mu, mu)?;
         let dev = -2.0 * likelihood.log_likelihood(mu, weight_row)?;
         let Some(conv_test) = irls_deviance_convergence_stat(dev, dev_old) else {
             iter = input.options.maxit;
@@ -198,15 +190,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             beta,
         )?
     {
-        fitted_mu_into(
-            input.x,
-            beta,
-            nf,
-            Some(input.options.min_mu),
-            Some(log_nf),
-            input.mean_rows,
-            mu,
-        )?;
+        fitted_from(beta, min_mu, mu)?;
     }
     working_weights_into(mu, dispersion, weight_row, w)?;
     let covariance = covariance_and_hat_diagonal(
@@ -224,7 +208,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     if singular_covariance {
         iter = input.options.maxit;
     }
-    fitted_mu_into(input.x, beta, nf, None, Some(log_nf), input.mean_rows, mu)?;
+    fitted_from(beta, None, mu)?;
     output.mu.copy_from_slice(mu);
     let converged = converged && iter < input.options.maxit;
     let refine_floored_fit =

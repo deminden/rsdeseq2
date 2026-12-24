@@ -942,37 +942,54 @@ fn shared_fitted_means_preserve_pair_identity_and_bits() {
     assert_eq!(groups, [0, 1, 2, 3, 0]);
     assert!(shared_mean_rows(&design, &[1.0, 2.0, 3.0, 4.0, 5.0]).is_none());
 
-    let mut grouped = Vec::new();
+    let predictors = SharedPredictors::new(&design).unwrap();
+    let mut scratch = Vec::new();
     let mut ordinary = Vec::new();
+    let mut shared = Vec::new();
     let beta = [-1.0, 2.0];
     for floor in [None, Some(0.5)] {
-        fitted_mu_into(
-            &x,
-            &beta,
-            &factors,
-            floor,
-            Some(&log_factors),
-            Some(&groups),
-            &mut grouped,
-        )
-        .unwrap();
-        fitted_mu_into(
-            &x,
-            &beta,
-            &factors,
-            floor,
-            Some(&log_factors),
-            None,
-            &mut ordinary,
-        )
-        .unwrap();
-        assert!(
-            grouped
-                .iter()
-                .zip(&ordinary)
-                .all(|(left, right)| left.to_bits() == right.to_bits())
-        );
+        let fit = |share: SharedMeans<'_>, output: &mut Vec<f64>| {
+            fitted_mu_into(
+                &x,
+                &beta,
+                &factors,
+                floor,
+                Some(&log_factors),
+                share,
+                output,
+            )
+            .unwrap();
+        };
+        fit(SharedMeans::default(), &mut ordinary);
+        for (rows, predictors) in [
+            (Some(groups.as_slice()), None),
+            (None, Some((&predictors, &mut scratch))),
+        ] {
+            fit(SharedMeans { rows, predictors }, &mut shared);
+            assert!(
+                shared
+                    .iter()
+                    .zip(&ordinary)
+                    .all(|(left, right)| left.to_bits() == right.to_bits())
+            );
+        }
     }
+    // An unusable predictor is reported for its sample, as without sharing.
+    let fails = |share: SharedMeans<'_>| {
+        let beta = [f64::MAX, f64::MAX];
+        fitted_mu_into(&x, &beta, &factors, None, None, share, &mut Vec::new())
+            .unwrap_err()
+            .to_string()
+    };
+    let expected = fails(SharedMeans::default());
+    let predictors = Some((&predictors, &mut scratch));
+    assert_eq!(
+        fails(SharedMeans {
+            rows: None,
+            predictors
+        }),
+        expected
+    );
 }
 
 #[test]
