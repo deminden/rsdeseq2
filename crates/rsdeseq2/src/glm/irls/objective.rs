@@ -8,6 +8,8 @@ pub(super) struct BetaObjectiveScratch {
     last_beta: Vec<f64>,
     gradient: Vec<f64>,
     hessian: DenseMatrix,
+    predictors: Vec<f64>,
+    means: Vec<f64>,
 }
 
 impl BetaObjectiveScratch {
@@ -16,6 +18,8 @@ impl BetaObjectiveScratch {
             last_beta: try_filled_vec(coefficients, 0.0, "IRLS refit objective coefficients")?,
             gradient: try_filled_vec(coefficients, 0.0, "IRLS refit gradient")?,
             hessian: try_zero_matrix(coefficients, coefficients, "IRLS refit Hessian")?,
+            predictors: Vec::new(),
+            means: Vec::new(),
         })
     }
 
@@ -47,12 +51,7 @@ impl BetaObjective<'_, '_> {
             return Ok(value);
         }
         self.cached_value = None;
-        let value = evaluate_beta_log2(
-            &self.input,
-            beta,
-            &mut self.scratch.gradient,
-            &mut self.scratch.hessian,
-        )?;
+        let value = evaluate_beta_log2(&self.input, beta, self.scratch)?;
         self.scratch.last_beta.copy_from_slice(beta);
         self.cached_value = Some(value);
         Ok(value)
@@ -70,6 +69,12 @@ impl BetaObjective<'_, '_> {
         self.value(beta)?;
         Ok((&self.scratch.gradient, &self.scratch.hessian))
     }
+
+    /// Linear predictors and means of the last evaluation, which must not
+    /// have returned the penalty.
+    pub(super) fn last_means(&self) -> (&[f64], &[f64]) {
+        (&self.scratch.predictors, &self.scratch.means)
+    }
 }
 
 #[cfg(test)]
@@ -85,8 +90,7 @@ pub(super) fn beta_log2_objective_gradient_hessian(
 fn evaluate_beta_log2(
     input: &BetaOptimInput<'_>,
     beta: &[f64],
-    gradient: &mut [f64],
-    hessian: &mut DenseMatrix,
+    scratch: &mut BetaObjectiveScratch,
 ) -> Result<f64, DeseqError> {
     let p = input.x.ncols();
     if beta.len() != p {
@@ -116,7 +120,29 @@ fn evaluate_beta_log2(
         ));
     }
     validate_positive_finite(input.dispersion, "dispersion", 0)?;
+    if let Some(objective) = sum_samples(input, beta, scratch) {
+        return add_ridge(input, beta, objective, scratch);
+    }
+    check_samples(input, beta, scratch)
+}
 
+/// The objective with a check of every operation. A value outside the
+/// ordinary range gives the penalty.
+fn check_samples(
+    input: &BetaOptimInput<'_>,
+    beta: &[f64],
+    scratch: &mut BetaObjectiveScratch,
+) -> Result<f64, DeseqError> {
+    let p = input.x.ncols();
+    let BetaObjectiveScratch {
+        gradient,
+        hessian,
+        predictors,
+        means,
+        ..
+    } = scratch;
+    predictors.clear();
+    means.clear();
     let mut objective = 0.0;
     gradient.fill(0.0);
     hessian.fill(0.0);
@@ -138,6 +164,8 @@ fn evaluate_beta_log2(
         if !mu.is_finite() || mu <= 0.0 {
             return Ok(beta_optim_penalty(gradient, hessian));
         }
+        predictors.push(eta);
+        means.push(mu);
         let objective_term =
             match beta_log2_nb_objective_term(input.counts[sample], mu, input.dispersion) {
                 Some(value) => value,
@@ -215,7 +243,100 @@ fn evaluate_beta_log2(
     if !objective.is_finite() {
         return Ok(beta_optim_penalty(gradient, hessian));
     }
-    for col in 0..p {
+    add_ridge(input, beta, objective, scratch)
+}
+
+/// The sums over the samples without looking for the first failure.
+///
+/// Every operation and its order are those of the checked loop. `None` leaves
+/// an input or a result outside the ordinary range to that loop.
+fn sum_samples(
+    input: &BetaOptimInput<'_>,
+    beta: &[f64],
+    scratch: &mut BetaObjectiveScratch,
+) -> Option<f64> {
+    const LN_2: f64 = std::f64::consts::LN_2;
+    let BetaObjectiveScratch {
+        gradient,
+        hessian,
+        predictors,
+        means,
+        ..
+    } = scratch;
+    let samples = input.x.nrows();
+    let dispersion = input.dispersion;
+    let size = dispersion.recip();
+    let size_term = size * size.ln_p();
+    let usable = |value: f64| (value > 0.0) & (value <= f64::MAX);
+    if beta.is_empty()
+        || !input.nf.iter().fold(true, |all, &nf| all & usable(nf))
+        || input.weights.is_some_and(|weights| {
+            weights
+                .iter()
+                .any(|&weight| !(0.0..=f64::MAX).contains(&weight))
+        })
+    {
+        return None;
+    }
+    predictors.clear();
+    predictors.resize(samples, 0.0);
+    for (col, &coefficient) in beta.iter().enumerate() {
+        add_column(predictors, input.x.column(col), coefficient);
+    }
+    means.clear();
+    means.extend(
+        predictors
+            .iter()
+            .zip(input.nf)
+            .map(|(&eta, nf)| nf * 2.0_f64.powf_p(eta)),
+    );
+    if !means
+        .iter()
+        .fold(true, |all, &mu| all & usable(mu) & usable(dispersion * mu))
+    {
+        return None;
+    }
+    let mut objective = 0.0;
+    gradient.fill(0.0);
+    hessian.fill(0.0);
+    for (sample, (&count, &mu)) in input.counts.iter().zip(&*means).enumerate() {
+        let weight = input.weights.map_or(1.0, |weights| weights[sample]);
+        let count = f64::from(count);
+        let first = (count + size) * (size + mu).ln_p();
+        objective += weight * (first - size_term - count * mu.ln_p());
+        let inverse = (1.0 + dispersion * mu).recip();
+        let score = (weight * LN_2) * ((count - mu) * inverse);
+        let curvature =
+            (weight * (LN_2 * LN_2) * mu) * ((1.0 + dispersion * count) * inverse * inverse);
+        for (col, total) in gradient.iter_mut().enumerate() {
+            *total += -input.x[(sample, col)] * score;
+        }
+        for (col, totals) in hessian
+            .as_mut_slice()
+            .chunks_exact_mut(beta.len())
+            .enumerate()
+        {
+            let right = input.x[(sample, col)];
+            for (row, total) in totals.iter_mut().enumerate() {
+                *total += input.x[(sample, row)] * curvature * right;
+            }
+        }
+    }
+    let finite = |values: &[f64]| values.iter().all(|value| value.is_finite());
+    (objective.is_finite() && finite(gradient) && finite(hessian.as_slice())).then_some(objective)
+}
+
+fn add_ridge(
+    input: &BetaOptimInput<'_>,
+    beta: &[f64],
+    mut objective: f64,
+    scratch: &mut BetaObjectiveScratch,
+) -> Result<f64, DeseqError> {
+    let BetaObjectiveScratch {
+        gradient, hessian, ..
+    } = scratch;
+    let ln2_squared = std::f64::consts::LN_2 * std::f64::consts::LN_2;
+    for col in 0..beta.len() {
         validate_nonnegative_finite(input.ridge_lambda[col], "ridge lambda", col)?;
         let Some(ridge_log2) = checked::mul(input.ridge_lambda[col], ln2_squared) else {
             return Ok(beta_optim_penalty(gradient, hessian));
@@ -515,4 +636,51 @@ pub(super) fn beta_log2_numeric_gradient(
         gradient.push(value);
     }
     Ok(gradient)
+}
+
+#[cfg(test)]
+#[test]
+fn plain_sums_equal_the_checked_loop() {
+    let x = DenseMatrix::from_row_major(
+        5,
+        3,
+        &[
+            1.0, 0.0, 0.3, 1.0, 1.0, -0.7, 1.0, 0.0, 2.0, 1.0, 1.0, 0.0, 1.0, 1.0, -1.5,
+        ],
+    )
+    .unwrap();
+    let nf = [0.7, 1.0, 1.4, 0.9, 2.2];
+    let weights = [1.0, 0.0, 0.25, 0.9, 1.0];
+    for counts in [[0, 3, 900, 1, 40], [0, 0, 0, 0, 0]] {
+        for dispersion in [1e-8, 0.3, 40.0, 1e-300] {
+            for weights in [None, Some(weights.as_slice())] {
+                for beta in [
+                    [2.0, -1.0, 0.4],
+                    [0.0, 0.0, 0.0],
+                    [-500.0, 3.0, 1.0],
+                    [1100.0, 0.0, 0.0],
+                ] {
+                    let input = BetaOptimInput {
+                        x: &x,
+                        counts: &counts,
+                        nf: &nf,
+                        dispersion,
+                        weights,
+                        ridge_lambda: &[0.0, 1e-6, 2.0],
+                    };
+                    let mut plain = BetaObjectiveScratch::new(3).unwrap();
+                    let value = evaluate_beta_log2(&input, &beta, &mut plain).unwrap();
+                    let mut checked = BetaObjectiveScratch::new(3).unwrap();
+                    let expected = check_samples(&input, &beta, &mut checked).unwrap();
+                    assert_eq!(value.to_bits(), expected.to_bits());
+                    assert_eq!(plain.gradient, checked.gradient);
+                    assert_eq!(plain.hessian.as_slice(), checked.hessian.as_slice());
+                    if value < INVALID_BETA_OBJECTIVE {
+                        assert_eq!(plain.predictors, checked.predictors);
+                        assert_eq!(plain.means, checked.means);
+                    }
+                }
+            }
+        }
+    }
 }

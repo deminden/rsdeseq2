@@ -13,13 +13,18 @@ pub(super) fn polish_beta_log2(
     let beta = &mut output.parameters;
     let mut trial = beta.clone();
     let mut rounding_scale = vec![0.0; beta.len()];
+    let mut start_means = Vec::new();
     output.converged = false;
     for iteration in 0..=max_iterations {
         if objective.value(beta)? >= INVALID_BETA_OBJECTIVE {
             break;
         }
+        objective.derivatives(beta)?;
+        let (predictors, means) = objective.last_means();
+        gradient_roundoff(input, beta, predictors, means, &mut rounding_scale);
+        start_means.clear();
+        start_means.extend_from_slice(means);
         let (gradient, hessian) = objective.derivatives(beta)?;
-        gradient_roundoff(input, beta, &mut rounding_scale);
         if gradient
             .iter()
             .zip(&rounding_scale)
@@ -53,7 +58,7 @@ pub(super) fn polish_beta_log2(
                 output.converged = step == 1.0;
                 break;
             }
-            let change = objective_change(input, beta, &trial);
+            let change = objective_change(input, beta, &start_means, &trial);
             if change <= 0.0
                 && objective.value(&trial)? < INVALID_BETA_OBJECTIVE
                 && (change < 0.0 || finite_abs_max(objective.gradient(&trial)?) < norm)
@@ -97,12 +102,17 @@ fn coefficient_roundoff_matters(hessian: &DenseMatrix, score_scale: &[f64], beta
     false
 }
 
-fn gradient_roundoff(input: BetaOptimInput<'_>, beta: &[f64], scale: &mut [f64]) {
+fn gradient_roundoff(
+    input: BetaOptimInput<'_>,
+    beta: &[f64],
+    predictors: &[f64],
+    means: &[f64],
+    scale: &mut [f64],
+) {
     const LN_2: f64 = std::f64::consts::LN_2;
     scale.fill(0.0);
     for (sample, &count) in input.counts.iter().enumerate() {
-        let eta = row_product(input.x, sample, beta.iter().copied());
-        let mu = input.nf[sample] * 2.0_f64.powf_p(eta);
+        let (eta, mu) = (predictors[sample], means[sample]);
         let count = f64::from(count);
         let weight = input.weights.map_or(1.0, |row| row[sample]);
         let denom = 1.0 + input.dispersion * mu;
@@ -120,7 +130,8 @@ fn gradient_roundoff(input: BetaOptimInput<'_>, beta: &[f64], scale: &mut [f64])
     }
 }
 
-fn objective_change(input: BetaOptimInput<'_>, start: &[f64], end: &[f64]) -> f64 {
+/// The change of the objective from `start`, with its `means`, to `end`.
+fn objective_change(input: BetaOptimInput<'_>, start: &[f64], means: &[f64], end: &[f64]) -> f64 {
     const LN_2: f64 = std::f64::consts::LN_2;
     let mut sum = 0.0;
     let mut correction = 0.0;
@@ -131,9 +142,8 @@ fn objective_change(input: BetaOptimInput<'_>, start: &[f64], end: &[f64]) -> f6
         sum = next;
     };
     for (sample, &count) in input.counts.iter().enumerate() {
-        let eta = row_product(input.x, sample, start.iter().copied());
         let delta = LN_2 * row_product(input.x, sample, end.iter().zip(start).map(|(a, b)| a - b));
-        let mu = input.nf[sample] * 2.0_f64.powf_p(eta);
+        let mu = means[sample];
         let weight = input.weights.map_or(1.0, |row| row[sample]);
         add(weight * sample_loss_change(f64::from(count), mu, input.dispersion, delta));
     }
