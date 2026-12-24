@@ -53,6 +53,7 @@ pub(super) fn fit_dispersion_for_gene_with_scratch(
                         ..CoxReidPreparation::default()
                     },
                     count_cache: None,
+                    log_terms: None,
                 },
                 dispersion.ln_p(),
             )?;
@@ -180,6 +181,8 @@ pub(super) struct DispersionObjectiveInput<'a> {
     pub(super) weight_threshold: f64,
     pub(super) prepared_cox: CoxReidPreparation<'a>,
     pub(super) count_cache: Option<&'a std::cell::RefCell<super::count_cache::CountCache>>,
+    /// Logarithms shared by an objective value and the score at one point.
+    pub(super) log_terms: Option<&'a std::cell::RefCell<LogTerms>>,
 }
 
 pub(crate) struct DispersionSolution {
@@ -285,6 +288,7 @@ fn solve_dispersion<T>(
     let products = prepare_unweighted_cox_reid_design(design, weights, options.use_cox_reid);
     let mut local = DispersionWorkspace::default();
     let workspace = scratch.unwrap_or(&mut local);
+    workspace.log_terms.get_mut().clear();
     let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
@@ -302,6 +306,7 @@ fn solve_dispersion<T>(
             determinant: input.effective_determinant(),
         },
         count_cache: None,
+        log_terms: Some(&workspace.log_terms),
     };
     let estimate = if options.precision == Precision::Converged {
         super::root::maximize_dispersion(

@@ -31,13 +31,17 @@ pub(super) fn dispersion_likelihood_with_scale(
     order: LikelihoodOrder,
 ) -> Result<(f64, f64), DeseqError> {
     if input.precision == Precision::Compatible {
-        let evaluate = match order {
-            LikelihoodOrder::Value => dispersion_nb_log_likelihood_kernel_weighted,
-            LikelihoodOrder::Score => dispersion_nb_log_likelihood_kernel_derivative_weighted,
-            LikelihoodOrder::Curvature => dispersion_nb_kernel_curvature_weighted,
-        };
-        return evaluate(input.counts, input.mu, log_alpha, input.weights)
-            .map(|value| (value, value.abs()));
+        let (counts, mu, weights) = (input.counts, input.mu, input.weights);
+        return match order {
+            LikelihoodOrder::Value => {
+                likelihood_kernel(counts, mu, log_alpha, weights, input.log_terms)
+            }
+            LikelihoodOrder::Score => score_kernel(counts, mu, log_alpha, weights, input.log_terms),
+            LikelihoodOrder::Curvature => {
+                dispersion_nb_kernel_curvature_weighted(counts, mu, log_alpha, weights)
+            }
+        }
+        .map(|value| (value, value.abs()));
     }
 
     if input.counts.len() != input.mu.len() {

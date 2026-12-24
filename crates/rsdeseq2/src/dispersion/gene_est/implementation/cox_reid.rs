@@ -26,6 +26,7 @@ pub(crate) struct DispersionWorkspace {
     pub(super) subset: CoxReidSubset,
     pub(super) dense: RefCell<CoxReidDenseWorkspace>,
     pub(super) counts: RefCell<super::count_cache::CountCache>,
+    pub(super) log_terms: RefCell<super::LogTerms>,
 }
 
 #[derive(Default)]

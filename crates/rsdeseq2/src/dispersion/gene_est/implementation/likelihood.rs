@@ -2,6 +2,8 @@ use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::math::ProfileMath;
 use crate::{NumericProfile, numeric_profile};
+use std::cell::RefCell;
+
 /// DESeq2's alpha-dependent NB log-likelihood kernel.
 ///
 /// Terms independent of alpha are omitted, matching the objective used inside
@@ -24,6 +26,46 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
     mu: &[f64],
     log_alpha: f64,
     weights: Option<&[f64]>,
+) -> Result<f64, DeseqError> {
+    likelihood_kernel(counts, mu, log_alpha, weights, None)
+}
+
+/// `ln(1 + mean * dispersion)` of every sample at the last objective value.
+///
+/// The line search takes the score where it has just evaluated the objective,
+/// and both need these logarithms.
+#[derive(Default)]
+pub(super) struct LogTerms {
+    alpha: Option<f64>,
+    values: Vec<f64>,
+}
+
+impl LogTerms {
+    /// Forget the previous gene.
+    pub(super) fn clear(&mut self) {
+        self.alpha = None;
+    }
+
+    fn evaluate(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
+        self.alpha = Some(alpha);
+        self.values.clear();
+        self.values
+            .extend(mu.iter().map(|mu| (mu * alpha).ln_1p_p()));
+        &self.values
+    }
+
+    fn at(&self, alpha: f64) -> Option<&[f64]> {
+        (self.alpha == Some(alpha)).then_some(self.values.as_slice())
+    }
+}
+
+/// The likelihood kernel, which leaves its logarithms in `log_terms`.
+pub(super) fn likelihood_kernel(
+    counts: &[u32],
+    mu: &[f64],
+    log_alpha: f64,
+    weights: Option<&[f64]>,
+    log_terms: Option<&RefCell<LogTerms>>,
 ) -> Result<f64, DeseqError> {
     if counts.len() != mu.len() {
         return Err(invalid_dimensions(
@@ -49,9 +91,13 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
         ));
     }
     let inv_alpha = alpha.recip();
-    match compatible_likelihood_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
+    let mut log_terms = log_terms
+        .filter(|_| numeric_profile() == NumericProfile::Portable)
+        .map(RefCell::borrow_mut);
+    let logs = log_terms.as_mut().map(|terms| terms.evaluate(mu, alpha));
+    match compatible_likelihood_sum::<false>(counts, mu, logs, weights, alpha, inv_alpha) {
         Ok(value) if value.is_finite() => Ok(value),
-        _ => compatible_likelihood_sum::<true>(counts, mu, weights, alpha, inv_alpha),
+        _ => compatible_likelihood_sum::<true>(counts, mu, None, weights, alpha, inv_alpha),
     }
 }
 
@@ -91,6 +137,7 @@ impl SmallCountTerms {
 fn compatible_likelihood_sum<const CHECKED: bool>(
     counts: &[u32],
     mu: &[f64],
+    logs: Option<&[f64]>,
     weights: Option<&[f64]>,
     alpha: f64,
     inv_alpha: f64,
@@ -112,7 +159,9 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
         let mu_alpha = mu * alpha;
         let mu_plus_inv_alpha = checked::try_add(mu, inv_alpha)
             .nonfinite_at("dispersion objective mean plus inverse alpha", Some(sample))?;
-        let log_mean_factor = if portable {
+        let log_mean_factor = if let Some(logs) = logs {
+            logs[sample]
+        } else if portable {
             mu_alpha.ln_1p_p()
         } else {
             (1.0 + mu_alpha).ln_p()
@@ -327,6 +376,18 @@ pub fn dispersion_nb_log_likelihood_kernel_derivative_weighted(
     log_alpha: f64,
     weights: Option<&[f64]>,
 ) -> Result<f64, DeseqError> {
+    score_kernel(counts, mu, log_alpha, weights, None)
+}
+
+/// The score, using the logarithms an objective value at the same dispersion
+/// left in `log_terms`.
+pub(super) fn score_kernel(
+    counts: &[u32],
+    mu: &[f64],
+    log_alpha: f64,
+    weights: Option<&[f64]>,
+    log_terms: Option<&RefCell<LogTerms>>,
+) -> Result<f64, DeseqError> {
     if counts.len() != mu.len() {
         return Err(invalid_dimensions(
             "dispersion objective derivative mu",
@@ -355,10 +416,12 @@ pub fn dispersion_nb_log_likelihood_kernel_derivative_weighted(
         ));
     }
     let inv_alpha = alpha.recip();
+    let log_terms = log_terms.map(RefCell::borrow);
+    let logs = log_terms.as_ref().and_then(|terms| terms.at(alpha));
     let derivative_alpha =
-        match compatible_score_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
+        match compatible_score_sum::<false>(counts, mu, logs, weights, alpha, inv_alpha) {
             Ok(value) if value.is_finite() => value,
-            _ => compatible_score_sum::<true>(counts, mu, weights, alpha, inv_alpha)?,
+            _ => compatible_score_sum::<true>(counts, mu, None, weights, alpha, inv_alpha)?,
         };
     checked_log_alpha_first_derivative(
         inv_alpha,
@@ -366,9 +429,11 @@ pub fn dispersion_nb_log_likelihood_kernel_derivative_weighted(
         "dispersion objective log-alpha derivative",
     )
 }
+
 fn compatible_score_sum<const CHECKED: bool>(
     counts: &[u32],
     mu: &[f64],
+    logs: Option<&[f64]>,
     weights: Option<&[f64]>,
     alpha: f64,
     inv_alpha: f64,
@@ -380,10 +445,19 @@ fn compatible_score_sum<const CHECKED: bool>(
         validate_positive_mu(mu, sample)?;
         let observation_weight = weights.map(|values| values[sample]).unwrap_or(1.0);
         let y = f64::from(count);
-        let mu_alpha = mu_alpha_terms(mu, alpha, sample, "dispersion objective derivative")?;
+        let product = mu * alpha;
+        let (log1p, ratio, alpha_over_one_plus) = match logs {
+            Some(logs) if product.is_finite() => {
+                let inverse = (1.0 + product).recip();
+                (logs[sample], product * inverse, alpha * inverse)
+            }
+            _ => {
+                let terms = mu_alpha_terms(mu, alpha, sample, "dispersion objective derivative")?;
+                (terms.log1p, terms.ratio, terms.alpha_over_one_plus)
+            }
+        };
         let digamma_y = digamma.get(count, || dispersion_digamma(y + inv_alpha));
-        let term = digamma_inv_alpha + mu_alpha.log1p - mu_alpha.ratio - digamma_y
-            + y * mu_alpha.alpha_over_one_plus;
+        let term = digamma_inv_alpha + log1p - ratio - digamma_y + y * alpha_over_one_plus;
         if CHECKED {
             if !term.is_finite() {
                 return Err(DeseqError::NonFiniteValue {
@@ -578,17 +652,43 @@ mod tests {
                         expected += evaluate(
                             &counts[sample..=sample],
                             &means[sample..=sample],
+                            None,
                             weight.map(|w| &w[sample..=sample]),
                             alpha,
                             shape,
                         )
                         .unwrap();
                     }
-                    let actual = evaluate(&counts, &means, weight, alpha, shape).unwrap();
+                    let actual = evaluate(&counts, &means, None, weight, alpha, shape).unwrap();
                     assert_eq!(actual.to_bits(), expected.to_bits());
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_score_reuses_the_logarithms_of_the_objective() {
+        let counts = [0, 3, 40, 7];
+        let means = [0.5, 2.0, 55.0, 1e9];
+        let terms = RefCell::new(LogTerms::default());
+        for log_alpha in [-18.0, -1.0, 2.0] {
+            let value = likelihood_kernel(&counts, &means, log_alpha, None, Some(&terms)).unwrap();
+            assert_eq!(
+                value.to_bits(),
+                dispersion_nb_log_likelihood_kernel(&counts, &means, log_alpha)
+                    .unwrap()
+                    .to_bits()
+            );
+            // Also where the stored logarithms belong to another dispersion.
+            for at in [log_alpha, log_alpha + 0.5] {
+                let score = score_kernel(&counts, &means, at, None, Some(&terms)).unwrap();
+                let expected =
+                    dispersion_nb_log_likelihood_kernel_derivative(&counts, &means, at).unwrap();
+                assert_eq!(score.to_bits(), expected.to_bits());
+            }
+        }
+        terms.borrow_mut().clear();
+        assert!(terms.borrow().at(2.0_f64.exp_p()).is_none());
     }
 
     #[test]

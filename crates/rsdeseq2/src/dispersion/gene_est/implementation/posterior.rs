@@ -108,6 +108,7 @@ pub fn dispersion_log_posterior_with_prior_and_weights(
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: CoxReidPreparation::default(),
             count_cache: None,
+            log_terms: None,
         },
         log_alpha,
     )
@@ -210,6 +211,7 @@ pub fn dispersion_log_posterior_derivative_with_prior_and_weights(
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: CoxReidPreparation::default(),
             count_cache: None,
+            log_terms: None,
         },
         log_alpha,
     )
@@ -315,6 +317,7 @@ pub fn dispersion_posterior_curvature_weighted(
             weight_threshold: GeneWiseDispersionOptions::default().weight_threshold,
             prepared_cox: CoxReidPreparation::default(),
             count_cache: None,
+            log_terms: None,
         },
         log_alpha,
     )

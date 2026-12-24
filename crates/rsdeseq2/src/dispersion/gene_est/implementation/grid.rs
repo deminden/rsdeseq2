@@ -60,6 +60,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
             determinant: input.effective_determinant(),
         },
         count_cache: None,
+        log_terms: None,
     };
     let min_log = options.min_disp.ln_p();
     let max_log = max_disp.ln_p();
