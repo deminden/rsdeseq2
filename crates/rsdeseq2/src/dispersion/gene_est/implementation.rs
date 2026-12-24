@@ -32,6 +32,7 @@ mod root;
 mod converged_likelihood;
 mod count_cache;
 mod likelihood;
+mod portable_sums;
 pub use likelihood::*;
 
 // Cox-Reid adjustment and derivative helpers.

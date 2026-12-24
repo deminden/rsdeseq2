@@ -8,6 +8,7 @@ use crate::numeric::math::ProfileMath;
 use crate::numeric::special::ln_gamma;
 use crate::options::Precision;
 use crate::parallel::try_map_rows;
+use std::sync::OnceLock;
 
 /// Negative-binomial log PMF using DESeq2's `mu` and dispersion parameterization.
 ///
@@ -59,26 +60,32 @@ impl<'a> FixedDispersionLikelihood<'a> {
     ) -> Self {
         let size = dispersion.recip();
         let gamma_size = ln_gamma(size);
-        let gamma_one = ln_gamma(1.0);
         gamma_terms.clear();
-        gamma_terms.extend(counts.iter().copied().map(|count| {
-            let y = f64::from(count);
-            if precision == Precision::Converged {
-                return ln_gamma_diff(size, count) - ln_gamma(y + 1.0);
-            }
-            // Preserve both subtractions before the mean-dependent terms.
-            let gamma_y_size = if count == 0 {
-                gamma_size
-            } else {
-                ln_gamma(y + size)
-            };
-            let gamma_y_one = if count == 0 {
-                gamma_one
-            } else {
-                ln_gamma(y + 1.0)
-            };
-            gamma_y_size - gamma_size - gamma_y_one
-        }));
+        if precision == Precision::Converged {
+            gamma_terms.extend(
+                counts
+                    .iter()
+                    .map(|&count| ln_gamma_diff(size, count) - ln_factorial(count)),
+            );
+        } else {
+            // Low counts repeat within a gene; NaN marks one not seen yet.
+            let mut repeated = [f64::NAN; 64];
+            repeated[0] = gamma_size;
+            gamma_terms.extend(counts.iter().map(|&count| {
+                let calculate = || ln_gamma(f64::from(count) + size);
+                let gamma_y_size = match repeated.get_mut(count as usize) {
+                    Some(value) => {
+                        if value.is_nan() {
+                            *value = calculate();
+                        }
+                        *value
+                    }
+                    None => calculate(),
+                };
+                // Preserve both subtractions before the mean-dependent terms.
+                gamma_y_size - gamma_size - ln_factorial(count)
+            }));
+        }
         Self {
             counts,
             dispersion,
@@ -131,7 +138,6 @@ fn nbinom_log_likelihood_with_cached_gamma(
     validate_dispersion(dispersion, gene, None)?;
     let size = dispersion.recip();
     let gamma_size = cached_gamma.is_none().then(|| ln_gamma(size));
-    let gamma_one = cached_gamma.is_none().then(|| ln_gamma(1.0));
     let mut log_like = 0.0;
     for (idx, (count, mu)) in counts.iter().copied().zip(mu.iter().copied()).enumerate() {
         validate_mu(mu, gene, idx)?;
@@ -150,14 +156,9 @@ fn nbinom_log_likelihood_with_cached_gamma(
                 } else {
                     ln_gamma(y + size)
                 };
-                let gamma_y_one = if count == 0 {
-                    gamma_one.unwrap_or_else(|| ln_gamma(1.0))
-                } else {
-                    ln_gamma(y + 1.0)
-                };
                 gamma_y_size
                     - gamma_size
-                    - gamma_y_one
+                    - ln_factorial(count)
                     - size * log1p_mu_dispersion(mu, dispersion, mu_dispersion)
                     + count_log_term(y, mu_dispersion)
             }
@@ -322,6 +323,19 @@ fn likelihood_is_finite(mu: &[f64], dispersion: f64, weights: Option<&[f64]>) ->
         && weights.is_none_or(|weights| weights.iter().all(|w| (0.0..=1e100).contains(w)))
 }
 
+/// `ln_gamma(count + 1)`, from a table for counts below 4096.
+fn ln_factorial(count: u32) -> f64 {
+    // The profile of the elementary functions can change between analyses.
+    static TABLES: [OnceLock<Vec<f64>>; 2] = [const { OnceLock::new() }; 2];
+    let calculate = |count: u32| ln_gamma(f64::from(count) + 1.0);
+    let table = &TABLES[usize::from(crate::numeric_profile().uses_host_libm())];
+    table
+        .get_or_init(|| (0..4096).map(calculate).collect())
+        .get(count as usize)
+        .copied()
+        .unwrap_or_else(|| calculate(count))
+}
+
 fn nbinom_log_pmf_unchecked(count: u32, mu: f64, dispersion: f64) -> f64 {
     let y = f64::from(count);
     let size = dispersion.recip();
@@ -424,6 +438,36 @@ fn negative_twice_log_likelihood_from_log_like(log_like: f64) -> Result<f64, Des
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tabulated_factorials_equal_their_gamma_function() {
+        for count in [0, 1, 2, 63, 4095, 4096, 1_000_000, u32::MAX] {
+            let expected = ln_gamma(f64::from(count) + 1.0);
+            assert_eq!(ln_factorial(count).to_bits(), expected.to_bits());
+        }
+    }
+
+    #[test]
+    fn cached_gamma_terms_give_the_same_likelihood() {
+        let counts = [0, 3, 63, 64, 3, 5000, 0, 63];
+        let mu = [0.5, 2.0, 60.0, 70.0, 1.0, 4000.0, 9.0, 1e3];
+        for dispersion in [1e-8, 0.2, 7.0] {
+            let mut terms = Vec::new();
+            let cached = FixedDispersionLikelihood::new(
+                &counts,
+                dispersion,
+                0,
+                &mut terms,
+                Precision::Compatible,
+            );
+            assert_eq!(
+                cached.log_likelihood(&mu, None).unwrap().to_bits(),
+                nbinom_log_likelihood(&counts, &mu, dispersion)
+                    .unwrap()
+                    .to_bits()
+            );
+        }
+    }
 
     #[test]
     fn unchecked_rows_have_finite_likelihoods() {

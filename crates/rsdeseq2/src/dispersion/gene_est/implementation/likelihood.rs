@@ -49,8 +49,9 @@ impl LogTerms {
     fn evaluate(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
         self.alpha = Some(alpha);
         self.values.clear();
+        // Only the portable profile keeps these terms.
         self.values
-            .extend(mu.iter().map(|mu| (mu * alpha).ln_1p_p()));
+            .extend(mu.iter().map(|mu| libm::log1p(mu * alpha)));
         &self.values
     }
 
@@ -94,10 +95,16 @@ pub(super) fn likelihood_kernel(
     let mut log_terms = log_terms
         .filter(|_| numeric_profile() == NumericProfile::Portable)
         .map(RefCell::borrow_mut);
-    let logs = log_terms.as_mut().map(|terms| terms.evaluate(mu, alpha));
-    match compatible_likelihood_sum::<false>(counts, mu, logs, weights, alpha, inv_alpha) {
+    if let Some(terms) = &mut log_terms
+        && let Some(value) =
+            portable_sums::likelihood_sum(counts, mu, terms.evaluate(mu, alpha), weights, inv_alpha)
+        && value.is_finite()
+    {
+        return Ok(value);
+    }
+    match compatible_likelihood_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
         Ok(value) if value.is_finite() => Ok(value),
-        _ => compatible_likelihood_sum::<true>(counts, mu, None, weights, alpha, inv_alpha),
+        _ => compatible_likelihood_sum::<true>(counts, mu, weights, alpha, inv_alpha),
     }
 }
 
@@ -137,7 +144,6 @@ impl SmallCountTerms {
 fn compatible_likelihood_sum<const CHECKED: bool>(
     counts: &[u32],
     mu: &[f64],
-    logs: Option<&[f64]>,
     weights: Option<&[f64]>,
     alpha: f64,
     inv_alpha: f64,
@@ -159,9 +165,7 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
         let mu_alpha = mu * alpha;
         let mu_plus_inv_alpha = checked::try_add(mu, inv_alpha)
             .nonfinite_at("dispersion objective mean plus inverse alpha", Some(sample))?;
-        let log_mean_factor = if let Some(logs) = logs {
-            logs[sample]
-        } else if portable {
+        let log_mean_factor = if portable {
             mu_alpha.ln_1p_p()
         } else {
             (1.0 + mu_alpha).ln_p()
@@ -209,7 +213,7 @@ fn compatible_likelihood_sum<const CHECKED: bool>(
 // For shape r and count y, subtract y*log(r) from the log-gamma
 // difference before rounding. In the Stirling expansion, combine the
 // linear term -y with r*log1p(y/r) using log1p(y/r) - y/r.
-fn centered_dispersion_gamma(y: f64, shape: f64, correction: f64) -> f64 {
+pub(super) fn centered_dispersion_gamma(y: f64, shape: f64, correction: f64) -> f64 {
     let relative_y = y / shape;
     let log_relative = relative_y.ln_1p_p();
     (y - 0.5) * log_relative
@@ -417,12 +421,18 @@ pub(super) fn score_kernel(
     }
     let inv_alpha = alpha.recip();
     let log_terms = log_terms.map(RefCell::borrow);
-    let logs = log_terms.as_ref().and_then(|terms| terms.at(alpha));
-    let derivative_alpha =
-        match compatible_score_sum::<false>(counts, mu, logs, weights, alpha, inv_alpha) {
+    let stored = log_terms
+        .as_ref()
+        .and_then(|terms| terms.at(alpha))
+        .and_then(|logs| portable_sums::score_sum(counts, mu, logs, weights, alpha, inv_alpha))
+        .filter(|value| value.is_finite());
+    let derivative_alpha = match stored {
+        Some(value) => value,
+        None => match compatible_score_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
             Ok(value) if value.is_finite() => value,
-            _ => compatible_score_sum::<true>(counts, mu, None, weights, alpha, inv_alpha)?,
-        };
+            _ => compatible_score_sum::<true>(counts, mu, weights, alpha, inv_alpha)?,
+        },
+    };
     checked_log_alpha_first_derivative(
         inv_alpha,
         derivative_alpha,
@@ -433,7 +443,6 @@ pub(super) fn score_kernel(
 fn compatible_score_sum<const CHECKED: bool>(
     counts: &[u32],
     mu: &[f64],
-    logs: Option<&[f64]>,
     weights: Option<&[f64]>,
     alpha: f64,
     inv_alpha: f64,
@@ -445,19 +454,10 @@ fn compatible_score_sum<const CHECKED: bool>(
         validate_positive_mu(mu, sample)?;
         let observation_weight = weights.map(|values| values[sample]).unwrap_or(1.0);
         let y = f64::from(count);
-        let product = mu * alpha;
-        let (log1p, ratio, alpha_over_one_plus) = match logs {
-            Some(logs) if product.is_finite() => {
-                let inverse = (1.0 + product).recip();
-                (logs[sample], product * inverse, alpha * inverse)
-            }
-            _ => {
-                let terms = mu_alpha_terms(mu, alpha, sample, "dispersion objective derivative")?;
-                (terms.log1p, terms.ratio, terms.alpha_over_one_plus)
-            }
-        };
+        let mu_alpha = mu_alpha_terms(mu, alpha, sample, "dispersion objective derivative")?;
         let digamma_y = digamma.get(count, || dispersion_digamma(y + inv_alpha));
-        let term = digamma_inv_alpha + log1p - ratio - digamma_y + y * alpha_over_one_plus;
+        let term = digamma_inv_alpha + mu_alpha.log1p - mu_alpha.ratio - digamma_y
+            + y * mu_alpha.alpha_over_one_plus;
         if CHECKED {
             if !term.is_finite() {
                 return Err(DeseqError::NonFiniteValue {
@@ -652,14 +652,13 @@ mod tests {
                         expected += evaluate(
                             &counts[sample..=sample],
                             &means[sample..=sample],
-                            None,
                             weight.map(|w| &w[sample..=sample]),
                             alpha,
                             shape,
                         )
                         .unwrap();
                     }
-                    let actual = evaluate(&counts, &means, None, weight, alpha, shape).unwrap();
+                    let actual = evaluate(&counts, &means, weight, alpha, shape).unwrap();
                     assert_eq!(actual.to_bits(), expected.to_bits());
                 }
             }
@@ -667,28 +666,46 @@ mod tests {
     }
 
     #[test]
-    fn the_score_reuses_the_logarithms_of_the_objective() {
-        let counts = [0, 3, 40, 7];
-        let means = [0.5, 2.0, 55.0, 1e9];
+    fn portable_sums_equal_the_checked_sums() {
+        let counts: Vec<u32> = (0..70).map(|i| [0, 3, 40, 7, 31, 32, 900][i % 7]).collect();
+        let means: Vec<f64> = (0..70).map(|i| 0.01 * 1.3_f64.powi(i)).collect();
+        let weights: Vec<f64> = (0..70).map(|i| f64::from(i % 4) * 0.4).collect();
         let terms = RefCell::new(LogTerms::default());
-        for log_alpha in [-18.0, -1.0, 2.0] {
-            let value = likelihood_kernel(&counts, &means, log_alpha, None, Some(&terms)).unwrap();
-            assert_eq!(
-                value.to_bits(),
-                dispersion_nb_log_likelihood_kernel(&counts, &means, log_alpha)
-                    .unwrap()
-                    .to_bits()
-            );
-            // Also where the stored logarithms belong to another dispersion.
-            for at in [log_alpha, log_alpha + 0.5] {
-                let score = score_kernel(&counts, &means, at, None, Some(&terms)).unwrap();
+        for log_alpha in [-18.0, -2.4, -2.3, -1.0, 2.0, 9.0] {
+            for weights in [None, Some(weights.as_slice())] {
+                let value =
+                    likelihood_kernel(&counts, &means, log_alpha, weights, Some(&terms)).unwrap();
                 let expected =
-                    dispersion_nb_log_likelihood_kernel_derivative(&counts, &means, at).unwrap();
-                assert_eq!(score.to_bits(), expected.to_bits());
+                    likelihood_kernel(&counts, &means, log_alpha, weights, None).unwrap();
+                assert_eq!(value.to_bits(), expected.to_bits());
+                // Also where the stored logarithms belong to another dispersion.
+                for at in [log_alpha, log_alpha + 0.5] {
+                    let score = score_kernel(&counts, &means, at, weights, Some(&terms)).unwrap();
+                    let expected = score_kernel(&counts, &means, at, weights, None).unwrap();
+                    assert_eq!(score.to_bits(), expected.to_bits());
+                }
             }
         }
         terms.borrow_mut().clear();
-        assert!(terms.borrow().at(2.0_f64.exp_p()).is_none());
+        assert!(terms.borrow().at(9.0_f64.exp_p()).is_none());
+    }
+
+    #[test]
+    fn portable_sums_leave_errors_to_the_checked_sums() {
+        let counts = [2, 0, 5];
+        let terms = RefCell::new(LogTerms::default());
+        for means in [[1.0, 0.0, 2.0], [1.0, f64::NAN, 2.0], [1.0, f64::MAX, 2.0]] {
+            for log_alpha in [-1.0, -700.0] {
+                let results = [Some(&terms), None].map(|terms| {
+                    [likelihood_kernel, score_kernel].map(|kernel| {
+                        kernel(&counts, &means, log_alpha, None, terms)
+                            .map(f64::to_bits)
+                            .map_err(|error| error.to_string())
+                    })
+                });
+                assert_eq!(results[0], results[1]);
+            }
+        }
     }
 
     #[test]
