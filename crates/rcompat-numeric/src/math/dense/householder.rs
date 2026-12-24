@@ -34,13 +34,9 @@ pub fn make_reflector(column: &mut [f64]) -> f64 {
     if length_squared == 0.0 {
         return signed_norm;
     }
-    let length = length_squared.sqrt();
-    for value in column.iter_mut() {
-        *value /= length;
-    }
     // Normalize once more by the computed length, removing most of the
-    // rounding of the scaling above.
-    let length = super::dot(column, column).sqrt();
+    // rounding of the first scaling.
+    let length = super::divide_and_square(column, length_squared.sqrt()).sqrt();
     for value in column.iter_mut() {
         *value /= length;
     }

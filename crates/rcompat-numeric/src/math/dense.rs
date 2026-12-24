@@ -449,10 +449,31 @@ pub fn dot(x: &[f64], y: &[f64]) -> f64 {
             lanes[lane] += a[lane] * b[lane];
         }
     }
-    let s = lanes;
-    let mut sum = (s[0] + s[4]) + (s[1] + s[5]) + (s[2] + s[6]) + (s[3] + s[7]);
+    let mut sum = combine_lanes(lanes);
     for (&a, &b) in x_rest.iter().zip(y_rest) {
         sum += a * b;
+    }
+    sum
+}
+
+fn combine_lanes(s: [f64; DOT_LANES]) -> f64 {
+    (s[0] + s[4]) + (s[1] + s[5]) + (s[2] + s[6]) + (s[3] + s[7])
+}
+
+/// Divide `x` by `divisor` and return `dot(x, x)` of the result.
+fn divide_and_square(x: &mut [f64], divisor: f64) -> f64 {
+    let (blocks, rest) = x.as_chunks_mut::<DOT_LANES>();
+    let mut lanes = [0.0_f64; DOT_LANES];
+    for block in blocks {
+        for lane in 0..DOT_LANES {
+            block[lane] /= divisor;
+            lanes[lane] += block[lane] * block[lane];
+        }
+    }
+    let mut sum = combine_lanes(lanes);
+    for value in rest {
+        *value /= divisor;
+        sum += *value * *value;
     }
     sum
 }
@@ -564,6 +585,17 @@ mod tests {
             dot(&x[..3], &y[..5]),
             x[0] * y[0] + x[1] * y[1] + x[2] * y[2]
         );
+    }
+
+    #[test]
+    fn dividing_returns_the_dot_product_of_the_quotients() {
+        for n in [0, 1, 7, 8, 19, 64] {
+            let mut x: Vec<f64> = (0..n).map(|i| 0.3 - f64::from(i) * 0.17).collect();
+            let expected: Vec<f64> = x.iter().map(|value| value / 1.7).collect();
+            let square = divide_and_square(&mut x, 1.7);
+            assert_eq!(x, expected);
+            assert_eq!(square.to_bits(), dot(&expected, &expected).to_bits());
+        }
     }
 
     #[test]

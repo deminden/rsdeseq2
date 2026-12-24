@@ -137,12 +137,21 @@ fn fill_augmented_qr_system(
         sqrt_weights,
         ..
     } = scratch;
-    for (row, sqrt_weight) in sqrt_weights.iter_mut().enumerate() {
-        *sqrt_weight = w[row].sqrt();
-        if !sqrt_weight.is_finite() {
-            return None;
-        }
-        augmented_response[row] = checked::mul(z[row], *sqrt_weight)?;
+    let mut finite = true;
+    for (sqrt_weight, weight) in sqrt_weights.iter_mut().zip(w) {
+        *sqrt_weight = weight.sqrt();
+        finite &= sqrt_weight.abs() <= f64::MAX;
+    }
+    for ((target, response), sqrt_weight) in augmented_response[..n]
+        .iter_mut()
+        .zip(z)
+        .zip(&*sqrt_weights)
+    {
+        *target = response * sqrt_weight;
+        finite &= target.abs() <= f64::MAX;
+    }
+    if !finite {
+        return None;
     }
 
     for col in 0..x.ncols() {
@@ -151,7 +160,11 @@ fn fill_augmented_qr_system(
         for ((target, design_value), sqrt_weight) in
             column[..n].iter_mut().zip(original).zip(&*sqrt_weights)
         {
-            *target = checked::mul(*design_value, *sqrt_weight)?;
+            *target = design_value * sqrt_weight;
+            finite &= target.abs() <= f64::MAX;
+        }
+        if !finite {
+            return None;
         }
         let sqrt_ridge = ridge_lambda[col].sqrt();
         if !sqrt_ridge.is_finite() {

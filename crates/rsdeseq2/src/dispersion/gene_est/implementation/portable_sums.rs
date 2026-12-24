@@ -37,11 +37,6 @@ impl LowCounts {
     }
 }
 
-fn usable(mu: &[f64], largest: f64) -> bool {
-    mu.iter()
-        .fold(true, |usable, &mu| usable & (mu > 0.0) & (mu <= largest))
-}
-
 /// Multiply the terms by their weights and add them in sample order.
 #[inline]
 fn add_terms(total: &mut f64, terms: &[f64], weights: Option<&[f64]>, start: usize) {
@@ -67,7 +62,7 @@ pub(super) fn likelihood_sum(
     weights: Option<&[f64]>,
     inv_alpha: f64,
 ) -> Option<f64> {
-    if !usable(mu, f64::MAX - inv_alpha) {
+    if !means_within(mu, f64::MAX - inv_alpha) {
         return None;
     }
     let mut total = 0.0;
@@ -116,7 +111,7 @@ pub(super) fn score_sum(
     alpha: f64,
     inv_alpha: f64,
 ) -> Option<f64> {
-    if alpha < 1e-100 || !usable(mu, f64::MAX / alpha.max(1.0)) {
+    if alpha < 1e-100 || !means_within(mu, f64::MAX / alpha.max(1.0)) {
         return None;
     }
     let shape_term = dispersion_digamma(inv_alpha);

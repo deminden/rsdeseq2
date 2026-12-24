@@ -77,23 +77,16 @@ fn fill_columns<const P: usize, const E: usize, const DERIVATIVE: bool>(
     true
 }
 
-/// The weights of `cox_reid_weight_terms_for_order`, and whether every mean is
-/// positive and finite.
+/// The weights of `cox_reid_weight_terms_for_order`. Returns `false` when a
+/// mean is not positive or its product with `alpha` is not finite.
 fn working_weights(mu: &[f64], alpha: f64, weights: &mut Vec<f64>) -> bool {
     let shape = alpha.recip();
-    let mut valid = true;
     weights.clear();
     weights.extend(mu.iter().map(|&mu| {
-        valid &= mu.is_finite() & (mu > 0.0);
         let product = mu * alpha;
-        let ratio = if product.is_finite() {
-            product * (1.0 + product).recip()
-        } else {
-            1.0
-        };
-        ratio * shape
+        product * (1.0 + product).recip() * shape
     }));
-    valid
+    means_within(mu, f64::MAX / alpha.max(1.0))
 }
 
 fn crossproduct<const P: usize, const E: usize>(

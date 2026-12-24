@@ -174,6 +174,12 @@ pub(super) fn validate_dispersion_prior(prior: Option<DispersionPrior>) -> Resul
 }
 
 #[inline(always)]
+/// Whether every mean is positive and at most `largest`.
+pub(super) fn means_within(mu: &[f64], largest: f64) -> bool {
+    mu.iter()
+        .fold(true, |within, &mu| within & (mu > 0.0) & (mu <= largest))
+}
+
 pub(super) fn validate_positive_mu(mu: f64, sample: usize) -> Result<(), DeseqError> {
     if !mu.is_finite() || mu <= 0.0 {
         return Err(DeseqError::NonFiniteValue {

@@ -36,11 +36,14 @@ pub(super) fn working_weights_into(
             output.push(weighted);
         }
     } else {
-        for &mean in mu {
-            let weight = working_weight(mean, dispersion);
-            valid &= (mean > 0.0) & mean.is_finite() & weight.is_finite();
-            output.push(weight);
-        }
+        output.extend(mu.iter().map(|&mean| working_weight(mean, dispersion)));
+        // Comparisons with the largest number vectorise; `is_finite` does not.
+        valid = mu
+            .iter()
+            .zip(&*output)
+            .fold(true, |valid, (&mean, &weight)| {
+                valid & (mean > 0.0) & (mean <= f64::MAX) & (weight.abs() <= f64::MAX)
+            });
     }
 
     if !valid {
@@ -109,10 +112,10 @@ pub(super) fn working_response_into(
             .fold(true, |valid, ((&mean, &factor), &value)| {
                 valid
                     & (mean > 0.0)
-                    & mean.is_finite()
+                    & (mean <= f64::MAX)
                     & (factor > 0.0)
-                    & factor.is_finite()
-                    & value.is_finite()
+                    & (factor <= f64::MAX)
+                    & (value.abs() <= f64::MAX)
             });
     if !valid {
         output.clear();

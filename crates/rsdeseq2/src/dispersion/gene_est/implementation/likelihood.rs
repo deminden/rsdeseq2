@@ -38,6 +38,8 @@ pub fn dispersion_nb_log_likelihood_kernel_weighted(
 pub(super) struct LogTerms {
     alpha: Option<f64>,
     values: Vec<f64>,
+    /// For slopes between the points of the search.
+    between: Vec<f64>,
 }
 
 impl LogTerms {
@@ -48,16 +50,23 @@ impl LogTerms {
 
     fn evaluate(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
         self.alpha = Some(alpha);
-        self.values.clear();
-        // Only the portable profile keeps these terms.
-        self.values
-            .extend(mu.iter().map(|mu| libm::log1p(mu * alpha)));
+        fill_logs(&mut self.values, mu, alpha);
         &self.values
     }
 
-    fn at(&self, alpha: f64) -> Option<&[f64]> {
-        (self.alpha == Some(alpha)).then_some(self.values.as_slice())
+    fn for_score(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
+        if self.alpha == Some(alpha) {
+            return &self.values;
+        }
+        fill_logs(&mut self.between, mu, alpha);
+        &self.between
     }
+}
+
+/// Only the portable profile keeps these terms.
+fn fill_logs(logs: &mut Vec<f64>, mu: &[f64], alpha: f64) {
+    logs.clear();
+    logs.extend(mu.iter().map(|mu| libm::log1p(mu * alpha)));
 }
 
 /// The likelihood kernel, which leaves its logarithms in `log_terms`.
@@ -420,13 +429,15 @@ pub(super) fn score_kernel(
         ));
     }
     let inv_alpha = alpha.recip();
-    let log_terms = log_terms.map(RefCell::borrow);
-    let stored = log_terms
-        .as_ref()
-        .and_then(|terms| terms.at(alpha))
-        .and_then(|logs| portable_sums::score_sum(counts, mu, logs, weights, alpha, inv_alpha))
+    let portable = log_terms
+        .filter(|_| numeric_profile() == NumericProfile::Portable)
+        .and_then(|terms| {
+            let mut terms = terms.borrow_mut();
+            let logs = terms.for_score(mu, alpha);
+            portable_sums::score_sum(counts, mu, logs, weights, alpha, inv_alpha)
+        })
         .filter(|value| value.is_finite());
-    let derivative_alpha = match stored {
+    let derivative_alpha = match portable {
         Some(value) => value,
         None => match compatible_score_sum::<false>(counts, mu, weights, alpha, inv_alpha) {
             Ok(value) if value.is_finite() => value,
@@ -686,8 +697,12 @@ mod tests {
                 }
             }
         }
+        // Another gene must not see the logarithms of the last one.
         terms.borrow_mut().clear();
-        assert!(terms.borrow().at(9.0_f64.exp_p()).is_none());
+        let means: Vec<f64> = counts.iter().map(|&y| f64::from(y) + 1.0).collect();
+        let score = score_kernel(&counts, &means, 9.0, None, Some(&terms));
+        let expected = score_kernel(&counts, &means, 9.0, None, None);
+        assert_eq!(score.unwrap().to_bits(), expected.unwrap().to_bits());
     }
 
     #[test]
