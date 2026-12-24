@@ -51,7 +51,9 @@ jobs:
       - name: Portable fixed-dispersion fold-change precision
         env:
           RSDESEQ2_NUMERIC_PROFILE: portable
-        run: cargo test --locked -p rsdeseq2 --test integration compact_gtex_wald_matches_all_six_deseq2_fields
+        run: |
+          cargo test --locked -p rsdeseq2 --test integration compact_gtex_wald_matches_all_six_deseq2_fields
+          cargo test --locked -p rsdeseq2 --lib dispersion
       - name: Portable special-function accuracy
         env:
           RSDESEQ2_NUMERIC_PROFILE: portable

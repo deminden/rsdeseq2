@@ -1,3 +1,7 @@
+# rsdeseq2 (unreleased)
+
+* `DESeq()` is faster with every design. Results are bit-identical.
+
 # rsdeseq2 0.11.0
 
 * `DESeq()` warns when statistics can be wrong, with the classes
