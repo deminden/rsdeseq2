@@ -201,6 +201,14 @@ pub fn try_alloc_matrix<T>(rows: usize, columns: usize, context: &str) -> Result
 impl RowMajorMatrix<f64> {
     /// Validate that all matrix values are finite.
     pub fn validate_finite(&self, context: &str) -> Result<(), Error> {
+        // Comparisons with the largest number use vector instructions.
+        if self
+            .values
+            .iter()
+            .fold(true, |finite, value| finite & (value.abs() <= f64::MAX))
+        {
+            return Ok(());
+        }
         for (idx, value) in self.values.iter().copied().enumerate() {
             if !value.is_finite() {
                 return Err(Error::NonFiniteValue {

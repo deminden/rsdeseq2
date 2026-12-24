@@ -740,10 +740,12 @@ fn r_trimmed_mean(values: &mut [f64], trim: f64) -> f64 {
     if trim_count >= end {
         return f64::NAN;
     }
-    checked::try_sum(values[trim_count..end].iter().copied())
-        .nonfinite("replacement trimmed mean")
-        .map(|sum| sum / (end - trim_count) as f64)
-        .unwrap_or(f64::NAN)
+    let sum: f64 = values[trim_count..end].iter().sum();
+    if sum.is_finite() {
+        sum / (end - trim_count) as f64
+    } else {
+        f64::NAN
+    }
 }
 
 fn replacement_count_from_scaled_mean(value: f64) -> Result<u32, DeseqError> {

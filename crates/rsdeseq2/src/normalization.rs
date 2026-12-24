@@ -626,6 +626,9 @@ fn weighted_base_value(
 }
 
 fn checked_sample_variance(values: &[f64], mean: f64) -> checked::Checked {
+    if let Some(variance) = plain_sample_variance(values, mean) {
+        return Ok(variance);
+    }
     let mut scale = 0.0_f64;
     for value in values.iter().copied() {
         let centered = checked::try_sub(value, mean)?;
@@ -644,6 +647,25 @@ fn checked_sample_variance(values: &[f64], mean: f64) -> checked::Checked {
     let normalized_variance = checked::try_div(normalized_sum_squares, denominator)?;
     let scaled_deviation = checked::try_mul(normalized_variance.sqrt(), scale)?;
     checked::try_mul(scaled_deviation, scaled_deviation)
+}
+
+/// The same operations without looking for the first failure. `None` leaves a
+/// result that is not finite, or equal values, to the checked operations.
+fn plain_sample_variance(values: &[f64], mean: f64) -> Option<f64> {
+    let scale = values.iter().fold(0.0_f64, |scale, value| {
+        let size = (value - mean).abs();
+        if size > scale { size } else { scale }
+    });
+    if scale == 0.0 {
+        return None;
+    }
+    let sum = checked::sum_of(values, |value| {
+        let centered = (value - mean) / scale;
+        centered * centered
+    });
+    let deviation = (sum / (values.len() as f64 - 1.0)).sqrt() * scale;
+    let variance = deviation * deviation;
+    variance.is_finite().then_some(variance)
 }
 
 fn checked_compensated_sum(values: impl IntoIterator<Item = f64>) -> checked::Checked {

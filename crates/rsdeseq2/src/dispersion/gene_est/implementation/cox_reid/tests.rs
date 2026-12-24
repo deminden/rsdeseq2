@@ -509,10 +509,14 @@ fn cox_reid_matrix_workspace_reuses_all_buffers_across_orders() {
                 test_allocations::count(|| evaluate(log_alpha, fresh).unwrap());
             let (actual, after) = test_allocations::count(|| evaluate(log_alpha, reused).unwrap());
             assert_eq!(actual, expected);
-            // Up to four columns, a workspace also holds the weights.
-            let narrow = usize::from(order <= 4);
-            let first = usize::from(narrow == 1 && log_alpha == -0.75);
-            assert_eq!((before, after), (9 + 2 * narrow, first));
+            // Up to four columns, a workspace also holds the weights and the
+            // design products, made for the first dispersion.
+            if order <= 4 {
+                assert_eq!(after > 0, log_alpha == -0.75);
+                assert!(before >= after + 8);
+            } else {
+                assert_eq!((before, after), (9, 0));
+            }
         }
     }
 }

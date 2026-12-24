@@ -142,12 +142,51 @@ pub fn try_scaled_sum(values: &[f64]) -> Checked {
 ///
 /// All-zero and empty inputs return `0.0`.
 pub fn try_mean(values: &[f64]) -> Checked {
+    if let Some(mean) = plain_mean(values) {
+        return Ok(mean);
+    }
     let scale = max_abs(values)?;
     if scale == 0.0 {
         return Ok(0.0);
     }
     let normalized = try_sum(values.iter().map(|value| value / scale))?;
     finite(normalized / values.len() as f64 * scale)
+}
+
+/// The operations of [`try_mean`] without looking for the first failure.
+///
+/// A value that is not finite makes the mean not finite, and `None` leaves
+/// it, like a row of zeros, to the checked operations.
+fn plain_mean(values: &[f64]) -> Option<f64> {
+    let scale = values.iter().fold(0.0_f64, |scale, value| {
+        let size = value.abs();
+        if size > scale { size } else { scale }
+    });
+    if scale == 0.0 {
+        return None;
+    }
+    let sum = sum_of(values, |value| value / scale);
+    let mean = sum / values.len() as f64 * scale;
+    mean.is_finite().then_some(mean)
+}
+
+/// Transform the values and add the results in their order.
+///
+/// The results of a block come first, because only they can use vector
+/// instructions.
+#[inline(always)]
+pub fn sum_of(values: &[f64], transform: impl Fn(f64) -> f64) -> f64 {
+    let (blocks, rest) = values.as_chunks::<8>();
+    let mut sum = 0.0;
+    for block in blocks {
+        for term in block.map(&transform) {
+            sum += term;
+        }
+    }
+    for &value in rest {
+        sum += transform(value);
+    }
+    sum
 }
 
 /// `left + right`, finite.

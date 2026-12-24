@@ -68,25 +68,35 @@ pub fn replace_outlier_counts(
                 };
                 let counts_row = counts.row_values(gene);
                 let cooks_row = cooks.row(gene)?;
-                let mut has_outlier = false;
-                let mut has_missing = false;
-                for sample in 0..samples {
-                    let scaled_mean = checked::try_mul(trim_mean, scales[sample])
-                        .nonfinite_at("replacement scaled mean", Some(gene * samples + sample))?;
-                    candidate[sample] = replacement_count_from_scaled_mean(scaled_mean)?;
-
-                    let cook = cooks_row[sample];
-                    let finite = cook.is_finite();
-                    outlier[sample] = finite && cook > options.cooks_cutoff;
-                    has_outlier |= outlier[sample];
-                    has_missing |= !finite;
-                    if outlier[sample]
-                        && replaceable_samples[sample]
-                        && counts_row[sample] != candidate[sample]
-                    {
-                        *changed = true;
+                let mut valid = true;
+                for (candidate, scale) in candidate.iter_mut().zip(scales) {
+                    let scaled_mean = trim_mean * scale;
+                    valid &= (scaled_mean >= 0.0) & (scaled_mean <= f64::from(u32::MAX));
+                    *candidate = scaled_mean as u32;
+                }
+                if !valid {
+                    for (sample, &scale) in scales.iter().enumerate() {
+                        let scaled_mean = checked::try_mul(trim_mean, scale).nonfinite_at(
+                            "replacement scaled mean",
+                            Some(gene * samples + sample),
+                        )?;
+                        replacement_count_from_scaled_mean(scaled_mean)?;
                     }
                 }
+                let mut has_outlier = false;
+                let mut has_missing = false;
+                for (outlier, cook) in outlier.iter_mut().zip(cooks_row) {
+                    let finite = cook.abs() <= f64::MAX;
+                    *outlier = finite & (*cook > options.cooks_cutoff);
+                    has_outlier |= *outlier;
+                    has_missing |= !finite;
+                }
+                *changed = has_outlier
+                    && (0..samples).any(|sample| {
+                        outlier[sample]
+                            && replaceable_samples[sample]
+                            && counts_row[sample] != candidate[sample]
+                    });
                 *replace = if has_outlier {
                     Some(true)
                 } else if has_missing {
