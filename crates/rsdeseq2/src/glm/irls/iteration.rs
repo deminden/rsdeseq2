@@ -99,9 +99,9 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     let mut fitted_from = |beta: &[f64], min_mu: Option<f64>, mu: &mut Vec<f64>| {
         let shared = SharedMeans {
             rows: input.mean_rows,
-            predictors: Some(match input.shared_predictors {
-                Some(rows) => Predictors::Repeated(rows, &mut *predictors),
-                None => Predictors::Separate(&mut *predictors),
+            predictors: Some(match input.design_rows {
+                DesignRows::Repeated(rows) => Predictors::Repeated(rows, &mut *predictors),
+                DesignRows::Separate(columns) => Predictors::Separate(columns, &mut *predictors),
             }),
         };
         fitted_mu_into(input.x, beta, nf, min_mu, Some(log_nf), shared, mu)

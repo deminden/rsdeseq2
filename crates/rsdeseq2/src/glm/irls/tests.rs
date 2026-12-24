@@ -1443,7 +1443,7 @@ fn refits_do_not_depend_on_the_workers() {
 }
 
 #[test]
-fn predictors_in_blocks_equal_those_of_single_rows() {
+fn predictors_by_columns_equal_those_of_single_rows() {
     let values = [
         1.0, 0.0, -0.0, 1e-3, -7.25, 1e200, -3e-200, 0.1, 42.0, -1.0, 5e-324,
     ];
@@ -1460,7 +1460,7 @@ fn predictors_in_blocks_equal_those_of_single_rows() {
                 .map(|row| checked_row_dot_vector(&x, row, &beta).map(f64::to_bits))
                 .collect();
             let mut actual = Vec::new();
-            let finite = linear_predictors(&x, &beta, &mut actual);
+            let finite = SeparateColumns::new(&x).evaluate(&x, &beta, &mut actual);
             assert_eq!(finite, expected.iter().all(Result::is_ok));
             if finite {
                 for (actual, expected) in actual.iter().zip(expected) {

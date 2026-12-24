@@ -548,11 +548,12 @@ fn fill_xtwx(
         2 => fill_narrow_xtwx::<2>(x, w, xtwx),
         3 => fill_narrow_xtwx::<3>(x, w, xtwx),
         4 => fill_narrow_xtwx::<4>(x, w, xtwx),
-        _ => false,
+        _ => fill_wide_xtwx(x, w, xtwx, active),
     };
     if filled {
         return Some(());
     }
+    xtwx.fill(0.0);
     for (sample, &weight) in w.iter().enumerate().take(x.nrows()) {
         fill_active_design_columns(x, sample, active);
         for (left_pos, (row, row_value)) in active.iter().copied().enumerate() {
@@ -594,6 +595,38 @@ fn fill_narrow_xtwx<const P: usize>(x: &DenseMatrix, w: &[f64], xtwx: &mut Dense
         for right in left..P {
             xtwx[(left, right)] = sums[left][right];
             xtwx[(right, left)] = sums[left][right];
+        }
+    }
+    true
+}
+
+/// The crossproduct over the nonzero design values of every sample without a
+/// check per operation. Returns `false` if a sum is not finite.
+fn fill_wide_xtwx(
+    x: &DenseMatrix,
+    w: &[f64],
+    xtwx: &mut DenseMatrix,
+    active: &mut Vec<(usize, f64)>,
+) -> bool {
+    let p = x.ncols();
+    for (sample, &weight) in w.iter().enumerate().take(x.nrows()) {
+        fill_active_design_columns(x, sample, active);
+        for (position, &(row, row_value)) in active.iter().enumerate() {
+            let weighted = row_value * weight;
+            // The lower triangle, whose columns are contiguous.
+            let sums = xtwx.column_mut(row);
+            for &(col, col_value) in &active[position..] {
+                sums[col] += weighted * col_value;
+            }
+        }
+    }
+    for col in 0..p {
+        for row in col..p {
+            let sum = xtwx[(row, col)];
+            if !sum.is_finite() {
+                return false;
+            }
+            xtwx[(col, row)] = sum;
         }
     }
     true

@@ -48,10 +48,20 @@ pub fn make_reflector(column: &mut [f64]) -> f64 {
 /// [`super::dot`]), entry `i` becomes
 /// `sign * target[i] + (-f * sign) * axis[i]`.
 pub fn reflect_with_sign(axis: &[f64], target: &mut [f64], sign: f64) {
-    let factor = super::dot(axis, target) * 2.0;
-    let scaled = -factor * sign;
-    for (value, &a) in target.iter_mut().zip(axis) {
-        *value = sign * *value + scaled * a;
+    reflect_with_dot(axis, target, sign, super::dot(axis, target));
+}
+
+/// [`reflect_with_sign`] with the dot product of `axis` and `target`.
+fn reflect_with_dot(axis: &[f64], target: &mut [f64], sign: f64, dot: f64) {
+    let scaled = -(dot * 2.0) * sign;
+    let values = target.iter_mut().zip(axis);
+    // Multiplying by one or minus one changes no bits of the sum.
+    if sign == 1.0 {
+        values.for_each(|(value, &a)| *value += scaled * a);
+    } else if sign == -1.0 {
+        values.for_each(|(value, &a)| *value = scaled * a - *value);
+    } else {
+        values.for_each(|(value, &a)| *value = sign * *value + scaled * a);
     }
 }
 

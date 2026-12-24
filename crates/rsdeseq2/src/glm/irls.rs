@@ -578,7 +578,7 @@ fn fit_irls_rows<const SELECTED: bool>(
         }
         _ => None,
     };
-    let shared_predictors = SharedPredictors::new(design);
+    let design_rows = DesignRows::new(design, &x);
     let shared_log_offsets = match rows.input.offsets {
         Offsets::PerSample(factors) if rows.offset_scales.is_none() => {
             let mut values = try_alloc_matrix(samples, 1, "IRLS shared log offsets")?;
@@ -639,7 +639,7 @@ fn fit_irls_rows<const SELECTED: bool>(
                         gene,
                         shared_log_offsets: shared_log_offsets.as_deref(),
                         mean_rows: mean_rows.as_deref(),
-                        shared_predictors: shared_predictors.as_ref(),
+                        design_rows: &design_rows,
                         rows,
                         x: &x,
                         max_design,
@@ -804,8 +804,7 @@ struct IrlsRowInput<'a, const SELECTED: bool> {
     shared_log_offsets: Option<&'a [f64]>,
     /// First sample for each repeated design and size-factor pair.
     mean_rows: Option<&'a [usize]>,
-    /// Repeated design rows.
-    shared_predictors: Option<&'a SharedPredictors>,
+    design_rows: &'a DesignRows,
     rows: IrlsRows<'a, SELECTED>,
     x: &'a DenseMatrix,
     max_design: Option<f64>,
