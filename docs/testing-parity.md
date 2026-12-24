@@ -7,6 +7,17 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.12.0 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | 8,032 Compatible and 458 Converged fields identical to 0.11.0's |
+| Command line on eleven GTEx contrasts | Result tables at default settings, and result and diagnostic tables with masking, replacement and filtering off, equal to the reviewed hashes, which are also 0.11.0's |
+| Command line on GTEx thyroid (24,682 genes, 683 samples) and TCGA lung (26,074 genes, 998 samples) | Wald tables byte-identical to 0.11.0's |
+| Converged and `deseq2` precision, likelihood-ratio test, observation weights, raw and scaled covariates | Tables byte-identical to 0.11.0's; weights with one, four and eight workers |
+| Shared and blocked calculations | Equal to their scalar form bit for bit, including subnormal, infinite and NaN inputs. [Spec](provenance/specs/shared_fit_terms.md) |
+| R's collation orders | Every code point and expansion in the recorded orders, without `unicode-normalization` |
+
 ### 0.11.0 validation
 
 | Check | Result |

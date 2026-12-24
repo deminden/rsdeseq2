@@ -2,9 +2,9 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
-## Unreleased
+## 0.12.0
 
-- Faster at the same results. With one worker, the eleven GTEx muscle contrasts
+- Faster at the same results. With one worker, the eleven GTEx contrasts
   take 43% less time, large cohorts (683 and 998 samples) 46% less and
   `--precision converged` 58% less. With eight workers the contrasts take 39%
   less. Memory use is about the same. The fits now run in vector loops, reuse
@@ -14,6 +14,7 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
   longer depends on `unicode-normalization`. Its exact version requirement had
   kept rsdeseq2 from being built with crates that need a newer release. Sorting
   is unchanged for every character and collation.
+- `rcompat-numeric`, `rcompat-formula` and `rcompat-shrinkage` move to 0.4.1.
 
 ## 0.11.0
 

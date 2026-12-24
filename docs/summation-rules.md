@@ -17,21 +17,23 @@ NUMERIC task: it moves results and needs reference evidence.
 
 | Reduction | Order and arithmetic | Location |
 | --- | --- | --- |
-| Compatible dispersion likelihood, score and curvature | Sample order, with each weight multiplication rounded before adding to its sum | `dispersion/gene_est/implementation/likelihood.rs` |
+| Compatible dispersion likelihood, score and curvature | Sample order, with each weight multiplication rounded before adding to its sum | `dispersion/gene_est/implementation/likelihood.rs`, `portable_sums.rs` |
 | Converged dispersion likelihood, score and curvature | Sample order with separate compensation for the weighted terms. The absolute score scale is accumulated in the same order. | `dispersion/gene_est/implementation/converged_likelihood.rs` |
-| Integer-count gamma differences | Exact recurrence terms in increasing count order, summed with compensation before the asymptotic cutoff | `rcompat-numeric/src/numeric/gamma_difference.rs` |
+| Integer-count gamma differences | Exact recurrence terms in increasing count order, summed with compensation before the asymptotic cutoff. Counts of one evaluation share the running sum. | `rcompat-numeric/src/numeric/gamma_difference.rs` |
 | IRLS linear predictor | Coefficient order with separately rounded products. Accumulate in units of the largest product magnitude seen so far and rescale when that magnitude increases. | `glm/irls/means.rs` |
 | Bounded fallback linear predictor and stencil | The predictor uses fused multiply-add in coefficient order. The Portable stencil accumulates signed loss differences with compensation in sample order before adding the ridge difference. | `glm/irls/means.rs`, `glm/irls/objective.rs` |
 | Converged coefficient rounding correction | Accumulate in coefficient and sample order using two binary64 words to keep the residual needed for the correction. | `glm/irls/refine_coefficients.rs` |
 | GLM weighted crossproducts | Sample order for each pair of design columns | `glm/irls/linear_algebra.rs` |
-| Cox–Reid crossproducts | Add weighted upper-triangle products in sample order and mirror the lower triangle after the reductions. Weighted fits keep the order of the retained sample subset. | `dispersion/gene_est/implementation/cox_reid.rs` |
+| Cox–Reid crossproducts | Add weighted upper-triangle products in sample order and mirror the lower triangle after the reductions. Equal products of design columns share one sum. Weighted fits keep the order of the retained sample subset. | `dispersion/gene_est/implementation/cox_reid.rs`, `cox_reid/narrow.rs` |
 | Sparse fitted-mean covariance | Inner products over sample rows of the weighted design projections. Full groups of eight use eight interleaved lanes, combined as `(s0+s4) + (s1+s5) + (s2+s6) + (s3+s7)` before the sequential tail. | `glm/irls/converged_covariance.rs`, `rcompat-numeric/src/math/dense.rs` |
-| Dispersion trend | Selected genes stay in input order when accumulating the normal equations. | `dispersion/trend/parametric.rs` |
+| Dispersion trend | Selected genes stay in input order when accumulating the normal equations and the deviance. | `dispersion/trend/parametric.rs` |
 | BH adjustment | Stable ascending probability sort, then reverse cumulative minimum in the retained population. Log BH uses `log1p((population-rank)/rank)`. | `multiple_testing.rs` |
 
 Parallel gene-wise dispersion, MAP and GLM fits assign each gene to an
 indexed result row. The sample and coefficient reductions inside that row
-retain their order across worker counts.
+retain their order across worker counts. Loops that calculate terms in
+blocks still add them in this order.
+[Specification](provenance/specs/shared_fit_terms.md)
 
 ## Formula evaluation and shrinkage
 

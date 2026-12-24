@@ -1,5 +1,88 @@
 # Benchmark procedure
 
+## 0.12.0 comparison with DESeq2
+
+The rsdeseq2 0.12.0 command line, built with Cargo's release profile by Rust
+1.99.0, against DESeq2 1.54.2. The machine, inputs, software and matched
+runner are those of the [0.9.0 comparison](#090-comparison-with-deseq2)
+below: eleven GTEx contrasts, three pairs each, one process at a time, one
+fitting worker and one BLAS thread for both tools. Each pair was a job of its
+own; a job was discarded and repeated when other programs together used more
+than two and a half cores. Totals sum the per-contrast medians; peak memory is
+the largest per-process resident set.
+
+| Settings | rsdeseq2 time | DESeq2 time | DESeq2 / rsdeseq2 | rsdeseq2 peak memory | DESeq2 peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 17.8 s | 190.9 s | 10.7× | 225 MiB | 1,851 MiB |
+| Masking, replacement and filtering off | 17.1 s | 176.1 s | 10.3× | 198 MiB | 1,781 MiB |
+
+With four workers, rsdeseq2 took 5.5 s at default settings (peak 227 MiB)
+and 5.2 s with masking, replacement and filtering off (peak 202 MiB).
+DESeq2 was not run with more workers. All result tables equal 0.10.0's byte
+for byte.
+[Raw timings](data/benchmark_0.12.0_deseq2_1.54.2_timings.tsv)
+
+## 0.12.0: large cohorts
+
+The rsdeseq2 0.12.0 command line on the simulated cohorts, designs and settings
+of the [0.10.0 measurement](#0100-large-cohorts) below, in the same way: 20,000
+genes, three rounds, one process at a time. Times are medians and peak memory
+is the largest of the runs.
+
+Two groups (`~ group`):
+
+| Samples | rsdeseq2, 1 worker | rsdeseq2, 4 workers | DESeq2 | DESeq2 / 1 worker | DESeq2 / 4 workers | rsdeseq2 peak memory | DESeq2 peak memory |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.9 s | 0.3 s | 9.4 s | 10.8× | 34.8× | 112 MiB | 1,375 MiB |
+| 250 | 1.9 s | 0.6 s | 16.6 s | 8.6× | 28.7× | 242 MiB | 2,104 MiB |
+| 500 | 3.9 s | 1.2 s | 29.1 s | 7.5× | 24.9× | 458 MiB | 3,198 MiB |
+| 1,000 | 8.0 s | 2.4 s | 54.0 s | 6.8× | 22.6× | 899 MiB | 6,088 MiB |
+
+A continuous covariate, a batch and the group (`~ x + batch + group`):
+
+| Samples | rsdeseq2, 1 worker | rsdeseq2, 4 workers | DESeq2 | DESeq2 / 1 worker | DESeq2 / 4 workers | rsdeseq2 peak memory | DESeq2 peak memory |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 1.2 s | 0.3 s | 9.3 s | 8.0× | 27.4× | 107 MiB | 1,364 MiB |
+| 250 | 2.6 s | 0.8 s | 17.2 s | 6.7× | 22.7× | 225 MiB | 1,932 MiB |
+| 500 | 5.2 s | 1.5 s | 32.1 s | 6.1× | 20.8× | 419 MiB | 2,507 MiB |
+| 1,000 | 10.5 s | 3.2 s | 114.3 s | 10.9× | 35.4× | 820 MiB | 4,386 MiB |
+
+In all eight comparisons both tools had the same missing values and the same
+genes below adjusted p-values of 0.05 and 0.1, 12,460 in total at 0.05.
+[Raw timings](data/benchmark_cohort_0.12.0_deseq2_1.54.2_timings.tsv) ·
+[Agreement](data/benchmark_cohort_0.12.0_deseq2_1.54.2_agreement.tsv)
+
+## 0.12.0: the R package against DESeq2
+
+The rsdeseq2 0.12.0 R package against DESeq2 1.54.2 inside R 4.6.2, measured
+like the [0.9.2 comparison](#092-the-r-package-against-deseq2) below:
+`DESeq()` and `results()` on a `DESeqDataSet` of each GTEx contrast at default
+settings, three pairs, one fitting worker and one BLAS thread.
+
+| | rsdeseq2 | DESeq2 | DESeq2 / rsdeseq2 |
+| --- | ---: | ---: | ---: |
+| Total time | 30.7 s | 159.7 s | 5.2× |
+| Peak memory of the R process | 1,126 MiB | 1,792 MiB | 1.6× |
+
+In every pair both tools had the same missing values and the same genes below
+adjusted p-values of 0.05 and 0.1.
+[Raw timings](data/benchmark_r_0.12.0_deseq2_1.54.2_timings.tsv) ·
+[Script](../scripts/benchmarks/benchmark_gtex_r_package.py)
+
+## 0.12.0: both precision modes
+
+Converged against Compatible with the same build, one pair per contrast at each
+worker count, with masking, replacement and filtering off.
+
+| Workers | Compatible time | Converged time | Compatible peak memory | Converged peak memory |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 17.1 s | 147.3 s | 198 MiB | 202 MiB |
+| 4 | 5.4 s | 41.2 s | 201 MiB | 206 MiB |
+
+Converged took 8.6 times as long as Compatible with one worker and
+7.6 times with four.
+[Paired precision-mode timings](data/benchmark_0.12.0_precision_modes_timings.tsv)
+
 ## 0.10.0 comparison with DESeq2
 
 The rsdeseq2 0.10.0 command line, built with Cargo's release profile by Rust

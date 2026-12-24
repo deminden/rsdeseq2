@@ -22,9 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/'docs/data'
-TIMINGS = DATA/'benchmark_0.10.0_deseq2_1.54.2_timings.tsv'
-R_TIMINGS = DATA/'benchmark_r_0.9.2_deseq2_1.54.2_timings.tsv'
-COHORT = DATA/'benchmark_cohort_0.10.0_deseq2_1.54.2_timings.tsv'
+TIMINGS = DATA/'benchmark_0.12.0_deseq2_1.54.2_timings.tsv'
+R_TIMINGS = DATA/'benchmark_r_0.12.0_deseq2_1.54.2_timings.tsv'
+COHORT = DATA/'benchmark_cohort_0.12.0_deseq2_1.54.2_timings.tsv'
 AGREEMENT = DATA/'defaults_agreement_0.9.0_deseq2_1.54.2.tsv'
 PRECISION = DATA/'precision_1.54.0_compatible.tsv'
 ENVELOPE = DATA/'gtex_reorder_envelope_deseq2_1.54.2.tsv'
@@ -34,7 +34,7 @@ LOW_DF = ROOT/'crates/rsdeseq2/tests/data/low_df_prior_variance.tsv'
 
 # Numbers that are facts about the software or the data rather than results.
 FIXED = {
-    '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.10.0', '0.10.1', '0.11.0', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
+    '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.10.0', '0.10.1', '0.11.0', '0.12.0', '1.54.2', '1.54.0', '3.24', '1.96', '4.6', '2014',  # versions, publication year
     '0.05', '0.1', '0.01',  # cutoffs
     '7', '56,200', '3,745', '61', '50',  # replication minimum, panel sizes, replaced genes
     '1', '4',  # worker counts

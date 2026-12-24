@@ -75,7 +75,7 @@ numeric covariates, as with `scale()`, or use `precision = "converged"`.
 `precision = "compatible"` (the default) follows DESeq2's fitting and stopping
 rules. `precision = "converged"` solves the fitting equations to tighter
 tolerances; standard errors and significance calls can then differ from
-DESeq2's, and the fit takes about ten times as long. Use it for numerical
+DESeq2's, and the fit takes about eight times as long. Use it for numerical
 validation, not to reproduce a DESeq2 analysis.
 
 In designs with about 80 coefficients or more, such as 80 pairs, the default

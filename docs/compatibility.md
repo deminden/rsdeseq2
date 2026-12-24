@@ -91,10 +91,10 @@ unusual fits, including sparse genes. It solves the estimating equations
 to tighter tolerances. Multiprecision oracle tests check the numerical
 accuracy of those solutions.
 The two modes can give different standard errors and significance calls.
-In the eleven-contrast GTEx replay, Converged took about ten times as long
+In the eleven-contrast GTEx replay, Converged took about eight times as long
 as Compatible. [GLM precision report](reports/precision-glm-0.8.0.md)
 · [Significance comparisons](reports/precision-deseq2-1.54.0.md#converged-significance-checks)
-· [Paired timings](benchmarks.md#both-precision-modes)
+· [Paired timings](benchmarks.md#0120-both-precision-modes)
 
 ### Arithmetic and reference comparisons
 

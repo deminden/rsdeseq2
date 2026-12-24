@@ -2,7 +2,7 @@
 
 The Rust crate, CLI and R package use the same analysis pipeline and the
 same defaults, including Cook's outlier replacement and refitting.
-[0.11.0 release notes](releases/0.11.0.md)
+[0.12.0 release notes](releases/0.12.0.md)
 · [Supported workflows](native-supported-contract.md)
 · [Provenance ledger](provenance/ledger.md)
 
@@ -21,7 +21,7 @@ second dataset, where the two agree to 2e-6 apart from ashr shrinkage.
 
 Compatible is the default for routine analyses. Converged is an opt-in
 mode for numerical validation and investigating unusual fits; it takes
-about ten times as long. The matched-input reports from 0.8.0 cover
+about eight times as long. The matched-input reports from 0.8.0 cover
 dispersion, coefficients and trend fitting. [Dispersion](reports/precision-dispersion-0.8.0.md)
 · [Coefficients](reports/precision-glm-0.8.0.md)
 · [Trend](reports/precision-trend-0.8.0.md)

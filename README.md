@@ -10,11 +10,11 @@ with DESeq2's defaults and results, and is ready for use in differential
 expression studies. Use it from the command line, as a Rust library, or as an
 R package; the command line and library need neither R nor DESeq2.
 
-**At default settings the command line is 6.2× faster than DESeq2 with 8.3×
-less memory, and the R package is 4.2× faster, with the same significant
-genes.** With outlier handling and filtering off, the command line is 5.9×
-faster with 9.0× less memory. On 1,000 samples in two groups it is 3.9×
-faster with one worker and 13.2× faster with four.
+**At default settings the command line is 10.7× faster than DESeq2 with 8.2×
+less memory, and the R package is 5.2× faster, with the same significant
+genes.** With outlier handling and filtering off, the command line is 10.3×
+faster with 9.0× less memory. On 1,000 samples in two groups it is 6.8×
+faster with one worker and 22.6× faster with four.
 
 ## Speed and memory
 
@@ -24,24 +24,24 @@ another on an Apple M5, with one worker for each tool:
 | | rsdeseq2 | DESeq2 1.54.2 | Improvement |
 | --- | ---: | ---: | ---: |
 | **Command line, default settings** | | | |
-| Total time | 31.4 s | 194.2 s | **6.2× faster** |
-| Peak memory | 224 MiB | 1,852 MiB | **8.3× less** |
+| Total time | 17.8 s | 190.9 s | **10.7× faster** |
+| Peak memory | 225 MiB | 1,851 MiB | **8.2× less** |
 | **Command line; masking, replacement and filtering off** | | | |
-| Total time | 30.3 s | 178.5 s | **5.9× faster** |
+| Total time | 17.1 s | 176.1 s | **10.3× faster** |
 | Peak memory | 198 MiB | 1,781 MiB | **9.0× less** |
 | **R package, default settings** | | | |
-| `DESeq()` and `results()` | 38.8 s | 161.1 s | **4.2× faster** |
-| Peak memory of the R process | 1,116 MiB | 1,792 MiB | **1.6× less** |
+| `DESeq()` and `results()` | 30.7 s | 159.7 s | **5.2× faster** |
+| Peak memory of the R process | 1,126 MiB | 1,792 MiB | **1.6× less** |
 
 Command-line times cover the whole run, reading the counts included. The R
 rows time the two calls alone, and their memory includes R and the input.
 
 rsdeseq2 also runs in parallel, with identical results for any number of
-workers. With 4 workers the command line took 9.5 s at default settings and
-9.3 s with those steps off, with peak memory of 228 MiB and 201 MiB.
-[Benchmarks and how to reproduce them](docs/benchmarks.md#0100-comparison-with-deseq2)
-· Timing data: [command line](docs/data/benchmark_0.10.0_deseq2_1.54.2_timings.tsv),
-[R package](docs/data/benchmark_r_0.9.2_deseq2_1.54.2_timings.tsv)
+workers. With 4 workers the command line took 5.5 s at default settings and
+5.2 s with those steps off, with peak memory of 227 MiB and 202 MiB.
+[Benchmarks and how to reproduce them](docs/benchmarks.md#0120-comparison-with-deseq2)
+· Timing data: [command line](docs/data/benchmark_0.12.0_deseq2_1.54.2_timings.tsv),
+[R package](docs/data/benchmark_r_0.12.0_deseq2_1.54.2_timings.tsv)
 
 ### Large cohorts
 
@@ -50,13 +50,13 @@ simulated genes and two groups, at default settings:
 
 | Samples | rsdeseq2, 1 worker | rsdeseq2, 4 workers | DESeq2 | 1 worker | 4 workers |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 1.5 s | 0.4 s | 9.6 s | **6.6× faster** | **22.3× faster** |
-| 250 | 3.4 s | 1.0 s | 16.8 s | **4.9× faster** | **16.9× faster** |
-| 500 | 6.8 s | 1.9 s | 29.3 s | **4.3× faster** | **15.1× faster** |
-| 1,000 | 14.2 s | 4.2 s | 55.2 s | **3.9× faster** | **13.2× faster** |
+| 100 | 0.9 s | 0.3 s | 9.4 s | **10.8× faster** | **34.8× faster** |
+| 250 | 1.9 s | 0.6 s | 16.6 s | **8.6× faster** | **28.7× faster** |
+| 500 | 3.9 s | 1.2 s | 29.1 s | **7.5× faster** | **24.9× faster** |
+| 1,000 | 8.0 s | 2.4 s | 54.0 s | **6.8× faster** | **22.6× faster** |
 
-[Designs with covariates, memory and method](docs/benchmarks.md#0100-large-cohorts)
-· [Timing data](docs/data/benchmark_cohort_0.10.0_deseq2_1.54.2_timings.tsv)
+[Designs with covariates, memory and method](docs/benchmarks.md#0120-large-cohorts)
+· [Timing data](docs/data/benchmark_cohort_0.12.0_deseq2_1.54.2_timings.tsv)
 
 ### Agreement
 
@@ -112,7 +112,7 @@ Rtools on Windows). Install the source package attached to the release:
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.11.0/rsdeseq2_0.11.0.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.12.0/rsdeseq2_0.12.0.tar.gz",
   repos = NULL, type = "source"
 )
 ```
@@ -125,7 +125,7 @@ install.packages(
 ```sh
 cargo install --path crates/rsdeseq2 --locked   # command line
 scripts/release/build_r_source.sh .             # R source package
-R CMD INSTALL rsdeseq2_0.11.0.tar.gz
+R CMD INSTALL rsdeseq2_0.12.0.tar.gz
 ```
 
 ## Compare treated and control samples
@@ -319,7 +319,7 @@ variance, DESeq2's adjusted p-values match rsdeseq2's to 1.71e-6, with
 
 ## Documentation
 
-- [0.11.0 release notes](docs/releases/0.11.0.md)
+- [0.12.0 release notes](docs/releases/0.12.0.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

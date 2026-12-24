@@ -54,7 +54,7 @@ DESeq2 1.54.2.}
 \item{precision}{The default \code{"compatible"} follows DESeq2 1.54.2
 fitting and stopping rules. \code{"converged"} solves the fitting equations to
 tighter tolerances for numerical validation and unusual fits; it can give
-different standard errors and significance calls and takes about ten times as
+different standard errors and significance calls and takes about eight times as
 long. \code{"deseq2"} is \code{"compatible"} plus DESeq2's arithmetic where
 the Cox-Reid determinant leaves the double range, as in paired designs of about
 80 pairs or more. DESeq2's dispersions can be wrong there, so use it only to

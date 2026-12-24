@@ -110,42 +110,32 @@ scalar evaluation when the optional cache allocation fails.
 
 The dispersion workspace retains storage for the ordered samples,
 sample-to-slot indices and gamma-family slots. Each solve clears the
-active lengths before assigning slots and initializes the slots and
-short-score selection from the new counts and means. Only storage
-capacity persists between genes. After warming at a given sample count,
-preparation and reuse at that size or smaller require zero allocations.
-Check a second gene with a different sample-to-slot mapping and the
-same inverse dispersion to detect stale values. Verify both Portable
-manifests and pair compact timings in both precision modes.
+active lengths before assigning slots and initializes the slots from the
+new counts. Only storage capacity persists between genes. After warming
+at a given sample count, preparation and reuse at that size or smaller
+require zero allocations. Check a second gene with a different
+sample-to-slot mapping and the same inverse dispersion to detect stale
+values. Verify both Portable manifests.
 
-## Shared prefixes for short score recurrences
+## Recurrences shared between counts
 
-The short recurrence for the digamma integral remainder can emit a
-value at each requested count while advancing a single compensated
-sum. Advance the recurrence in ascending integer order and read
-the sum and its residual at each requested endpoint. Preserve the
-first nonfinite term or partial sum for subsequent endpoints. If a
-request is outside the short recurrence or precedes the running
-endpoint, evaluate that request with the scalar routine.
+For counts up to 32, and for the shift to the asymptotic range of larger
+ones, each function sums a recurrence from step zero. At one inverse
+dispersion, the sum for a count is therefore a prefix of the sum for any
+larger count. Every evaluation keeps one compensated sum per function,
+extends it when a larger count asks for more steps, and stores the value
+after every step. The first nonfinite term or partial sum is the value of
+all later steps, as in the scalar recurrence.
 
-Use the prefix for repeated positive counts up to 32. The solve
-selects it when the sum of those counts minus the largest is at
-least 64, so it avoids at least 64 recurrence steps at a new shape.
-Compute an upper bound on the absolute count-minus-mean differences
-for those samples. At shape at least twice that bound, with a finite
-shape-plus-mean denominator throughout, they all use the integral
-score formula. Fill their existing slots before the score reduction.
-Keep the original sample order and weighting. When the prefix is
-unused, the same scalar functions fill the slots on first use.
+The log-gamma difference replaces small totals at shapes below one with
+the logarithm of a product. Apply that rule to the stored value and keep
+the product for its count.
 
-Check the emitted values bit for bit against the scalar recurrence
-and check exact Portable fit output. Compare both modes on paired
-compact fits.
+The asymptotic range starts at the same shifted shape for every count.
+Its coefficients, powers of the inverse shape and the logarithm of the
+start are calculated once per evaluation. The remaining factors depend on
+the count and are evaluated as before.
 
-The curvature shares the trigamma integral recurrence over the
-same selected counts. Advance its compensated sum with the scalar
-term `-s * s * (s / (1 + s))`, where `s = 1 / (a + k)`. Preserve
-the scalar nonfinite-term handling. Store the endpoints in the
-trigamma integral slots before the curvature calculation and retain
-any digamma values already cached at the same inverse dispersion.
-Requests outside the short recurrence use the scalar path.
+Check every function bit for bit against the scalar evaluation for counts
+in any order, on both sides of the cutoff, and for subnormal, large, zero
+and NaN shapes. Check exact Portable fit output.
