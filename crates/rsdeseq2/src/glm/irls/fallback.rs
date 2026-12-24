@@ -23,7 +23,7 @@ struct RefitStatus {
 
 struct RefitScratch {
     objective: BetaObjectiveScratch,
-    stencil: StencilScratch,
+    r_optim: ROptimScratch,
     inference_mu: Vec<f64>,
     working_weights: Vec<f64>,
     scaled_factors: Vec<f64>,
@@ -32,10 +32,11 @@ struct RefitScratch {
 }
 
 impl RefitScratch {
-    fn new(samples: usize, coefficients: usize, scale_offsets: bool) -> Result<Self, DeseqError> {
+    fn new(x: &DenseMatrix, scale_offsets: bool) -> Result<Self, DeseqError> {
+        let (samples, coefficients) = x.shape();
         Ok(Self {
             objective: BetaObjectiveScratch::new(coefficients)?,
-            stencil: StencilScratch::default(),
+            r_optim: ROptimScratch::new(x),
             inference_mu: try_filled_vec(samples, 0.0, "IRLS refit inference means")?,
             working_weights: try_alloc_matrix(samples, 1, "IRLS refit working weights")?,
             scaled_factors: try_alloc_matrix(
@@ -138,8 +139,7 @@ fn refit_row<const SELECTED: bool>(
     let scratch = match scratch {
         Some(scratch) => scratch,
         None => scratch.insert(RefitScratch::new(
-            input.x.nrows(),
-            p,
+            input.x,
             input.rows.offset_scales.is_some(),
         )?),
     };
@@ -164,8 +164,9 @@ fn refit_row<const SELECTED: bool>(
         ridge_lambda: input.ridge_lambda,
     };
     let mut objective = scratch.objective.for_row(beta_input);
+    let mut r_objective = scratch.r_optim.for_row(&beta_input);
     let start_objective = if input.options.r_optim_compat {
-        beta_log2_r_objective(&beta_input, &beta_start)?
+        r_objective.value(&beta_start)?
     } else {
         objective.value(&beta_start)?
     };
@@ -190,7 +191,7 @@ fn refit_row<const SELECTED: bool>(
                 (lower, upper),
                 control,
                 input.options.r_optim_compat,
-                &mut scratch.stencil,
+                &mut r_objective,
             )?;
             if smooth {
                 polish_beta_log2(&mut objective, &mut solution, input.options.optim_maxit)?;
@@ -199,7 +200,7 @@ fn refit_row<const SELECTED: bool>(
         }
     };
     if smooth && input.options.r_optim_compat {
-        solution.value = beta_log2_r_objective(&beta_input, &solution.parameters)?;
+        solution.value = r_objective.value(&solution.parameters)?;
     }
     let final_gradient = objective.gradient(&solution.parameters)?;
     let gradient_bounds = if smooth {
@@ -334,14 +335,14 @@ pub(super) fn minimize_beta_log2_lbfgsb(
     r_optim_compat: bool,
 ) -> Result<BoundedOptimizationOutput, DeseqError> {
     let mut scratch = BetaObjectiveScratch::new(input.x.ncols())?;
-    let mut stencil = StencilScratch::default();
+    let mut r_optim = ROptimScratch::new(input.x);
     minimize_beta_log2(
         &mut scratch.for_row(input),
         start,
         (lower, upper),
         &optim_fallback_control(start.len(), maxit, gradient_tol),
         r_optim_compat,
-        &mut stencil,
+        &mut r_optim.for_row(&input),
     )
 }
 
@@ -351,10 +352,10 @@ fn minimize_beta_log2(
     (lower, upper): (f64, f64),
     control: &OptimControl,
     r_optim_compat: bool,
-    stencil: &mut StencilScratch,
+    r_objective: &mut ROptimRow<'_, '_>,
 ) -> Result<BoundedOptimizationOutput, DeseqError> {
-    let input = evaluation.input;
     let mut evaluator = RefCell::new(evaluation);
+    let r_objective = RefCell::new(r_objective);
     let parameters = start
         .iter()
         .copied()
@@ -363,7 +364,7 @@ fn minimize_beta_log2(
     let start_parameters = parameters.clone();
     let deferred_error = RefCell::new(None);
     let mut objective = |beta: &[f64]| match if r_optim_compat {
-        beta_log2_r_objective(&input, beta)
+        r_objective.borrow_mut().value(beta)
     } else {
         evaluator.borrow_mut().value(beta)
     } {
@@ -374,7 +375,7 @@ fn minimize_beta_log2(
         }
     };
     let start_value = if r_optim_compat {
-        beta_log2_r_objective(&input, &parameters)?
+        r_objective.borrow_mut().value(&parameters)?
     } else {
         evaluator.borrow_mut().value(&parameters)?
     };
@@ -384,13 +385,11 @@ fn minimize_beta_log2(
         })?;
     let solution = if r_optim_compat {
         let numeric_fit = if crate::numeric_profile() == crate::NumericProfile::Portable {
-            let mut gradient = |beta: &[f64]| match beta_log2_r_centered_gradient_into(
-                &input,
+            let mut gradient = |beta: &[f64]| match r_objective.borrow_mut().centered_gradient(
                 beta,
                 lower,
                 upper,
                 &control.ndeps,
-                stencil,
             ) {
                 Ok(gradient) => gradient,
                 Err(error) => {
@@ -455,7 +454,7 @@ fn minimize_beta_log2(
                     &control.parscale,
                 )
             {
-                analytic.value = beta_log2_r_objective(&input, &analytic.par)?;
+                analytic.value = r_objective.borrow_mut().value(&analytic.par)?;
                 chosen = analytic;
             }
         }

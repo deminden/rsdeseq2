@@ -71,31 +71,63 @@ const Z: [f64; 21] = [
     1.0000009539620338,
 ];
 
-pub(super) fn nbinom_log(y: u32, mu: f64, disp: f64) -> f64 {
-    let x = f64::from(y);
-    let size = disp.recip();
-    if x == 0. {
-        let p = if size < mu {
-            (size / (size + mu)).ln_p()
+/// The parts of a log probability that do not depend on the mean.
+pub(super) struct NbinomLog {
+    x: f64,
+    size: f64,
+    total: f64,
+    front: f64,
+    middle: f64,
+    back: f64,
+}
+
+impl NbinomLog {
+    pub(super) fn new(y: u32, disp: f64) -> Self {
+        let x = f64::from(y);
+        let size = disp.recip();
+        let total = size + x;
+        let (front, middle, back) = if y == 0 {
+            (0.0, 0.0, 0.0)
         } else {
-            (-mu / (size + mu)).ln_1p_p()
+            (
+                se(total) - se(size) - se(x),
+                0.5 * (L2 + size.ln_p() + (-size / total).ln_1p_p()),
+                if x < size {
+                    (-x / total).ln_1p_p()
+                } else {
+                    (size / total).ln_p()
+                },
+            )
         };
-        return size * p;
+        Self {
+            x,
+            size,
+            total,
+            front,
+            middle,
+            back,
+        }
     }
-    let total = size + x;
-    let p = size / (size + mu);
-    let q = mu / (size + mu);
-    let b = se(total)
-        - se(size)
-        - se(x)
-        - bd(size, total * p)
-        - bd(x, total * q)
-        - 0.5 * (L2 + size.ln_p() + (-size / total).ln_1p_p());
-    b + if x < size {
-        (-x / total).ln_1p_p()
-    } else {
-        (size / total).ln_p()
+
+    pub(super) fn at(&self, mu: f64) -> f64 {
+        let Self { x, size, total, .. } = *self;
+        if x == 0. {
+            let p = if size < mu {
+                (size / (size + mu)).ln_p()
+            } else {
+                (-mu / (size + mu)).ln_1p_p()
+            };
+            return size * p;
+        }
+        let p = size / (size + mu);
+        let q = mu / (size + mu);
+        self.front - bd(size, total * p) - bd(x, total * q) - self.middle + self.back
     }
+}
+
+#[cfg(test)]
+pub(super) fn nbinom_log(y: u32, mu: f64, disp: f64) -> f64 {
+    NbinomLog::new(y, disp).at(mu)
 }
 pub(super) fn normal_log(x: f64, precision: f64) -> f64 {
     let s = precision.recip().sqrt();

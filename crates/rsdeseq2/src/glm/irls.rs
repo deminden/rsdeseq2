@@ -15,7 +15,7 @@ use crate::glm::fallback::requires_optim_fallback;
 use crate::glm::nb::{
     FixedDispersionLikelihood, check_log_likelihood_rows, complete_log_likelihood_rows,
 };
-use crate::glm::r_arithmetic::{nbinom_log, normal_log};
+use crate::glm::r_arithmetic::{NbinomLog, normal_log};
 use crate::math::optim::BoundedOptimizationOutput;
 use crate::matrix::CountMatrix;
 use crate::matrix::DenseMatrix;
