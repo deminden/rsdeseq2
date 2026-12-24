@@ -31,6 +31,7 @@ mod root;
 // Negative-binomial likelihood kernels and derivatives.
 mod converged_likelihood;
 mod count_cache;
+mod distinct_counts;
 mod likelihood;
 mod portable_sums;
 pub use likelihood::*;

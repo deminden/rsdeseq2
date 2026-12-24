@@ -1,3 +1,4 @@
+use super::distinct_counts::DistinctCounts;
 use super::*;
 use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::math::ProfileMath;
@@ -40,26 +41,45 @@ pub(super) struct LogTerms {
     values: Vec<f64>,
     /// For slopes between the points of the search.
     between: Vec<f64>,
+    distinct: DistinctCounts,
 }
 
 impl LogTerms {
     /// Forget the previous gene.
     pub(super) fn clear(&mut self) {
         self.alpha = None;
+        self.distinct.clear();
     }
 
-    fn evaluate(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
+    fn likelihood(
+        &mut self,
+        counts: &[u32],
+        mu: &[f64],
+        weights: Option<&[f64]>,
+        alpha: f64,
+    ) -> Option<f64> {
         self.alpha = Some(alpha);
         fill_logs(&mut self.values, mu, alpha);
-        &self.values
+        self.distinct.prepare(counts);
+        let distinct = &mut self.distinct;
+        portable_sums::likelihood_sum(counts, distinct, mu, &self.values, weights, alpha.recip())
     }
 
-    fn for_score(&mut self, mu: &[f64], alpha: f64) -> &[f64] {
-        if self.alpha == Some(alpha) {
-            return &self.values;
-        }
-        fill_logs(&mut self.between, mu, alpha);
-        &self.between
+    fn score(
+        &mut self,
+        counts: &[u32],
+        mu: &[f64],
+        weights: Option<&[f64]>,
+        alpha: f64,
+    ) -> Option<f64> {
+        let logs = if self.alpha == Some(alpha) {
+            &self.values
+        } else {
+            fill_logs(&mut self.between, mu, alpha);
+            &self.between
+        };
+        self.distinct.prepare(counts);
+        portable_sums::score_sum(counts, &mut self.distinct, mu, logs, weights, alpha)
     }
 }
 
@@ -105,8 +125,7 @@ pub(super) fn likelihood_kernel(
         .filter(|_| numeric_profile() == NumericProfile::Portable)
         .map(RefCell::borrow_mut);
     if let Some(terms) = &mut log_terms
-        && let Some(value) =
-            portable_sums::likelihood_sum(counts, mu, terms.evaluate(mu, alpha), weights, inv_alpha)
+        && let Some(value) = terms.likelihood(counts, mu, weights, alpha)
         && value.is_finite()
     {
         return Ok(value);
@@ -296,6 +315,32 @@ pub(super) fn chebyshev_eval(x: f64, coeffs: &[f64]) -> f64 {
     (b0 - b2) * 0.5
 }
 
+/// Bernoulli numbers of the asymptotic digamma series.
+pub(super) const DIGAMMA_COEFFICIENTS: [f64; 22] = [
+    1.0,
+    -0.5,
+    0.166_666_666_666_666_66,
+    -0.033_333_333_333_333_33,
+    0.023_809_523_809_523_808,
+    -0.033_333_333_333_333_33,
+    0.075_757_575_757_575_76,
+    -0.253_113_553_113_553_1,
+    1.166_666_666_666_666_7,
+    -7.092_156_862_745_098,
+    54.971_177_944_862_156,
+    -529.124_242_424_242_4,
+    6_192.123_188_405_797,
+    -86_580.253_113_553_12,
+    1_425_517.166_666_666_7,
+    -27_298_231.067_816_09,
+    601_580_873.900_642_4,
+    -15_116_315_767.092_157,
+    429_614_643_061.166_7,
+    -13_711_655_205_088.332,
+    488_332_318_973_593.2,
+    -19_296_579_341_940_068.0,
+];
+
 pub(super) fn dispersion_digamma(x: f64) -> f64 {
     if x <= 0.0 || !x.is_finite() {
         return digamma(x);
@@ -305,30 +350,6 @@ pub(super) fn dispersion_digamma(x: f64) -> f64 {
         return -x.recip();
     }
 
-    const BVALUES: [f64; 22] = [
-        1.0,
-        -0.5,
-        0.166_666_666_666_666_66,
-        -0.033_333_333_333_333_33,
-        0.023_809_523_809_523_808,
-        -0.033_333_333_333_333_33,
-        0.075_757_575_757_575_76,
-        -0.253_113_553_113_553_1,
-        1.166_666_666_666_666_7,
-        -7.092_156_862_745_098,
-        54.971_177_944_862_156,
-        -529.124_242_424_242_4,
-        6_192.123_188_405_797,
-        -86_580.253_113_553_12,
-        1_425_517.166_666_666_7,
-        -27_298_231.067_816_09,
-        601_580_873.900_642_4,
-        -15_116_315_767.092_157,
-        429_614_643_061.166_7,
-        -13_711_655_205_088.332,
-        488_332_318_973_593.2,
-        -19_296_579_341_940_068.0,
-    ];
     let rln = (std::f64::consts::LOG10_2 * 53.0).min(18.06);
     let fln = rln.max(3.0) - 3.0;
     let xmin = (3.50 + 0.40 * fln) as i32 + 1;
@@ -351,10 +372,10 @@ pub(super) fn dispersion_digamma(x: f64) -> f64 {
     let rxsq = 1.0 / (xdmy * xdmy);
     let ta = 0.5 * rxsq;
     let mut term = ta;
-    let mut sum = term * BVALUES[2];
+    let mut sum = term * DIGAMMA_COEFFICIENTS[2];
     if sum.abs() >= tst {
         let mut tk = 2.0;
-        for coeff in BVALUES.iter().take(22).skip(3).copied() {
+        for coeff in DIGAMMA_COEFFICIENTS.iter().take(22).skip(3).copied() {
             term = term * (tk / (tk + 2.0)) * rxsq;
             let contribution = term * coeff;
             if contribution.abs() < tst {
@@ -431,11 +452,7 @@ pub(super) fn score_kernel(
     let inv_alpha = alpha.recip();
     let portable = log_terms
         .filter(|_| numeric_profile() == NumericProfile::Portable)
-        .and_then(|terms| {
-            let mut terms = terms.borrow_mut();
-            let logs = terms.for_score(mu, alpha);
-            portable_sums::score_sum(counts, mu, logs, weights, alpha, inv_alpha)
-        })
+        .and_then(|terms| terms.borrow_mut().score(counts, mu, weights, alpha))
         .filter(|value| value.is_finite());
     let derivative_alpha = match portable {
         Some(value) => value,
