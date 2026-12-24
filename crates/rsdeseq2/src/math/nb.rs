@@ -100,6 +100,9 @@ impl<'a> FixedDispersionLikelihood<'a> {
         mu: &[f64],
         weights: Option<&[f64]>,
     ) -> Result<f64, DeseqError> {
+        if let Some(value) = self.portable_log_likelihood(mu, weights) {
+            return Ok(value);
+        }
         nbinom_log_likelihood_with_cached_gamma(
             self.counts,
             mu,
@@ -108,6 +111,36 @@ impl<'a> FixedDispersionLikelihood<'a> {
             Some(self.gene),
             Some((self.gamma_terms, self.size)),
         )
+    }
+}
+
+impl FixedDispersionLikelihood<'_> {
+    /// The same terms in the same order, without looking for the first failing
+    /// sample. `None` leaves the calculation to the checked path.
+    fn portable_log_likelihood(&self, mu: &[f64], weights: Option<&[f64]>) -> Option<f64> {
+        if crate::numeric_profile().uses_host_libm()
+            || mu.len() != self.counts.len()
+            || !likelihood_is_finite(mu, self.dispersion, weights)
+        {
+            return None;
+        }
+        let term = |((&gamma, &count), &mu): ((&f64, &u32), &f64)| {
+            let mu_dispersion = mu * self.dispersion;
+            let count_term = if count == 0 {
+                0.0
+            } else {
+                -f64::from(count) * libm::log1p(mu_dispersion.recip())
+            };
+            gamma - self.size * libm::log1p(mu_dispersion) + count_term
+        };
+        let terms = self.gamma_terms.iter().zip(self.counts).zip(mu).map(term);
+        Some(match weights {
+            Some(weights) if weights.len() == mu.len() => terms
+                .zip(weights)
+                .fold(0.0, |sum, (term, weight)| sum + weight * term),
+            Some(_) => return None,
+            None => terms.fold(0.0, |sum, term| sum + term),
+        })
     }
 }
 

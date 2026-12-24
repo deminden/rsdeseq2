@@ -249,6 +249,29 @@ pub(super) fn fitted_mu_into(
         shared.evaluate(x, beta, values)?;
         Some((shared.rows.as_slice(), values.as_slice()))
     });
+    if let (Some((rows, values)), Some(log_nf), None) = (predictors, log_nf, shared.rows)
+        && !crate::numeric_profile().uses_host_libm()
+        && nf
+            .iter()
+            .fold(true, |valid, &nf| valid & (nf > 0.0) & (nf <= f64::MAX))
+    {
+        let floor = min_mu.unwrap_or(0.0);
+        output.extend(rows.iter().zip(log_nf).map(|(&row, log_factor)| {
+            let log_mu = log_factor + values[row];
+            let mu = if log_mu >= LN_MAX {
+                f64::MAX
+            } else if log_mu <= LN_MIN_POSITIVE {
+                f64::MIN_POSITIVE
+            } else {
+                libm::exp(log_mu)
+            };
+            mu.max(floor)
+        }));
+        if output.iter().fold(true, |valid, &mu| valid & (mu > 0.0)) {
+            return Ok(());
+        }
+        output.clear();
+    }
     let value = |sample, factor| -> Result<f64, DeseqError> {
         validate_positive_finite(factor, "normalization factor", sample)?;
         let eta = match predictors {
