@@ -4,12 +4,12 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 
 ## Unreleased
 
-- Faster at the same results: the eleven GTEx muscle contrasts take 39%
-  less time with one worker and a 683-sample cohort about a third less, with
-  unchanged memory use. Fitted means,
-  likelihoods, dispersion terms, Cox-Reid crossproducts and Cook's statistics
-  now run in vector loops and reuse what the previous step calculated. Every
-  result is bit-identical.
+- Faster at the same results. With one worker, the eleven GTEx muscle contrasts
+  take 43% less time, large cohorts (683 and 998 samples) 46% less and
+  `--precision converged` 58% less. With eight workers the contrasts take 39%
+  less. Memory use is about the same. The fits now run in vector loops, reuse
+  what the previous step calculated, and share gamma terms between the counts
+  of a gene. Every result is bit-identical.
 - `rcompat-collate` 0.1.1 stores the Unicode decompositions it needs and no
   longer depends on `unicode-normalization`. Its exact version requirement had
   kept rsdeseq2 from being built with crates that need a newer release. Sorting

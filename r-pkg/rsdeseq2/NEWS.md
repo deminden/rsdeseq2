@@ -1,6 +1,7 @@
 # rsdeseq2 (unreleased)
 
-* `DESeq()` is faster with every design. Results are bit-identical.
+* `DESeq()` is faster with every design, most of all on large cohorts and with
+  `precision = "converged"`. Results are bit-identical.
 
 # rsdeseq2 0.11.0
 
