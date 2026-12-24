@@ -2,6 +2,13 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- `rcompat-collate` 0.1.1 stores the Unicode decompositions it needs and no
+  longer depends on `unicode-normalization`. Its exact version requirement had
+  kept rsdeseq2 from being built with crates that need a newer release. Sorting
+  is unchanged for every character and collation.
+
 ## 0.11.0
 
 - Genes that leave the main coefficient loop are refitted over the workers

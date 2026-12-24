@@ -31,7 +31,7 @@ passes `"C"` when ICU is not in use and the reported name otherwise.
 | `probe_collation_orders.R` | the committed `tests/data/sorted_*.tsv`, `locales.tsv` | crate tests |
 | `probe_collation.R` | the first probe's weight table for 5,364 code points (committed observations); `probe_collation_orders.R` uses it to choose near-duplicates | selection of test strings |
 
-`cargo run -p rcompat-collate --example dump_decompositions` writes
+`build_decomposition_table.py --collation-input decompositions.tsv` writes
 `decompositions.tsv` (NFD, NFKD, lowercase and case flags from Rust).
 `build_collation_table.py` derives `crates/rcompat-collate/src/tables.rs`;
 `sample_collation_orders.py` writes `oracle_summary.tsv` (counts and SHA-256
@@ -109,11 +109,9 @@ tertiary one, as in root), which a rule had followed; that rule is gone.
    before the ideographs. Hangul syllables tie with their jamo (canonical
    decomposition).
 9. Unassigned code points and private use sort after everything in code point
-   order, then U+FFFD and U+FFFF. Code points that the Unicode data of the
-   pinned `unicode-normalization` 0.1.25 or of Rust's `char` know but that
-   are unassigned for this ICU would be listed in `UNASSIGNED`; there are
-   none (with 0.1.26 there were 68, and 0.1.26 also adds the Unicode-3.0
-   licence, so the dependency is pinned).
+   order, then U+FFFD and U+FFFF. Code points that the stored decompositions
+   (Unicode 17) or Rust's `char` know but that are unassigned for this ICU
+   would be listed in `UNASSIGNED`; there are none.
 10. Prevowels: Thai U+0E40..0E44, Lao U+0EC0..0EC4, Tai Viet and New Tai Lue
     prevowels followed by one of their consonants tie with the swapped pair
     (found by the ignorable-insertion test over neighbouring atoms, 2.26 M
@@ -239,6 +237,11 @@ Not supported (error): the tailored locales whose rules were not derived
 - Case (fact 13) was observed under Danish, the only uppercase-first
   collation supported, through every code point and the expansions; a
   character whose case no such order shows keeps the rule's case.
-- The decomposition and case facts come from `unicode-normalization` and
-  Rust's `char`; a newer Unicode version there can assign code points ICU 78
-  treats as unassigned (rerun the derivation and the verification).
+- Decompositions and combining classes are stored in the crate
+  (`decomposition/data.rs`, written by `build_decomposition_table.py` from the
+  output of `unicode-normalization` 0.1.25, MIT OR Apache-2.0). Version 0.1.26
+  moves to Unicode 18, whose 68 new decompositions ICU 78 treats as unassigned.
+  Its `--check` compares every code point and 3,000,000 random strings.
+- Case facts come from Rust's `char`; a newer Unicode version there can assign
+  code points ICU 78 treats as unassigned (rerun the derivation and the
+  verification).

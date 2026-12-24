@@ -92,7 +92,7 @@ Only perform these steps after an explicit publication request:
    and its native Windows MSVC job.
 3. If the required numeric, formula or shrinkage crate versions are new,
    publish them first with the matching `rcompat-vX.Y.Z` workflow. The
-   collation dependency retains version 0.1.0 for the 0.11.0 package.
+   collation dependency retains version 0.1.1 for the 0.11.0 package.
 4. Push the matching `vX.Y.Z` tag. The coordinated workflow validates source
    before crate publication and binary packaging/upload.
 5. Confirm checked source artifacts, five target archives, checksums and

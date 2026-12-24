@@ -37,7 +37,7 @@ lto = false
 missing_docs = "deny"
 
 [workspace.dependencies]
-rcompat-collate = { path = "crates/rcompat-collate", version = "0.1.0" }
+rcompat-collate = { path = "crates/rcompat-collate", version = "0.1.1" }
 rcompat-formula = { path = "crates/rcompat-formula", version = "0.4.0" }
 rcompat-numeric = { path = "crates/rcompat-numeric", version = "0.4.0" }
 rcompat-shrinkage = { path = "crates/rcompat-shrinkage", version = "0.4.0" }
@@ -57,5 +57,3 @@ sha2 = "0.11.1"
 same-file = "1.0.6"
 statrs = "0.19.1"
 thiserror = "2.0.21"
-# 0.1.26 added the Unicode-3.0 licence; 0.1.25 is MIT OR Apache-2.0.
-unicode-normalization = "=0.1.25"

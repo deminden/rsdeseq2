@@ -8,7 +8,7 @@ Inputs (default directory /tmp/rcollate, see docs/provenance/specs/collation.md)
 - root_expansions.tsv: characters R sorts as several primary weights and the
   sequence (scripts/provenance/probe_collation_expansions.R);
 - decompositions.tsv: canonical and compatibility decompositions and case
-  from Rust (`cargo run -p rcompat-collate --example dump_decompositions`).
+  from Rust (`build_decomposition_table.py --collation-input FILE`).
 
 Questions the single-character order cannot answer (for example whether a
 ligature carries a secondary weight of its own) are put to R with

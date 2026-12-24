@@ -12,7 +12,7 @@ native libraries.
 Requires Rust 1.96 or newer.
 
 ```sh
-cargo add rcompat-collate@0.1.0
+cargo add rcompat-collate@0.1.1
 ```
 
 ## Example

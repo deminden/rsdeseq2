@@ -194,7 +194,7 @@ fn discontiguous<'a>(
 }
 
 fn combining_class(c: u32) -> u8 {
-    char::from_u32(c).map_or(0, unicode_normalization::char::canonical_combining_class)
+    char::from_u32(c).map_or(0, crate::decomposition::combining_class)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

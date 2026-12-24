@@ -21,11 +21,7 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::{
-    canonical_combining_class, decompose_canonical, decompose_compatible,
-};
-
+use crate::decomposition::{canonical, canonical_order, compatible};
 use crate::tables;
 
 /// Gap between consecutive root primary weights, so that tailorings can put
@@ -260,7 +256,7 @@ impl Root {
             .iter()
             .filter_map(|&c| {
                 let ch = char::from_u32(c)?;
-                Some((ch.to_string().nfd().map(u32::from).collect(), c))
+                Some((decompose_ordered(ch.encode_utf8(&mut [0; 4])), c))
             })
             .collect();
         contractions.extend(
@@ -520,29 +516,12 @@ fn reorder_prevowels(seq: &[u32]) -> std::borrow::Cow<'_, [u32]> {
 fn compatibility(c: u32) -> Option<Vec<u32>> {
     let ch = char::from_u32(c)?;
     let mut parts = Vec::new();
-    decompose_compatible(ch, |x| parts.push(x));
+    compatible(ch, |x| parts.push(x));
     if parts.len() == 1 && parts[0] == ch {
         return None;
     }
     canonical_order(&mut parts);
     Some(parts.into_iter().map(u32::from).collect())
-}
-
-/// Sort each run of combining marks by combining class (stable).
-fn canonical_order(chars: &mut [char]) {
-    let mut start = 0;
-    while start < chars.len() {
-        if canonical_combining_class(chars[start]) == 0 {
-            start += 1;
-            continue;
-        }
-        let mut end = start;
-        while end < chars.len() && canonical_combining_class(chars[end]) != 0 {
-            end += 1;
-        }
-        chars[start..end].sort_by_key(|&c| canonical_combining_class(c));
-        start = end;
-    }
 }
 
 /// The lowercase letter of an uppercase one, when it is a single character.
@@ -559,7 +538,7 @@ fn lowercase(c: u32) -> Option<u32> {
 pub(crate) fn decompose(text: &str) -> Vec<u32> {
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
-        decompose_canonical(ch, |x| out.push(u32::from(x)));
+        canonical(ch, |x| out.push(u32::from(x)));
     }
     out
 }
@@ -567,5 +546,8 @@ pub(crate) fn decompose(text: &str) -> Vec<u32> {
 /// The canonical decomposition of `text` with combining marks in canonical
 /// order (NFD), for collations that normalize.
 pub(crate) fn decompose_ordered(text: &str) -> Vec<u32> {
-    text.nfd().map(u32::from).collect()
+    let mut parts = Vec::with_capacity(text.len());
+    text.chars().for_each(|ch| canonical(ch, |x| parts.push(x)));
+    canonical_order(&mut parts);
+    parts.into_iter().map(u32::from).collect()
 }
