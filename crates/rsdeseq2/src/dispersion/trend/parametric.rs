@@ -10,6 +10,7 @@ use crate::errors::{ErrorKind, Requirement, invalid_parameter};
 use crate::numeric::checked::{self, CheckedExt};
 use crate::numeric::math::ProfileMath;
 use crate::options::Precision;
+use rayon::prelude::*;
 
 const PARAMETRIC_WLS_SUM_CONTEXT: &str = "parametric dispersion weighted least-squares sums";
 
@@ -484,6 +485,37 @@ pub(super) fn fitted_values_are_positive(
     Ok(true)
 }
 
+/// The deviance with its terms from all workers, added in the order of the
+/// genes. `None` leaves anything that is not finite to the checked loop.
+fn plain_gamma_deviance(
+    means: &[f64],
+    disps: &[f64],
+    good: &[bool],
+    trend: ParametricDispersionTrend,
+) -> Option<f64> {
+    let usable = |value: f64| value > 0.0 && value.is_finite();
+    let mut terms = Vec::new();
+    means
+        .par_iter()
+        .zip(disps)
+        .zip(good)
+        .with_min_len(1024)
+        .map(|((&mean, &disp), &used)| {
+            if !used {
+                return 0.0;
+            }
+            let fitted = trend.asympt_disp + trend.extra_pois / mean;
+            if !(usable(mean) && usable(disp) && usable(fitted)) {
+                return f64::NAN;
+            }
+            let relative_delta = disp / fitted - 1.0;
+            2.0 * (relative_delta - relative_delta.ln_1p_p())
+        })
+        .collect_into_vec(&mut terms);
+    let deviance = terms.iter().fold(0.0, |sum, term| sum + term);
+    deviance.is_finite().then_some(deviance)
+}
+
 pub(super) fn gamma_deviance(
     means: &[f64],
     disps: &[f64],
@@ -492,6 +524,9 @@ pub(super) fn gamma_deviance(
 ) -> Result<f64, DeseqError> {
     validate_parametric_good_rows(means, disps, good)?;
     trend.validate_fit()?;
+    if let Some(deviance) = plain_gamma_deviance(means, disps, good, trend) {
+        return Ok(deviance);
+    }
     let mut deviance = 0.0;
     for (idx, ((mean, disp), used)) in means
         .iter()

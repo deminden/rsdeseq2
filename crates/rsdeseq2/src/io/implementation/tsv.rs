@@ -1,5 +1,6 @@
 use crate::errors::DeseqError;
 use csv_core::{ReadRecordResult, WriteResult};
+use rayon::prelude::*;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
@@ -88,8 +89,8 @@ impl<R: Read> TsvReader<R> {
     }
 }
 
-pub(crate) struct TsvWriter {
-    destination: BufWriter<File>,
+pub(crate) struct TsvWriter<W = BufWriter<File>> {
+    destination: W,
     writer: csv_core::Writer,
     buffer: [u8; 8192],
     width: Option<usize>,
@@ -97,12 +98,50 @@ pub(crate) struct TsvWriter {
 
 impl TsvWriter {
     pub(crate) fn from_path(path: impl AsRef<Path>) -> io::Result<Self> {
-        Ok(Self {
-            destination: BufWriter::new(File::create(path)?),
+        Ok(Self::new(BufWriter::new(File::create(path)?), None))
+    }
+}
+
+impl<W: Write> TsvWriter<W> {
+    fn new(destination: W, width: Option<usize>) -> Self {
+        Self {
+            destination,
             writer: csv_core::WriterBuilder::new().delimiter(b'\t').build(),
             buffer: [0; 8192],
-            width: None,
-        })
+            width,
+        }
+    }
+
+    /// Write the records `format` makes of the rows `0..rows`, in order.
+    ///
+    /// The workers format blocks of rows, a few blocks at a time to bound the
+    /// memory. `S` is scratch space that a block reuses for its rows.
+    pub(crate) fn write_rows<S: Default>(
+        &mut self,
+        rows: usize,
+        format: impl Fn(usize, &mut S, &mut TsvWriter<Vec<u8>>) -> io::Result<()> + Sync,
+    ) -> io::Result<()> {
+        const BLOCK: usize = 1024;
+        let width = self.width;
+        let blocks = rows.div_ceil(BLOCK);
+        let together = 2 * rayon::current_num_threads();
+        for first in (0..blocks).step_by(together) {
+            let formatted: Vec<io::Result<Vec<u8>>> = (first..blocks.min(first + together))
+                .into_par_iter()
+                .map(|block| {
+                    let mut writer = TsvWriter::new(Vec::new(), width);
+                    let mut scratch = S::default();
+                    for row in block * BLOCK..rows.min((block + 1) * BLOCK) {
+                        format(row, &mut scratch, &mut writer)?;
+                    }
+                    Ok(writer.destination)
+                })
+                .collect();
+            for block in formatted {
+                self.destination.write_all(&block?)?;
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn write_record(

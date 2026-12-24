@@ -95,24 +95,27 @@ fn write_result_rows(
         .map(|name| results.column_view(name))
         .collect::<Vec<_>>();
 
-    let mut fields = vec![String::new(); columns.len()];
-    let mut fallback = String::new();
-    for (row_idx, row) in results.rows.iter().enumerate() {
-        let gene = row.gene.as_deref().unwrap_or_else(|| {
-            fallback.clear();
-            let _ = write!(fallback, "{}{}", fallback_prefix, row_idx + 1);
-            &fallback
-        });
-        for (column, field) in columns.iter().zip(&mut fields) {
-            format_result_column_value(column, row, row_idx, field);
-        }
-        writer.write_record(
-            label
-                .into_iter()
-                .chain(std::iter::once(gene))
-                .chain(fields.iter().map(String::as_str)),
-        )?;
-    }
+    writer.write_rows(
+        results.rows.len(),
+        |row_idx, (fields, fallback): &mut (Vec<String>, String), writer| {
+            let row = &results.rows[row_idx];
+            let gene = row.gene.as_deref().unwrap_or_else(|| {
+                fallback.clear();
+                let _ = write!(fallback, "{}{}", fallback_prefix, row_idx + 1);
+                fallback
+            });
+            fields.resize_with(columns.len(), String::new);
+            for (column, field) in columns.iter().zip(&mut *fields) {
+                format_result_column_value(column, row, row_idx, field);
+            }
+            writer.write_record(
+                label
+                    .into_iter()
+                    .chain(std::iter::once(gene))
+                    .chain(fields.iter().map(String::as_str)),
+            )
+        },
+    )?;
     Ok(())
 }
 

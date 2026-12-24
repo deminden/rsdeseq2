@@ -44,6 +44,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
     let mut local = DispersionWorkspace::default();
     let workspace = scratch.unwrap_or(&mut local);
     workspace.dense.get_mut().clear();
+    workspace.log_terms.get_mut().clear();
     let subset = prepare_weighted_cox_reid_subset(input, &mut workspace.subset);
     let objective = DispersionObjectiveInput {
         precision: options.precision,
@@ -61,7 +62,7 @@ pub(crate) fn grid_search_dispersion_with_scratch(
             determinant: input.effective_determinant(),
         },
         count_cache: None,
-        log_terms: None,
+        log_terms: Some(&workspace.log_terms),
     };
     let min_log = options.min_disp.ln_p();
     let max_log = max_disp.ln_p();
