@@ -91,8 +91,8 @@ Only perform these steps after an explicit publication request:
    the [Platform checks workflow](../.github/workflows/platform-checks.yml)
    and its native Windows MSVC job.
 3. If the required numeric, formula or shrinkage crate versions are new,
-   publish them first with the matching `rcompat-vX.Y.Z` workflow. The
-   collation dependency retains version 0.1.1 for the 0.12.0 package.
+   publish them first with the matching `rcompat-vX.Y.Z` workflow. It also
+   publishes a new `rcompat-collate` version, 0.1.1 for the 0.12.0 package.
 4. Push the matching `vX.Y.Z` tag. The coordinated workflow validates source
    before crate publication and binary packaging/upload.
 5. Confirm checked source artifacts, five target archives, checksums and
@@ -126,8 +126,9 @@ It checks the package versions, tests their packaged archives, and
 publishes `rcompat-collate`, `rcompat-numeric`, `rcompat-formula`, then
 `rcompat-shrinkage` to crates.io. Give `rcompat-numeric`, `rcompat-formula`
 and `rcompat-shrinkage` the tag's version; `rcompat-collate` keeps its own
-version, and an unchanged archive already on crates.io is accepted. Update
-the workspace, fuzz and R backend lockfiles before pushing the tag.
+version, and a version already on crates.io is accepted when its files are
+unchanged. Update the workspace, fuzz and R backend lockfiles before pushing
+the tag.
 
 ## Archive and citation
 

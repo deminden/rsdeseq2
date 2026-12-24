@@ -40,28 +40,18 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          # The verified bundle includes rcompat-collate for offline testing.
-          # Its published 0.1.0 release is also used by the new formula crate.
-          for crate in rcompat-numeric rcompat-formula rcompat-shrinkage; do
+          # rcompat-collate keeps its own version, so it may be published
+          # already. A retry can also find crates from an earlier attempt.
+          for crate in rcompat-collate rcompat-numeric rcompat-formula rcompat-shrinkage; do
             version=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c '
           import json, sys
           print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1]))
           ' "$crate")
-            if cargo publish --locked -p "$crate"; then
-              continue
-            fi
-            # A retry can reuse a package published in an earlier attempt only
-            # if the registry has the same archive from this tag.
-            python3 - "$crate" "$version" <<'PY'
-          import hashlib, json, pathlib, sys, urllib.request
-          crate, version = sys.argv[1:]
-          archive = pathlib.Path("target/package") / f"{crate}-{version}.crate"
-          url = f"https://crates.io/api/v1/crates/{crate}/{version}"
-          request = urllib.request.Request(url, headers={"User-Agent": "rsdeseq2 rcompat release verification"})
-          with urllib.request.urlopen(request, timeout=20) as response:
-              registered = json.load(response)["version"]
-          if registered["yanked"] or hashlib.sha256(archive.read_bytes()).hexdigest() != registered["checksum"]:
-              sys.exit(f"Registry archive for {crate} {version} differs from the verified archive")
-          print(f"Verified that {crate} {version} is already published")
-          PY
+            status=0
+            python3 scripts/release/crate_is_published.py "$crate" "$version" || status=$?
+            case $status in
+              0) ;;
+              1) cargo publish --locked -p "$crate" ;;
+              *) exit "$status" ;;
+            esac
           done
