@@ -440,14 +440,18 @@ const DOT_LANES: usize = 8;
 /// Fewer than 8 entries give the left-to-right sum.
 pub fn dot(x: &[f64], y: &[f64]) -> f64 {
     let n = x.len().min(y.len());
-    let blocked = DOT_LANES * (n / DOT_LANES);
+    let (x, y) = (&x[..n], &y[..n]);
+    let (x_blocks, x_rest) = x.as_chunks::<DOT_LANES>();
+    let (y_blocks, y_rest) = y.as_chunks::<DOT_LANES>();
     let mut lanes = [0.0_f64; DOT_LANES];
-    for (p, (&a, &b)) in x[..blocked].iter().zip(&y[..blocked]).enumerate() {
-        lanes[p % DOT_LANES] += a * b;
+    for (a, b) in x_blocks.iter().zip(y_blocks) {
+        for lane in 0..DOT_LANES {
+            lanes[lane] += a[lane] * b[lane];
+        }
     }
     let s = lanes;
     let mut sum = (s[0] + s[4]) + (s[1] + s[5]) + (s[2] + s[6]) + (s[3] + s[7]);
-    for (&a, &b) in x[blocked..n].iter().zip(&y[blocked..n]) {
+    for (&a, &b) in x_rest.iter().zip(y_rest) {
         sum += a * b;
     }
     sum
