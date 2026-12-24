@@ -245,16 +245,41 @@ pub(crate) fn log_likelihood_rows(
     source: impl Fn(usize) -> usize + Sync,
 ) -> Result<Vec<f64>, DeseqError> {
     try_map_rows(genes, |gene| {
-        let source_gene = source(gene);
-        nbinom_log_likelihood_with_cached_gamma(
-            counts.row(source_gene)?,
-            mu.row(gene)?,
-            dispersions[source_gene],
-            weights.map(|matrix| matrix.row(source_gene)).transpose()?,
-            Some(gene),
-            None,
-        )
+        row_log_likelihood(gene, source(gene), counts, mu, dispersions, weights)
     })
+}
+
+/// [`log_likelihood_rows`] for the rows whose likelihood is not `known` yet.
+pub(crate) fn complete_log_likelihood_rows(
+    known: &[Option<f64>],
+    counts: &CountMatrix,
+    mu: &RowMajorMatrix<f64>,
+    dispersions: &[f64],
+    weights: Option<&RowMajorMatrix<f64>>,
+    source: impl Fn(usize) -> usize + Sync,
+) -> Result<Vec<f64>, DeseqError> {
+    try_map_rows(known.len(), |gene| match known[gene] {
+        Some(value) => Ok(value),
+        None => row_log_likelihood(gene, source(gene), counts, mu, dispersions, weights),
+    })
+}
+
+fn row_log_likelihood(
+    gene: usize,
+    source_gene: usize,
+    counts: &CountMatrix,
+    mu: &RowMajorMatrix<f64>,
+    dispersions: &[f64],
+    weights: Option<&RowMajorMatrix<f64>>,
+) -> Result<f64, DeseqError> {
+    nbinom_log_likelihood_with_cached_gamma(
+        counts.row(source_gene)?,
+        mu.row(gene)?,
+        dispersions[source_gene],
+        weights.map(|matrix| matrix.row(source_gene)).transpose()?,
+        Some(gene),
+        None,
+    )
 }
 
 /// The error [`log_likelihood_rows`] would report, without computing the

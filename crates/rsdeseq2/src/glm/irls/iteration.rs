@@ -124,6 +124,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
         *previous_beta = try_zero_vector(beta.len(), "IRLS previous coefficient scratch")?;
     }
     let mut dev_old = 0.0;
+    let mut log_like = 0.0;
     let mut iter = 0_usize;
     let mut converged = false;
     let mut refinement = CoefficientRefinement::default();
@@ -155,7 +156,8 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
             break;
         }
         fitted_from(beta, min_mu, mu)?;
-        let dev = -2.0 * likelihood.log_likelihood(mu, weight_row)?;
+        log_like = likelihood.log_likelihood(mu, weight_row)?;
+        let dev = -2.0 * log_like;
         let Some(conv_test) = irls_deviance_convergence_stat(dev, dev_old) else {
             iter = input.options.maxit;
             break;
@@ -208,7 +210,13 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     if singular_covariance {
         iter = input.options.maxit;
     }
-    fitted_from(beta, None, mu)?;
+    // Without a mean at the floor, the last iteration already has the final
+    // means and their likelihood. Converged keeps its own gamma terms.
+    let mut log_like = (converged && !refine).then_some(log_like);
+    if log_like.is_none() || mu.iter().any(|&mean| mean <= input.options.min_mu) {
+        fitted_from(beta, None, mu)?;
+        log_like = log_like.and_then(|_| likelihood.log_likelihood(mu, weight_row).ok());
+    }
     output.mu.copy_from_slice(mu);
     let converged = converged && iter < input.options.maxit;
     let refine_floored_fit =
@@ -216,6 +224,7 @@ pub(super) fn fit_fixed_dispersion_irls_row<const SELECTED: bool>(
     Ok(IrlsRowStatus {
         iter,
         converged,
+        log_like,
         refit: refine_floored_fit
             || requires_optim_fallback(
                 converged,

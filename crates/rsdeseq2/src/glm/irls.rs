@@ -13,8 +13,7 @@ use crate::glm::NbinomGlmFit;
 use crate::glm::beta::{GlmInput, fit_intercept_only_glm};
 use crate::glm::fallback::requires_optim_fallback;
 use crate::glm::nb::{
-    FixedDispersionLikelihood, check_log_likelihood_rows, log_likelihood_rows,
-    nbinom_log_likelihood_matrix,
+    FixedDispersionLikelihood, check_log_likelihood_rows, complete_log_likelihood_rows,
 };
 use crate::glm::r_arithmetic::{nbinom_log, normal_log};
 use crate::math::optim::BoundedOptimizationOutput;
@@ -661,11 +660,14 @@ fn fit_irls_rows<const SELECTED: bool>(
         .collect_into_vec(&mut row_statuses);
     // Indexed collection and ordered extraction report the lowest failed gene.
     let mut fallback_rows = Vec::new();
+    let mut log_like =
+        try_alloc_matrix(if inference { genes } else { 0 }, 1, "IRLS log likelihoods")?;
     for (gene, status) in row_statuses.into_iter().enumerate() {
         let status = status?;
         if let Some(diagnostics) = &mut diagnostics {
             diagnostics.beta_iter.push(status.iter);
             diagnostics.beta_converged.push(status.converged);
+            log_like.push(status.log_like.filter(|_| !status.refit));
         }
         if status.refit {
             fallback_rows.push(gene);
@@ -711,23 +713,14 @@ fn fit_irls_rows<const SELECTED: bool>(
             OutputRequirements::Inference => Err(crate::errors::invariant("IRLS fit diagnostics")),
         };
     };
-    let mut log_like = if SELECTED {
-        log_likelihood_rows(
-            rows.input.counts,
-            &mu,
-            rows.input.dispersions,
-            rows.input.weights,
-            genes,
-            |gene| rows.source(gene),
-        )?
-    } else {
-        nbinom_log_likelihood_matrix(
-            rows.input.counts,
-            &mu,
-            rows.input.dispersions,
-            rows.input.weights,
-        )?
-    };
+    let mut log_like = complete_log_likelihood_rows(
+        &log_like,
+        rows.input.counts,
+        &mu,
+        rows.input.dispersions,
+        rows.input.weights,
+        |gene| rows.source(gene),
+    )?;
     for (gene, likelihood) in fallback_rows.into_iter().zip(diagnostics.refit_log_like) {
         log_like[gene] = likelihood;
     }
@@ -832,6 +825,8 @@ struct IrlsRowOutput<'a> {
 struct IrlsRowStatus {
     iter: usize,
     converged: bool,
+    /// Likelihood at the returned means, unless it has to be calculated apart.
+    log_like: Option<f64>,
     refit: bool,
 }
 
