@@ -78,7 +78,7 @@ pub(super) fn maximize_dispersion(
 ) -> Result<DispersionSolution, DeseqError> {
     let count_cache = count_workspace
         .borrow_mut()
-        .prepare(input.counts, input.mu)
+        .prepare(input.counts)
         .then_some(count_workspace);
     let input = DispersionObjectiveInput {
         count_cache,

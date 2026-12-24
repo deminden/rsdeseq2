@@ -111,6 +111,15 @@ fn integral_remainders(
 }
 
 fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
+    difference_with(a, y, kind, |y| recurrence(a, y, kind))
+}
+
+fn difference_with(
+    a: f64,
+    y: u32,
+    kind: GammaFamily,
+    mut recurrence: impl FnMut(u32) -> f64,
+) -> f64 {
     if !a.is_finite() || a <= 0.0 {
         return f64::NAN;
     }
@@ -118,7 +127,7 @@ fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
         return 0.0;
     }
     if y <= RECURRENCE_LIMIT {
-        return recurrence(a, y, kind);
+        return recurrence(y);
     }
     let shift = (STIRLING_START - a).ceil().max(0.0) as u32;
     let b = a + f64::from(shift);
@@ -127,11 +136,113 @@ fn difference(a: f64, y: u32, kind: GammaFamily) -> f64 {
     if shift == 0 {
         return tail;
     }
-    let head = recurrence(a, shift, kind);
+    let head = recurrence(shift);
     if kind == GammaFamily::CenteredLogGamma {
         head + n.mul_add(log1p_ratio(f64::from(shift), a, b), tail)
     } else {
         head + tail
+    }
+}
+
+/// The differences of this module at one shape.
+///
+/// The recurrence of a count starts with those of all smaller counts, so
+/// counts of one shape share it. Every value has the bits of its function.
+pub struct GammaDifferences {
+    shape: f64,
+    families: [Prefixes; 6],
+    /// Log-gamma differences that need their product, or NaN.
+    products: [f64; RECURRENCE_LIMIT as usize + 1],
+}
+
+/// The recurrence of one function after every number of steps.
+#[derive(Clone, Copy)]
+struct Prefixes {
+    steps: u32,
+    sum: RecurrenceSum,
+    failure: Option<f64>,
+    values: [f64; RECURRENCE_LIMIT as usize + 1],
+}
+
+impl GammaDifferences {
+    /// Differences at `shape`, none calculated yet.
+    pub fn new(shape: f64) -> Self {
+        const EMPTY: Prefixes = Prefixes {
+            steps: 0,
+            sum: RecurrenceSum {
+                sum: 0.0,
+                residual: 0.0,
+            },
+            failure: None,
+            values: [0.0; RECURRENCE_LIMIT as usize + 1],
+        };
+        Self {
+            shape,
+            families: [EMPTY; 6],
+            products: [f64::NAN; RECURRENCE_LIMIT as usize + 1],
+        }
+    }
+
+    /// [`ln_gamma_diff`].
+    pub fn ln_gamma(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::LogGamma)
+    }
+
+    /// [`centered_ln_gamma_diff`].
+    pub fn centered_ln_gamma(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::CenteredLogGamma)
+    }
+
+    /// [`digamma_diff`].
+    pub fn digamma(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::Digamma)
+    }
+
+    /// [`trigamma_diff`].
+    pub fn trigamma(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::Trigamma)
+    }
+
+    /// [`digamma_integral_remainder`].
+    pub fn digamma_integral(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::DigammaIntegral)
+    }
+
+    /// [`trigamma_integral_remainder`].
+    pub fn trigamma_integral(&mut self, y: u32) -> f64 {
+        self.difference(y, GammaFamily::TrigammaIntegral)
+    }
+
+    fn difference(&mut self, y: u32, kind: GammaFamily) -> f64 {
+        let shape = self.shape;
+        let prefixes = &mut self.families[kind as usize];
+        let products = &mut self.products;
+        difference_with(shape, y, kind, |y| {
+            let value = prefixes.recurrence(shape, y, kind);
+            if prefixes.failure.is_some() || !needs_product(shape, y, kind, value) {
+                return value;
+            }
+            let product = &mut products[y as usize];
+            if product.is_nan() {
+                *product = small_shape_log_product(shape, y);
+            }
+            *product
+        })
+    }
+}
+
+impl Prefixes {
+    /// The sum of `recurrence(a, y, kind)` from the longest prefix so far.
+    fn recurrence(&mut self, a: f64, y: u32, kind: GammaFamily) -> f64 {
+        while self.steps < y {
+            if self.failure.is_none() {
+                let (term, low) = recurrence_step(a, self.steps, kind);
+                self.failure = self.sum.add(term, low).err();
+            }
+            self.steps += 1;
+            self.values[self.steps as usize] = self.failure.unwrap_or_else(|| self.sum.value());
+        }
+        self.values[y as usize]
     }
 }
 
@@ -170,7 +281,7 @@ fn trigamma_integral_term(x: f64) -> f64 {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct RecurrenceSum {
     sum: f64,
     residual: f64,
@@ -200,23 +311,33 @@ impl RecurrenceSum {
 fn recurrence(a: f64, y: u32, kind: GammaFamily) -> f64 {
     let mut sum = RecurrenceSum::default();
     for k in 0..y {
-        let k = f64::from(k);
-        let (x, x_low) = two_sum(a, k);
-        let (term, low) = match kind {
-            GammaFamily::CenteredLogGamma => (log1p_ratio(k, a, x), 0.0),
-            GammaFamily::DigammaIntegral => (digamma_integral_term(x), 0.0),
-            GammaFamily::TrigammaIntegral => (trigamma_integral_term(x), 0.0),
-            _ => recurrence_term(x, x_low, kind),
-        };
+        let (term, low) = recurrence_step(a, k, kind);
         if let Err(failure) = sum.add(term, low) {
             return failure;
         }
     }
     let value = sum.value();
-    if kind == GammaFamily::LogGamma && y > 1 && a < 1.0 && value.abs() < 4.0 {
+    if needs_product(a, y, kind, value) {
         return small_shape_log_product(a, y);
     }
     value
+}
+
+/// Whether the logarithms of the factors cancel too much.
+fn needs_product(a: f64, y: u32, kind: GammaFamily, value: f64) -> bool {
+    kind == GammaFamily::LogGamma && y > 1 && a < 1.0 && value.abs() < 4.0
+}
+
+#[inline]
+fn recurrence_step(a: f64, k: u32, kind: GammaFamily) -> (f64, f64) {
+    let k = f64::from(k);
+    let (x, x_low) = two_sum(a, k);
+    match kind {
+        GammaFamily::CenteredLogGamma => (log1p_ratio(k, a, x), 0.0),
+        GammaFamily::DigammaIntegral => (digamma_integral_term(x), 0.0),
+        GammaFamily::TrigammaIntegral => (trigamma_integral_term(x), 0.0),
+        _ => recurrence_term(x, x_low, kind),
+    }
 }
 
 fn recurrence_term(x: f64, x_low: f64, kind: GammaFamily) -> (f64, f64) {

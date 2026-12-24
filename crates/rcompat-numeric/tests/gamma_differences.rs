@@ -1,8 +1,9 @@
 //! Independent high-precision reference cases for integer-offset differences.
 
+use rcompat_numeric::numeric::gamma_difference;
 use rcompat_numeric::numeric::gamma_difference::{
-    digamma_diff, digamma_integral_remainder, digamma_integral_remainders, ln_gamma_diff,
-    trigamma_diff, trigamma_integral_remainder, trigamma_integral_remainders,
+    centered_ln_gamma_diff, digamma_diff, digamma_integral_remainder, digamma_integral_remainders,
+    ln_gamma_diff, trigamma_diff, trigamma_integral_remainder, trigamma_integral_remainders,
 };
 
 fn from_hex(bits: &str) -> f64 {
@@ -68,4 +69,53 @@ fn gamma_differences_are_within_two_ulps_of_the_oracle() {
         }
     }
     assert_eq!(failures, [0; 3], "worst (ULPs, shape, count): {worst:?}");
+}
+
+#[test]
+fn shared_recurrences_equal_the_single_differences() {
+    let counts = [7, 2, 33, 1, 0, 32, 5, 1000, 17, 16, 5, 4_000_000_000];
+    for shape in [
+        f64::from_bits(1),
+        1e-300,
+        1e-9,
+        0.03,
+        0.5,
+        0.999,
+        1.0,
+        2.5,
+        15.9,
+        16.0,
+        40.0,
+        1e9,
+        1e300,
+        0.0,
+        f64::NAN,
+    ] {
+        let mut shared = gamma_difference::GammaDifferences::new(shape);
+        for y in counts {
+            for (actual, expected) in [
+                (shared.ln_gamma(y), ln_gamma_diff(shape, y)),
+                (
+                    shared.centered_ln_gamma(y),
+                    centered_ln_gamma_diff(shape, y),
+                ),
+                (shared.digamma(y), digamma_diff(shape, y)),
+                (shared.trigamma(y), trigamma_diff(shape, y)),
+                (
+                    shared.digamma_integral(y),
+                    digamma_integral_remainder(shape, y),
+                ),
+                (
+                    shared.trigamma_integral(y),
+                    trigamma_integral_remainder(shape, y),
+                ),
+            ] {
+                assert_eq!(
+                    actual.to_bits(),
+                    expected.to_bits(),
+                    "shape {shape}, count {y}"
+                );
+            }
+        }
+    }
 }
