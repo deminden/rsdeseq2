@@ -963,7 +963,7 @@ fn shared_fitted_means_preserve_pair_identity_and_bits() {
         fit(SharedMeans::default(), &mut ordinary);
         for (rows, predictors) in [
             (Some(groups.as_slice()), None),
-            (None, Some((&predictors, &mut scratch))),
+            (None, Some(Predictors::Repeated(&predictors, &mut scratch))),
         ] {
             fit(SharedMeans { rows, predictors }, &mut shared);
             assert!(
@@ -982,7 +982,7 @@ fn shared_fitted_means_preserve_pair_identity_and_bits() {
             .to_string()
     };
     let expected = fails(SharedMeans::default());
-    let predictors = Some((&predictors, &mut scratch));
+    let predictors = Some(Predictors::Repeated(&predictors, &mut scratch));
     assert_eq!(
         fails(SharedMeans {
             rows: None,
@@ -1439,5 +1439,34 @@ fn refits_do_not_depend_on_the_workers() {
             fit(1, options.clone()).unwrap(),
             fit(4, options.clone()).unwrap()
         );
+    }
+}
+
+#[test]
+fn predictors_in_blocks_equal_those_of_single_rows() {
+    let values = [
+        1.0, 0.0, -0.0, 1e-3, -7.25, 1e200, -3e-200, 0.1, 42.0, -1.0, 5e-324,
+    ];
+    for (samples, columns) in [(3, 2), (8, 1), (29, 3), (40, 7)] {
+        let rows: Vec<f64> = (0..samples * columns)
+            .map(|i| values[(i * 7 + i / columns) % values.len()])
+            .collect();
+        let x = DenseMatrix::from_row_major(samples, columns, &rows).unwrap();
+        for scale in [1.0, 0.0, -1e-310, 1e100, f64::MAX] {
+            let beta: Vec<f64> = (0..columns)
+                .map(|col| scale * [1.0, -0.3, 0.0, 0.7][col % 4])
+                .collect();
+            let expected: Vec<_> = (0..samples)
+                .map(|row| checked_row_dot_vector(&x, row, &beta).map(f64::to_bits))
+                .collect();
+            let mut actual = Vec::new();
+            let finite = linear_predictors(&x, &beta, &mut actual);
+            assert_eq!(finite, expected.iter().all(Result::is_ok));
+            if finite {
+                for (actual, expected) in actual.iter().zip(expected) {
+                    assert_eq!(Ok(actual.to_bits()), expected);
+                }
+            }
+        }
     }
 }

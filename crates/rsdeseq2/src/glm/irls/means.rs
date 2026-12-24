@@ -230,8 +230,60 @@ pub(super) fn shared_mean_rows(design: &DesignMatrix, offsets: &[f64]) -> Option
 pub(super) struct SharedMeans<'a> {
     /// First sample for each repeated design and size-factor pair.
     pub(super) rows: Option<&'a [usize]>,
-    /// Repeated design rows, with scratch space for their predictors.
-    pub(super) predictors: Option<(&'a SharedPredictors, &'a mut Vec<f64>)>,
+    pub(super) predictors: Option<Predictors<'a>>,
+}
+
+/// How to calculate linear predictors, with scratch space for them.
+pub(super) enum Predictors<'a> {
+    /// Once for every distinct design row.
+    Repeated(&'a SharedPredictors, &'a mut Vec<f64>),
+    /// For every sample.
+    Separate(&'a mut Vec<f64>),
+}
+
+/// The predictors of all samples, `checked_row_dot_vector` of every row.
+///
+/// Eight samples go through the columns together. Returns `false` when one of
+/// them is not finite.
+pub(super) fn linear_predictors(x: &DenseMatrix, beta: &[f64], values: &mut Vec<f64>) -> bool {
+    const LANES: usize = 8;
+    let samples = x.nrows();
+    values.clear();
+    values.resize(samples, 0.0);
+    let mut finite = true;
+    let (blocks, rest) = values.as_chunks_mut::<LANES>();
+    for (block, output) in blocks.iter_mut().enumerate() {
+        let mut scale = [0.0_f64; LANES];
+        let mut sum = [0.0_f64; LANES];
+        for (col, &coefficient) in beta.iter().enumerate() {
+            let column = &x.column(col).as_chunks::<LANES>().0[block];
+            for lane in 0..LANES {
+                let value = column[lane] * coefficient;
+                let size = value.abs();
+                finite &= size <= f64::MAX;
+                // The larger of the scale and the value becomes the scale.
+                let grows = size > scale[lane];
+                let rescaled = sum[lane] * (scale[lane] / size);
+                let before = if grows { rescaled } else { sum[lane] };
+                let next_scale = if grows { size } else { scale[lane] };
+                let next = before + value / next_scale;
+                sum[lane] = if size > 0.0 { next } else { sum[lane] };
+                scale[lane] = next_scale;
+            }
+        }
+        for lane in 0..LANES {
+            output[lane] = sum[lane] * scale[lane];
+            finite &= output[lane].abs() <= f64::MAX;
+        }
+    }
+    let start = samples - rest.len();
+    for (row, value) in rest.iter_mut().enumerate() {
+        match checked_row_dot_vector(x, start + row, beta) {
+            Ok(predictor) => *value = predictor,
+            Err(_) => return false,
+        }
+    }
+    finite
 }
 
 pub(super) fn fitted_mu_into(
@@ -245,10 +297,15 @@ pub(super) fn fitted_mu_into(
 ) -> Result<(), DeseqError> {
     output.clear();
     // Without them, the loop below reports the first sample that fails.
-    let predictors = shared.predictors.and_then(|(shared, values)| {
-        shared.evaluate(x, beta, values)?;
-        Some((shared.rows.as_slice(), values.as_slice()))
-    });
+    let predictors = match shared.predictors {
+        Some(Predictors::Repeated(shared, values)) => shared
+            .evaluate(x, beta, values)
+            .map(|()| (Some(shared.rows.as_slice()), values.as_slice())),
+        Some(Predictors::Separate(values)) => {
+            linear_predictors(x, beta, values).then_some((None, values.as_slice()))
+        }
+        None => None,
+    };
     if let (Some((rows, values)), Some(log_nf), None) = (predictors, log_nf, shared.rows)
         && !crate::numeric_profile().uses_host_libm()
         && nf
@@ -256,8 +313,8 @@ pub(super) fn fitted_mu_into(
             .fold(true, |valid, &nf| valid & (nf > 0.0) & (nf <= f64::MAX))
     {
         let floor = min_mu.unwrap_or(0.0);
-        output.extend(rows.iter().zip(log_nf).map(|(&row, log_factor)| {
-            let log_mu = log_factor + values[row];
+        let mean = |eta: f64, log_factor: &f64| {
+            let log_mu = log_factor + eta;
             let mu = if log_mu >= LN_MAX {
                 f64::MAX
             } else if log_mu <= LN_MIN_POSITIVE {
@@ -266,7 +323,20 @@ pub(super) fn fitted_mu_into(
                 libm::exp(log_mu)
             };
             mu.max(floor)
-        }));
+        };
+        match rows {
+            Some(rows) => output.extend(
+                rows.iter()
+                    .zip(log_nf)
+                    .map(|(&row, log_factor)| mean(values[row], log_factor)),
+            ),
+            None => output.extend(
+                values
+                    .iter()
+                    .zip(log_nf)
+                    .map(|(&eta, log_factor)| mean(eta, log_factor)),
+            ),
+        }
         if output.iter().fold(true, |valid, &mu| valid & (mu > 0.0)) {
             return Ok(());
         }
@@ -275,7 +345,7 @@ pub(super) fn fitted_mu_into(
     let value = |sample, factor| -> Result<f64, DeseqError> {
         validate_positive_finite(factor, "normalization factor", sample)?;
         let eta = match predictors {
-            Some((rows, values)) => values[rows[sample]],
+            Some((rows, values)) => values[rows.map_or(sample, |rows| rows[sample])],
             None => checked_row_dot_vector(x, sample, beta)
                 .nonfinite_at("IRLS linear predictor", Some(sample))?,
         };
