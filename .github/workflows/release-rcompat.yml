@@ -20,8 +20,8 @@ jobs:
       name: crates.io
       url: https://crates.io/crates/rcompat-numeric
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Check tag and verify crate archives
         run: |
           cargo metadata --locked --no-deps --format-version 1 | python3 -c '
