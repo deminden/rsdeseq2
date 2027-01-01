@@ -17,7 +17,7 @@ save <- function(table, name) {
 }
 quiet <- function(expr) { sink(nullfile()); on.exit(sink()); suppressMessages(force(expr)) }
 map <- read.delim(file.path(root, "tx2gene.tsv"))
-for (tool in c("kallisto", "kallistors", "salmon_bootstrap", "salmon_gibbs")) {
+for (tool in c("kallisto", "kallistors", "kallistors_0.11", "salmon_bootstrap", "salmon_gibbs")) {
   dirs <- sort(list.dirs(file.path(root, tool), recursive = FALSE))
   salmon <- startsWith(tool, "salmon")
   options <- list(sample.dirs = dirs, divide = FALSE, remove.version = FALSE, verbose = FALSE)

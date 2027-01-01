@@ -58,6 +58,23 @@ the density `s^2 (1 - s^2)^(d/2 - 1)` in `s` up to a constant. It is
 integrated with Gauss-Legendre panels, and Newton steps in a bracket find
 the median.
 
+### Compact matrix of kallistors
+
+`kallistors quant --bootstrap-matrix` stores resamples by transcript instead of by
+resample. Its [documentation](https://github.com/deminden/kallistors/blob/main/docs/bootstraps.md#compact-matrix)
+defines the layout:
+
+- `/bootstrap_matrix/est_counts`: 32-bit floats, one row per transcript and one column per
+  resample, rounded to 17 binary digits.
+- `/bootstrap_matrix/transcripts`: the positions of these transcripts in `/aux/ids`, from
+  zero and rising. Transcripts that are not listed are zero in every resample.
+- `/aux/num_bootstrap`: the number of columns.
+
+Each row is summarized by itself, with the same updates in the same order, so the
+result equals that of the same values read by resample in every bit. Gene sums need
+one number per gene and resample. Rows that do not rise, positions outside `/aux/ids` and
+another shape than stated are errors.
+
 ## Genes
 
 Each resample is summed over the transcripts of a gene before the same

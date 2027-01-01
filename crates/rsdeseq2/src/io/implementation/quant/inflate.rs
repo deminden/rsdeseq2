@@ -270,14 +270,14 @@ impl<'a> DeflatedDoubles<'a> {
                 .dispositions()
                 .map(|(filter, disposition)| (filter.id(), disposition))
                 .eq([(FilterId::Deflate, FilterDisposition::Applied)]);
-            let inside = stored
-                .address
-                .checked_add(stored.storage_size)
+            let (address, size) = (stored.address().get(), stored.storage_size());
+            let inside = address
+                .checked_add(size)
                 .is_some_and(|end| end <= self.size);
-            if !deflated || !inside || stored.offset != [index as u64 * chunk] {
+            if !deflated || !inside || stored.offset() != [index as u64 * chunk] {
                 return Ok(None);
             }
-            places.push((stored.address, stored.storage_size as usize));
+            places.push((address, size as usize));
         }
         Ok(Some(Chunks {
             length: chunk as usize,
@@ -451,17 +451,17 @@ mod tests {
         for (name, chunk) in [("whole", 1_000), ("parts", 300)] {
             builder
                 .create_dataset(name)
-                .with_f64_data(&values)
+                .with_data(&values)
                 .with_chunks(&[chunk])
                 .with_deflate(6_u8.try_into().unwrap());
         }
         builder
             .create_dataset("shuffled")
-            .with_f64_data(&values)
+            .with_data(&values)
             .with_chunks(&[1_000])
             .with_shuffle()
             .with_deflate(6_u8.try_into().unwrap());
-        builder.create_dataset("plain").with_f64_data(&values);
+        builder.create_dataset("plain").with_data(&values);
         let path = std::env::temp_dir().join(format!("rsdeseq2-chunks-{}.h5", std::process::id()));
         builder.write(&path).unwrap();
         let file = hdf5_pure::File::open(&path).unwrap();
@@ -475,7 +475,7 @@ mod tests {
             let data = file.dataset(name).unwrap();
             let mut read = vec![0.0; values.len()];
             assert_eq!(reader.read(&data, &mut read).unwrap(), fast, "{name}");
-            assert_eq!(data.read_f64().unwrap(), values);
+            assert_eq!(data.read::<f64>().unwrap(), values);
             if fast {
                 assert_eq!(read, values, "{name}");
             }

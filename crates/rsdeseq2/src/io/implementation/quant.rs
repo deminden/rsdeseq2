@@ -62,6 +62,7 @@ struct Sample {
 enum Resamples {
     None,
     Kallisto(kallisto::Bootstraps),
+    KallistorsMatrix(kallisto::BootstrapMatrix),
     Salmon(salmon::Draws),
     Moments {
         mean: Vec<f64>,
@@ -133,6 +134,7 @@ impl Resamples {
             Self::Kallisto(source) => {
                 ResampleSummary::from_source(&mut source.clone(), groups).map(Some)
             }
+            Self::KallistorsMatrix(source) => source.summary(groups).map(Some),
             Self::Salmon(source) => {
                 ResampleSummary::from_source(&mut source.clone(), groups).map(Some)
             }
@@ -490,6 +492,85 @@ mod tests {
             let mut source = crate::transcript::MatrixResamples::new(&values, 2, kind).unwrap();
             ResampleSummary::from_source(&mut source, None).unwrap()
         });
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// An `abundance.h5` of three transcripts with a bootstrap matrix.
+    fn write_matrix(path: &Path, count: i32, rows: &[i32], shape: [u64; 2], values: &[f32]) {
+        let mut file = hdf5_pure::FileBuilder::new();
+        file.create_dataset("est_counts")
+            .with_data(&[5.0, 0.0, 7.0]);
+        let mut aux = file.create_group("aux");
+        aux.create_dataset("ids")
+            .with_strings(&["a", "b", "c"])
+            .unwrap();
+        aux.create_dataset("lengths").with_data(&[100, 90, 80]);
+        aux.create_dataset("eff_lengths")
+            .with_data(&[50.0, 40.0, 30.0]);
+        aux.create_dataset("num_bootstrap").with_data(&[count]);
+        file.add_group(aux.finish());
+        let mut matrix = file.create_group("bootstrap_matrix");
+        matrix.create_dataset("transcripts").with_data(rows);
+        matrix
+            .create_dataset("est_counts")
+            .with_data(values)
+            .with_shape(&shape);
+        file.add_group(matrix.finish());
+        file.write(path).unwrap();
+    }
+
+    #[test]
+    fn bootstrap_matrices_are_checked() {
+        let directory = scratch("matrix");
+        let path = directory.join("abundance.h5");
+        let summary = || {
+            Quantification::read(&directory, QuantificationTool::Kallisto)?.resample_summary(None)
+        };
+        let values = [4.0, 6.0, 7.0, 9.0];
+        write_matrix(&path, 2, &[0, 2], [2, 2], &values);
+        assert_eq!(summary().unwrap().unwrap(), {
+            let values = [4.0, 0.0, 7.0, 6.0, 0.0, 9.0];
+            let kind = crate::transcript::ResampleKind::Bootstrap;
+            let mut source = crate::transcript::MatrixResamples::new(&values, 3, kind).unwrap();
+            ResampleSummary::from_source(&mut source, None).unwrap()
+        });
+        // A library without any count.
+        write_matrix(&path, 2, &[], [0, 2], &[]);
+        assert_eq!(summary().unwrap().unwrap().n_features(), 3);
+        for (count, rows, shape) in [
+            (2, &[2, 0][..], [2, 2]),
+            (2, &[1, 1], [2, 2]),
+            (2, &[0, 3], [2, 2]),
+            (2, &[-1, 0], [2, 2]),
+            (3, &[0, 2], [2, 2]),
+            (2, &[0], [2, 2]),
+            (4, &[0, 2], [1, 4]),
+        ] {
+            write_matrix(&path, count, rows, shape, &values);
+            assert!(
+                matches!(summary(), Err(DeseqError::Io(_))),
+                "{count} {rows:?} {shape:?}"
+            );
+        }
+        write_matrix(&path, 2, &[0, 2], [2, 2], &[4.0, 6.0, -7.0, 9.0]);
+        assert!(matches!(summary(), Err(DeseqError::InvalidCounts { .. })));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn class_files_are_named_in_the_error() {
+        let directory = scratch("classes");
+        let message = |path: &Path| {
+            Quantification::read(path, QuantificationTool::Kallisto)
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(message(&directory).contains("neither abundance.h5"));
+        let file = directory.join("classes.kec");
+        std::fs::write(&file, b"KALLCLS1 and more").unwrap();
+        for path in [&directory, &file] {
+            assert!(message(path).contains("--from-classes"));
+        }
         std::fs::remove_dir_all(directory).unwrap();
     }
 

@@ -2,6 +2,14 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## Unreleased
+
+- New: `rsdeseq2 transcripts --kallisto` reads the compact bootstrap matrix that kallistors
+  writes with `--bootstrap-matrix`.
+- A directory with only a class file of kallistors, or without any abundance file, gives an
+  error that says what to do.
+- `hdf5-pure` 0.49 and other dependencies were updated. Results are bit-identical.
+
 ## 0.14.2
 
 - Local dispersion trends with a span or degree other than the default, available in the

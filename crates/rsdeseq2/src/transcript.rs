@@ -33,6 +33,8 @@ pub use groups::FeatureGroups;
 pub use lengths::{
     LengthStatistics, impute_effective_lengths, length_normalization_factors, length_statistics,
 };
+#[cfg(feature = "quantification")]
+pub(crate) use resamples::RowVisitor;
 pub use resamples::{MatrixResamples, ResampleKind, ResampleSource, ResampleSummary};
 pub use rta::{PRIOR_DF, RtaAccumulator, RtaOverdispersion};
 pub use usage::{

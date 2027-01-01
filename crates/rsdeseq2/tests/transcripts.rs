@@ -50,7 +50,7 @@ fn paths(tool: &str) -> Vec<PathBuf> {
 
 fn read(tool: &str) -> QuantificationSet {
     let format = match tool {
-        "kallisto" | "kallistors" => QuantificationTool::Kallisto,
+        name if name.starts_with("kallisto") => QuantificationTool::Kallisto,
         "rsem" => QuantificationTool::Rsem { gibbs_samples: 200 },
         _ => QuantificationTool::Salmon,
     };
@@ -104,11 +104,29 @@ fn relative_gap(actual: f64, expected: f64) -> f64 {
     ((actual - expected) / expected).abs()
 }
 
+/// kallistors rounds the values of its compact layout to 17 binary digits.
+#[test]
+fn both_layouts_of_kallistors_give_the_same_overdispersions() {
+    let (vectors, matrix) = (read("kallistors_0.11"), read("kallistors_matrix"));
+    assert_eq!(vectors.transcripts, matrix.transcripts);
+    assert_eq!(vectors.counts, matrix.counts);
+    let groups = genes(&vectors.transcripts);
+    for groups in [None, Some(&groups)] {
+        let [expected, actual] = [&vectors, &matrix]
+            .map(|set| pool(&set.resample_summaries(groups).unwrap()).overdispersion);
+        assert!(groups.is_some() || expected.iter().any(|&value| value > 2.0));
+        for (actual, expected) in actual.into_iter().zip(expected) {
+            assert!(relative_gap(actual, expected) < 2e-4, "{actual} {expected}");
+        }
+    }
+}
+
 #[test]
 fn overdispersions_equal_those_of_edger() {
     for tool in [
         "kallisto",
         "kallistors",
+        "kallistors_0.11",
         "salmon_bootstrap",
         "salmon_gibbs",
         "rsem",

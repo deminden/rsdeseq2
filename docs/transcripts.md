@@ -32,7 +32,9 @@ rsdeseq2 usage --counts counts.tsv --normalization-factors factors.tsv \
 ```
 
 - `--kallisto` takes output directories of kallisto or kallistors, with `abundance.h5` or
-  with the text files of `--plaintext`. `--rsem` takes `isoforms.results` files; give the number of Gibbs
+  with the text files of `--plaintext`. The smaller `abundance.h5` that kallistors writes with
+  `--bootstrap-matrix` works too. Class files (`classes.kec`) have no abundances yet: run
+  `kallistors quant --from-classes` first. `--rsem` takes `isoforms.results` files; give the number of Gibbs
   samples with `--rsem-gibbs-samples` if it was not RSEM's default of 1,000.
 - The factors correct for effective transcript length and library size. Every
   command that takes `--normalization-factors` accepts them.
@@ -60,6 +62,9 @@ usage <- differentialUsageRust(dds, "gene")   # usage
 usage$genes
 usage$transcripts
 ```
+
+tximport does not find the bootstrap samples in files of `kallistors quant --bootstrap-matrix`. Use the
+command line for them, or quantify without that option.
 
 Without DESeq2, `rtaOverdispersionRust()`, `dividedCountsRust()` and
 `lengthFactorsRust()` do the same steps on matrices.

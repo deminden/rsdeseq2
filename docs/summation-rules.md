@@ -28,7 +28,7 @@ NUMERIC task: it moves results and needs reference evidence.
 | Sparse fitted-mean covariance | Inner products over sample rows of the weighted design projections. Full groups of eight use eight interleaved lanes, combined as `(s0+s4) + (s1+s5) + (s2+s6) + (s3+s7)` before the sequential tail. | `glm/irls/converged_covariance.rs`, `rcompat-numeric/src/math/dense.rs` |
 | Dispersion trend | Selected genes stay in input order when accumulating the normal equations and the deviance. | `dispersion/trend/parametric.rs` |
 | BH adjustment | Stable ascending probability sort, then reverse cumulative minimum in the retained population. Log BH uses `log1p((population-rank)/rank)`. | `multiple_testing.rs` |
-| Resample mean and centred squares | Welford updates in resample order for each sample. The Pearson statistics of the samples are added in input order. | `transcript/resamples.rs`, `transcript/rta.rs` |
+| Resample mean and centred squares | Welford updates in resample order for each sample, whether the file is stored by resample or by transcript. The Pearson statistics of the samples are added in input order. | `transcript/resamples.rs`, `transcript/rta.rs` |
 | Usage tests | Samples in order within a transcript, then transcripts in input order. Statistics subtract sums of half deviances. | `transcript/usage/shared_fit.rs` |
 
 Parallel gene-wise dispersion, MAP and GLM fits assign each gene to an
