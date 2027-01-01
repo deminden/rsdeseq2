@@ -7,6 +7,18 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.14.3 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | Compatible and Converged fields identical to 0.14.2's |
+| `transcripts` on three quantifications of a muscle library with 60 bootstraps, GENCODE v50, at transcript and gene level | Tables byte-identical to 0.14.2's |
+| Bootstrap matrix of kallistors 0.11.1 against its usual layout, the same library | Overdispersions within 1.2e-4 relative, from the rounding in the file |
+| Overdispersions of kallistors 0.11.1 output | Equal to edgeR 5.0.1's to 1e-13 relative |
+| `airway`, design `~ dex`, against DESeq2 1.54.2 with R 4.6.2 and with R 4.7.0 under development (r91209) | Adjusted p-values within 1e-6; the same genes below 0.05 and 0.1 |
+| R tests with R 4.7.0 under development and DESeq2 1.54.2 | All pass |
+| R tests with DESeq2 1.55.19, under development | Comparisons with DESeq2 fail where its method changed. [What changes](compatibility.md#versions-of-deseq2-and-r) |
+
 ### 0.14.2 validation
 
 | Check | Result |

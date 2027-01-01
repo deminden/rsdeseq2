@@ -15,12 +15,32 @@ calculate statistics or provide a fallback numerical implementation.
 | Stored fits | Input/provenance validation, gene subsets/reordering, replacement-aware later queries and bounded result batches |
 | Transforms | Mean/parametric/local VST, strict fast-VST subsets, blind/design-aware rlog, frozen intercepts and supported saved dispersion curves |
 | Shrinkage | Normal, ashr and apeglm methods within the [supported contract](native-supported-contract.md) |
-| Transcripts | Quantification overdispersion, divided counts, effective-length factors and differential usage from kallisto, Salmon and RSEM output. DESeq2 has no counterpart except for the length factors, which equal its own. [Guide](transcripts.md) |
+| Transcripts | Quantification overdispersion, divided counts, effective-length factors and differential usage from kallisto, kallistors, Salmon and RSEM output. DESeq2 has no counterpart except for the length factors, which equal its own. [Guide](transcripts.md) |
 | R objects | Matrix/list fits, supported `DESeqDataSet` fits, `DESeqResults` and `DESeqTransform` outputs |
 
 The [CLI guide](cli.md) specifies its numeric file interface. The [R guide](r-wrapper.md)
 describes formula, fitted-object and shrinkage options. The [contract](native-supported-contract.md)
 maps every R export to its Rust owner and accuracy tests.
+
+## Versions of DESeq2 and R
+
+The reference is DESeq2 1.54.2, the release of Bioconductor 3.24, with R 4.6.2. Under the development
+version of R 4.7 with the same DESeq2, the tests of the R package pass and the
+`airway` comparison gives the same significant genes.
+
+The development version of DESeq2, 1.55, changes the method. According to its release
+notes, checked up to 1.55.19:
+
+- `DESeq()` no longer replaces outlier counts.
+- Gene-wise dispersions that stayed at their lower limit are estimated again, which moves
+  the trend and with it most results.
+- The parametric trend is fitted in another way, which falls back to the local trend less often.
+- Cook's distances use a new dispersion estimate, and samples are checked for outliers by
+  their leverage.
+
+On the `airway` data with design `~ dex`, DESeq2 1.55.19 calls 3,690 genes significant at 0.1 where
+1.54.2 calls 3,386. rsdeseq2 gives the results of 1.54.2 with either version installed. To
+compare an analysis with DESeq2, use 1.54.
 
 ## Formula and state semantics
 

@@ -2,13 +2,15 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
-## Unreleased
+## 0.14.3
 
 - New: `rsdeseq2 transcripts --kallisto` reads the compact bootstrap matrix that kallistors
   writes with `--bootstrap-matrix`.
 - A directory with only a class file of kallistors, or without any abundance file, gives an
   error that says what to do.
+- `transcripts` needs about a fifth less memory with kallisto and kallistors output.
 - `hdf5-pure` 0.49 and other dependencies were updated. Results are bit-identical.
+- The documentation says what changes in the development version of DESeq2.
 
 ## 0.14.2
 

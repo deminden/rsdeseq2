@@ -1,3 +1,8 @@
+# rsdeseq2 0.14.3
+
+* Updated dependencies. No change in the R functions or their results.
+* Tested with the development version of R 4.7.
+
 # rsdeseq2 0.14.2
 
 * Updated numerical dependencies. Results are bit-identical.

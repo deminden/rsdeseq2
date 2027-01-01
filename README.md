@@ -49,7 +49,7 @@ Rtools on Windows). Install the source package attached to the release:
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.2/rsdeseq2_0.14.2.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.3/rsdeseq2_0.14.3.tar.gz",
   repos = NULL, type = "source"
 )
 ```
@@ -62,7 +62,7 @@ install.packages(
 ```sh
 cargo install --path crates/rsdeseq2 --locked   # command line
 scripts/release/build_r_source.sh .             # R source package
-R CMD INSTALL rsdeseq2_0.14.2.tar.gz
+R CMD INSTALL rsdeseq2_0.14.3.tar.gz
 ```
 
 ## Speed and memory
@@ -127,6 +127,9 @@ reordered. [Validation](#validation)
   or more, such as 80 pairs, its dispersions can be wrong; rsdeseq2 corrects
   them by default and reproduces DESeq2 with `--precision deseq2`.
   [Details](docs/deseq2-quirks.md#where-the-default-differs-from-deseq2)
+- The development version of DESeq2, 1.55, changes its method and gives other
+  results. rsdeseq2 follows the released 1.54.2.
+  [What changes](docs/compatibility.md#versions-of-deseq2-and-r)
 
 [Compatibility guide](docs/compatibility.md) ·
 [Moving from DESeq2](docs/from-deseq2.md)
@@ -224,8 +227,8 @@ For the same workflow from the command line, see the [CLI guide](docs/cli.md).
   `resultsList()`.
 - Apply Cook’s distance diagnostics, outlier replacement and refitting, and
   independent filtering.
-- Test differential transcript expression and usage from kallisto, Salmon or
-  RSEM output, with the counts' quantification uncertainty taken into account.
+- Test differential transcript expression and usage from kallisto, kallistors,
+  Salmon or RSEM output, with the counts' quantification uncertainty taken into account.
   [Transcript-level guide](docs/transcripts.md)
 - Run variance-stabilizing (VST) and regularized log (rlog) transformations,
   or shrink log fold changes with the normal method.
@@ -325,7 +328,7 @@ variance, DESeq2's adjusted p-values match rsdeseq2's to 1.71e-6, with
 
 ## Documentation
 
-- [0.14.2 release notes](docs/releases/0.14.2.md)
+- [0.14.3 release notes](docs/releases/0.14.3.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

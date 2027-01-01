@@ -20,6 +20,9 @@ Call the functions as `rsdeseq2::DESeq()` if both packages are attached in the
 other order. A dataset fitted by `DESeq2::DESeq()` cannot be passed to
 `rsdeseq2::results()`; fit it with `rsdeseq2::DESeq()`.
 
+rsdeseq2 follows DESeq2 1.54.2. The development version 1.55 changes its method; see
+[versions of DESeq2](compatibility.md#versions-of-deseq2-and-r).
+
 ## Function by function
 
 | DESeq2 | rsdeseq2 | What changes |

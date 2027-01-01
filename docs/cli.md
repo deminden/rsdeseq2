@@ -301,7 +301,7 @@ gene label.
 
 ## Transcripts
 
-`transcripts` reads kallisto, Salmon or RSEM output, estimates each transcript's
+`transcripts` reads kallisto, kallistors, Salmon or RSEM output, estimates each transcript's
 quantification overdispersion, and writes divided counts and normalization factors
 for the other commands. `usage` tests differential transcript usage.
 [Transcript-level guide](transcripts.md)

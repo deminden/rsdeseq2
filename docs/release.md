@@ -1,7 +1,7 @@
 # Release preparation
 
 Release workflows check the tagged source and bind artifacts to its
-commit. See the [version notes](releases/0.14.2.md) and
+commit. See the [version notes](releases/0.14.3.md) and
 [validation results](testing-parity.md#ci-status).
 
 ## Local source checks
@@ -72,9 +72,9 @@ To inspect the documentation locally, use a fresh ignored staging directory:
 ```sh
 mkdir -p results/release-docs
 cp LICENSE THIRD_PARTY_NOTICES.md results/release-docs/
-python3 scripts/release/prepare_release_docs.py --tag v0.14.2 binary \
+python3 scripts/release/prepare_release_docs.py --tag v0.14.3 binary \
   --directory results/release-docs --target aarch64-unknown-linux-gnu
-python3 scripts/release/prepare_release_docs.py --tag v0.14.2 notes \
+python3 scripts/release/prepare_release_docs.py --tag v0.14.3 notes \
   --output results/release-docs/release-notes.md
 ```
 

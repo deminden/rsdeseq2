@@ -16,7 +16,9 @@ the dataset also gets `replaceCounts` and `replaceCooks` assays.
 refit rows.
 
 The R package uses R 4.6.2 and DESeq2 1.54.2 as its compatibility
-reference. Each fixture records its reference versions.
+reference. Each fixture records its reference versions. The development version of
+DESeq2, 1.55, changes its method and gives other results.
+[Versions of DESeq2](../../docs/compatibility.md#versions-of-deseq2-and-r)
 
 ## Installation
 
@@ -36,7 +38,7 @@ the checked source package, `rsdeseq2_<version>.tar.gz`, listed in its
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.2/rsdeseq2_0.14.2.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.3/rsdeseq2_0.14.3.tar.gz",
   repos = NULL, type = "source"
 )
 ```
@@ -83,7 +85,8 @@ attached in metadata; matrix and list inputs return `rsdeseq2RustFit`.
 from the same Rust workflow.
 
 For transcript counts with bootstrap or Gibbs samples, see
-[transcript-level analysis](../../docs/transcripts.md).
+[transcript-level analysis](../../docs/transcripts.md). Bootstrap samples that kallistors
+wrote with `--bootstrap-matrix` are read by the command line only.
 
 For `DESeqDataSet` inputs, `vst()` and
 `varianceStabilizingTransformation()` return `DESeqTransform` objects, while
