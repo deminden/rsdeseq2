@@ -1,0 +1,4 @@
+transcript_id	gene_id	length	effective_length	expected_count	TPM	FPKM	IsoPct	posterior_mean_count	posterior_standard_deviation_of_count	pme_TPM	pme_FPKM	IsoPct_from_pme_TPM
+tx001.1	gene001	1814	1635.02	42.00	596.04	532.61	100.00	39.84	2.61	0.00	0.00	0.00
+tx001.2	gene001	1653	1474.02	0.00	0.00	0.00	0.00	2.17	2.61	0.00	0.00	0.00
+tx002.1	gene002	1951	1772.02	122.41	1602.92	1432.35	61.14	124.14	11.34	0.00	0.00	0.00
