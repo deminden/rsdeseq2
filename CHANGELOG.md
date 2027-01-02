@@ -7,6 +7,9 @@ Public API and user-visible behaviour changes. Version notes live in [docs/relea
 - The CLI and the `io` alignment helpers now reject repeated sample or gene
   names when matching tables. A repeated name in the counts could use the
   same input twice and leave another row or column unused.
+- Output paths must end in a file name. `report.tsv/` replaced the file `report.tsv`.
+- `rcompat-locfit` 0.2.2 and `rcompat-lbfgsb` 0.3.3. Local trends with a span or degree other than the
+  default can change in their last digits; all other results are bit-identical.
 
 ## 0.14.3
 

@@ -1,3 +1,7 @@
+# rsdeseq2 0.14.4
+
+* Updated numerical dependencies. No change in the R functions or their results.
+
 # rsdeseq2 0.14.3
 
 * Updated dependencies. No change in the R functions or their results.

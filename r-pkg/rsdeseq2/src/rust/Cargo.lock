@@ -112,15 +112,15 @@ dependencies = [
 
 [[package]]
 name = "rcompat-lbfgsb"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2811442568105f6ea4ec7f9ba707e6de4745bbe9fa63cf938b642b75a8a77da7"
+checksum = "dad24ac7477f5ca2ae6b4be9c9802cc499aa925604c695fcde197e1e18c2aa1b"
 
 [[package]]
 name = "rcompat-locfit"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d52597ca86ebac36f61e26bf02e317b0b4937fcae2640130cc633fd4acd0401a"
+checksum = "d9edb7de73b21f52b8d710bf4e8e8b49c76b2b8bcd51d8495c9d322f16eb8814"
 
 [[package]]
 name = "rcompat-numeric"
@@ -142,7 +142,7 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2"
-version = "0.14.3"
+version = "0.14.4"
 dependencies = [
  "csv-core",
  "libm",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "rsdeseq2-r"
-version = "0.14.3"
+version = "0.14.4"
 dependencies = [
  "rcompat-numeric",
  "rsdeseq2",

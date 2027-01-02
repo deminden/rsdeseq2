@@ -1,6 +1,6 @@
 [package]
 name = "rsdeseq2"
-version = "0.14.3"
+version = "0.14.4"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -70,7 +70,7 @@ rayon.workspace = true
 rcompat-formula.workspace = true
 rcompat-shrinkage = { workspace = true, optional = true }
 rcompat-numeric.workspace = true
-rcompat-lbfgsb = "0.3.2"
+rcompat-lbfgsb = "0.3.3"
 rcompat-locfit.workspace = true
 serde.workspace = true
 serde_json.workspace = true

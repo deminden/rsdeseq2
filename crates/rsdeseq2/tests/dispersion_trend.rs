@@ -568,7 +568,7 @@ fn local_dispersion_trend_keeps_large_weighted_constant_fit_finite() {
 }
 
 #[test]
-fn local_dispersion_trend_rejects_overflowing_manual_weights() {
+fn local_dispersion_trend_averages_ties_whose_weights_overflow() {
     let log_mean = 10.0_f64.ln();
     let trend = LocalDispersionTrend {
         min_disp: 1e-8,
@@ -579,7 +579,8 @@ fn local_dispersion_trend_rejects_overflowing_manual_weights() {
         weights: vec![f64::MAX, f64::MAX, f64::MAX],
     };
 
-    assert!(trend.evaluate(10.0).is_err());
+    let expected = (0.1_f64 * 0.2 * 0.3).cbrt();
+    assert_relative_eq!(trend.evaluate(10.0).unwrap(), expected, epsilon = 1e-15);
 }
 
 #[test]

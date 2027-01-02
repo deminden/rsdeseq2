@@ -49,7 +49,7 @@ Rtools on Windows). Install the source package attached to the release:
 
 ```r
 install.packages(
-  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.3/rsdeseq2_0.14.3.tar.gz",
+  "https://github.com/deminden/rsdeseq2/releases/download/v0.14.4/rsdeseq2_0.14.4.tar.gz",
   repos = NULL, type = "source"
 )
 ```
@@ -62,7 +62,7 @@ install.packages(
 ```sh
 cargo install --path crates/rsdeseq2 --locked   # command line
 scripts/release/build_r_source.sh .             # R source package
-R CMD INSTALL rsdeseq2_0.14.3.tar.gz
+R CMD INSTALL rsdeseq2_0.14.4.tar.gz
 ```
 
 ## Speed and memory
@@ -328,7 +328,7 @@ variance, DESeq2's adjusted p-values match rsdeseq2's to 1.71e-6, with
 
 ## Documentation
 
-- [0.14.3 release notes](docs/releases/0.14.3.md)
+- [0.14.4 release notes](docs/releases/0.14.4.md)
 - [Algorithms](docs/algorithms.md)
 - [Benchmarks](docs/benchmarks.md) and [reproducibility](docs/reproducibility.md)
 - [Development guide](docs/development.md) and [release checklist](docs/release.md)

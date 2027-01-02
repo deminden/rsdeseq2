@@ -7,6 +7,16 @@ wrapped runs check interface equality.
 
 ## Validation status
 
+### 0.14.4 validation
+
+| Check | Result |
+| --- | --- |
+| Portable golden replay | Compatible and Converged fields identical to 0.14.3's |
+| `wald` with parametric and local trends, both precisions, on four datasets; `vst` with a local trend | Tables byte-identical to 0.14.3's |
+| Direct local fits of `rcompat-locfit` 0.2.2, 360 predictions in 24 random fits | Within 2.2e-13 of a 50-digit calculation, 7.1e-14 in 0.2.1 |
+| Repeated sample and gene names with size and normalization factors | Errors that name the repeated label. 0.14.3 wrote a table with a wrong factor |
+| Output paths that end in `/` or `/.` | Errors before any file changes. 0.14.3 replaced the file |
+
 ### 0.14.3 validation
 
 | Check | Result |
