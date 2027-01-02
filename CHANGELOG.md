@@ -2,6 +2,12 @@
 
 Public API and user-visible behaviour changes. Version notes live in [docs/releases](docs/releases/).
 
+## 0.14.4
+
+- The CLI and the `io` alignment helpers now reject repeated sample or gene
+  names when matching tables. A repeated name in the counts could use the
+  same input twice and leave another row or column unused.
+
 ## 0.14.3
 
 - New: `rsdeseq2 transcripts --kallisto` reads the compact bootstrap matrix that kallistors

@@ -1,6 +1,26 @@
 use super::*;
-use crate::errors::{ErrorKind, missing_prerequisite};
+use crate::errors::{ErrorKind, invalid_options, missing_prerequisite};
 use crate::matrix::try_alloc_matrix;
+
+// Each input label can match only once. Distinguish a repeated count label
+// from a missing input on failure without building a second set of names.
+fn in_count_order<T>(
+    mut by_name: HashMap<&str, T>,
+    names: &[String],
+    axis: &str,
+    missing: impl Fn(&str) -> String,
+) -> impl Iterator<Item = Result<T, DeseqError>> {
+    names.iter().enumerate().map(move |(i, name)| {
+        by_name.remove(name.as_str()).ok_or_else(|| {
+            if names[..i].contains(name) {
+                invalid_options(format!("duplicate {axis} name in counts: {name}"))
+            } else {
+                invalid_options(missing(name))
+            }
+        })
+    })
+}
+
 /// Align sample-level factor values to count-matrix sample order.
 pub fn align_sample_levels_to_samples(
     levels: &[SampleLevel],
@@ -24,16 +44,11 @@ pub fn align_sample_levels_to_samples(
             });
         }
     }
-    let mut aligned = Vec::with_capacity(sample_names.len());
-    for sample in sample_names {
-        let level = by_sample
-            .get(sample.as_str())
-            .ok_or_else(|| DeseqError::InvalidOptions {
-                reason: format!("missing sample level for {sample}"),
-            })?;
-        aligned.push((*level).to_string());
-    }
-    Ok(aligned)
+    in_count_order(by_sample, sample_names, "sample", |sample| {
+        format!("missing sample level for {sample}")
+    })
+    .map(|level| level.map(str::to_owned))
+    .collect()
 }
 
 /// Align sample-level numeric values to count-matrix sample order.
@@ -60,16 +75,10 @@ pub fn align_sample_numeric_values_to_samples(
             });
         }
     }
-    let mut aligned = Vec::with_capacity(sample_names.len());
-    for sample in sample_names {
-        let value = by_sample
-            .get(sample.as_str())
-            .ok_or_else(|| DeseqError::InvalidOptions {
-                reason: format!("missing {context} value for sample {sample}"),
-            })?;
-        aligned.push(*value);
-    }
-    Ok(aligned)
+    in_count_order(by_sample, sample_names, "sample", |sample| {
+        format!("missing {context} value for sample {sample}")
+    })
+    .collect()
 }
 
 /// Align gene-level numeric values to count-matrix gene order.
@@ -93,16 +102,10 @@ pub fn align_gene_numeric_values_to_genes(
             });
         }
     }
-    let mut aligned = Vec::with_capacity(gene_names.len());
-    for gene in gene_names {
-        let value = by_gene
-            .get(gene.as_str())
-            .ok_or_else(|| DeseqError::InvalidOptions {
-                reason: format!("missing {context} value for gene {gene}"),
-            })?;
-        aligned.push(*value);
-    }
-    Ok(aligned)
+    in_count_order(by_gene, gene_names, "gene", |gene| {
+        format!("missing {context} value for gene {gene}")
+    })
+    .collect()
 }
 
 /// Align a labeled gene x sample matrix to count-matrix gene and sample order.
@@ -155,25 +158,22 @@ pub fn align_labeled_assay_matrix_to_counts(
             });
         }
     }
+    let columns = in_count_order(sample_cols, sample_names, "sample", |sample| {
+        format!("missing {context} column for sample {sample}")
+    })
+    .collect::<Result<Vec<_>, _>>()?;
+    let rows = in_count_order(gene_rows, gene_names, "gene", |gene| {
+        format!("missing {context} row for gene {gene}")
+    });
     let mut values = try_alloc_matrix(gene_names.len(), sample_names.len(), context)?;
-    for gene in gene_names {
-        let row = gene_rows
-            .get(gene.as_str())
-            .ok_or_else(|| DeseqError::InvalidOptions {
-                reason: format!("missing {context} row for gene {gene}"),
-            })?;
-        for sample in sample_names {
-            let col =
-                sample_cols
-                    .get(sample.as_str())
-                    .ok_or_else(|| DeseqError::InvalidOptions {
-                        reason: format!("missing {context} column for sample {sample}"),
-                    })?;
-            values.push(*labeled.matrix.get(*row, *col).ok_or_else(|| {
+    for row in rows {
+        let row = row?;
+        for &col in &columns {
+            values.push(*labeled.matrix.get(row, col).ok_or_else(|| {
                 DeseqError::InvalidDimensions {
                     context: format!("{context} aligned value"),
                     expected: labeled.matrix.len(),
-                    actual: *row * labeled.matrix.n_cols() + *col,
+                    actual: row * labeled.matrix.n_cols() + col,
                 }
             })?);
         }
@@ -207,13 +207,11 @@ pub fn align_design_matrix_to_samples(
     }
     let n_coefficients = labeled.design.n_coefficients();
     let mut values = try_alloc_matrix(sample_names.len(), n_coefficients, "aligned design matrix")?;
-    for sample in sample_names {
-        let row = by_sample
-            .get(sample.as_str())
-            .ok_or_else(|| DeseqError::InvalidOptions {
-                reason: format!("missing design row for sample {sample}"),
-            })?;
-        values.extend_from_slice(labeled.design.matrix().row(*row)?);
+    let rows = in_count_order(by_sample, sample_names, "sample", |sample| {
+        format!("missing design row for sample {sample}")
+    });
+    for row in rows {
+        values.extend_from_slice(labeled.design.matrix().row(row?)?);
     }
     Ok(DesignMatrix::from_row_major(
         sample_names.len(),

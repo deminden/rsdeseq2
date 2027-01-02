@@ -118,6 +118,8 @@ fn align_design_matrix_to_samples_rejects_missing_and_duplicate_samples() {
             .unwrap(),
         sample_names: vec!["s1".to_string(), "s3".to_string()],
     };
+    let repeated = vec![samples[0].clone(); 2];
+    assert!(align_design_matrix_to_samples(missing.clone(), &repeated).is_err());
     assert!(align_design_matrix_to_samples(missing, &samples).is_err());
 
     let duplicated = LabeledDesignMatrix {
@@ -244,6 +246,39 @@ fn align_labeled_assay_matrix_to_counts_rejects_missing_and_duplicate_names() {
         sample_names: vec!["sample_1".to_string(), "sample_1".to_string()],
     };
     assert!(align_labeled_assay_matrix_to_counts(duplicated, &counts, "test matrix").is_err());
+}
+
+#[test]
+fn assay_alignment_rejects_repeated_count_labels_on_either_axis() {
+    let labeled = LabeledAssayMatrix {
+        matrix: RowMajorMatrix::from_row_major(2, 2, vec![1.0, 2.0, 3.0, 4.0]).unwrap(),
+        gene_names: vec!["g1".into(), "g2".into()],
+        sample_names: vec!["s1".into(), "s2".into()],
+    };
+    for (genes, samples, error) in [
+        (
+            vec!["g1".into(); 2],
+            labeled.sample_names.clone(),
+            "duplicate gene name in counts: g1",
+        ),
+        (
+            labeled.gene_names.clone(),
+            vec!["s1".into(); 2],
+            "duplicate sample name in counts: s1",
+        ),
+    ] {
+        let counts = CountMatrix::from_row_major_u32_with_names(
+            2,
+            2,
+            vec![1, 2, 3, 4],
+            Some(genes),
+            Some(samples),
+        )
+        .unwrap();
+        let err =
+            align_labeled_assay_matrix_to_counts(labeled.clone(), &counts, "weights").unwrap_err();
+        assert!(err.to_string().contains(error));
+    }
 }
 
 #[test]
@@ -435,6 +470,8 @@ fn align_sample_numeric_values_to_samples_rejects_missing_and_duplicate_samples(
         },
     ];
     assert!(align_sample_numeric_values_to_samples(&missing, &samples, "size-factor").is_err());
+    let repeated = vec![samples[0].clone(); 2];
+    assert!(align_sample_numeric_values_to_samples(&missing, &repeated, "size-factor").is_err());
 
     let duplicated = vec![
         SampleNumericValue {
@@ -566,6 +603,8 @@ fn align_gene_numeric_values_to_genes_rejects_missing_and_duplicate_genes() {
         },
     ];
     assert!(align_gene_numeric_values_to_genes(&missing, &genes, "geometric-mean").is_err());
+    let repeated = vec![genes[0].clone(); 2];
+    assert!(align_gene_numeric_values_to_genes(&missing, &repeated, "geometric-mean").is_err());
 
     let duplicated = vec![
         GeneNumericValue {
@@ -746,6 +785,8 @@ fn align_sample_levels_to_samples_rejects_missing_and_duplicate_samples() {
         },
     ];
     assert!(align_sample_levels_to_samples(&missing, &samples).is_err());
+    let repeated = vec![samples[0].clone(); 2];
+    assert!(align_sample_levels_to_samples(&missing, &repeated).is_err());
 
     let duplicated = vec![
         SampleLevel {

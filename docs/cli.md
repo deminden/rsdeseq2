@@ -124,6 +124,9 @@ s2	1	0
 s3	1	1
 ```
 
+When matching two tables by sample or gene name, the names used for the
+match must be unique in both tables.
+
 `normalization_factors.tsv` is optional for `base-mean`, `normalized-counts`,
 `vst`, `rlog`, `wald`, `wald-batch`, and `lrt`. When supplied, it preempts estimated size
 factors and must have the same gene x sample shape as the count matrix. Rows
