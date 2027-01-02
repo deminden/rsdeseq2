@@ -52,6 +52,13 @@ struct CompletionManifest {
 }
 
 fn destination(path: &Path) -> Result<PathBuf, DeseqError> {
+    // file_name() skips trailing separators and "." components. Neither
+    // "results.tsv/" nor "results.tsv/." should replace the file "results.tsv".
+    let raw = path.as_os_str().as_encoded_bytes();
+    let name = path
+        .file_name()
+        .filter(|name| raw.ends_with(name.as_encoded_bytes()))
+        .ok_or_else(|| missing_prerequisite(ErrorKind::Options, "output", "a file name"))?;
     if path.exists() {
         let resolved = path.canonicalize()?;
         if !resolved.is_file() {
@@ -68,9 +75,6 @@ fn destination(path: &Path) -> Result<PathBuf, DeseqError> {
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        let name = path
-            .file_name()
-            .ok_or_else(|| missing_prerequisite(ErrorKind::Options, "output", "a file name"))?;
         Ok(parent.canonicalize()?.join(name))
     }
 }
@@ -472,6 +476,19 @@ mod tests {
         assert_eq!(fs::read_to_string(final_path).unwrap(), "old result");
         assert_eq!(fs::read_to_string(marker).unwrap(), "old marker");
         assert!(!output.exists());
+    }
+
+    #[test]
+    fn preflight_rejects_directory_syntax_for_a_file() {
+        let root = unique_temporary(&std::env::temp_dir(), true).unwrap();
+        fs::write(root.0.join("results.tsv"), "previous").unwrap();
+        for path in ["results.tsv/", "results.tsv/.", "new.tsv/", "new.tsv/."] {
+            let mut output = root.0.join(path);
+            assert!(
+                OutputTransaction::prepare(&[], &mut [&mut output]).is_err(),
+                "{path}"
+            );
+        }
     }
 
     #[test]

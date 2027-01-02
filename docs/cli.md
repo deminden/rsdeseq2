@@ -376,7 +376,9 @@ log probabilities or diagnostic sidecars.
 Outputs are staged in their destination directories. Before fitting, the CLI
 checks all input, output and sidecar paths for collisions, including symlinks,
 hard links and the destination filesystem's case/name behavior. Missing or
-unwritable destination directories fail before the analysis starts.
+unwritable destination directories fail before the analysis starts. Output paths
+must end in a file name. For example, `results.tsv/` and `results.tsv/.` are
+rejected before the CLI can replace `results.tsv`.
 
 After every requested file has been written successfully, the CLI publishes the
 files and writes `OUTPUT.complete.json` last, next to the resolved primary output.
